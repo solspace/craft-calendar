@@ -6,6 +6,8 @@
 
 {% set fullPageForm = true %}
 
+{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\CalendarEditBundle') %}
+
 {% block actionButton %}
     <div class="buttons">
         <div class="btngroup submit">
@@ -287,10 +289,12 @@
         errors: calendar.getErrors('locationFieldHandle')
     }) }}
 
-    {% include "_includes/fieldlayoutdesigner" with {
-        customizableUi: true,
-        fieldLayout: calendar.getFieldLayout()
-    } only %}
+    <div data-calendar-field-layout>
+        {% include "_includes/fieldlayoutdesigner" with {
+            customizableUi: true,
+            fieldLayout: calendar.getFieldLayout()
+        } only %}
+    </div>
     </div>
 
     <div data-calendar-type="scheduling" {{ not calendar.isScheduling ? 'hidden' }}>
@@ -349,6 +353,8 @@
 
 {% css %}
     {% include 'calendar/calendars/_scheduling-css' %}
+    .modal.fitted.calendar-add-layout-tab { width: 420px; max-width: calc(100vw - 32px); }
+    .calendar-add-layout-tab label { display: block; margin-bottom: 6px; font-weight: 600; }
     .calendar-type-picker { margin-bottom: 28px; border: 0; padding: 0; }
     .calendar-type-picker legend { font-weight: 600; margin-bottom: 10px; }
     .calendar-type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
