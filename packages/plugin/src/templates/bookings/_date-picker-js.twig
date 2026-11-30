@@ -1,0 +1,39 @@
+function mountBookingDatePicker(input) {
+    if (!input || input.disabled) return;
+    {% if craft.app.request.isMobileBrowser %}
+    input.addEventListener('click', () => {
+        try { input.showPicker?.(); } catch (_) { /* The native input can still open its picker. */ }
+    });
+    {% else %}
+    if (!$.fn.datepicker) return;
+    const isoFormat = 'yy-mm-dd';
+    const invalidMessage = {{ 'Availability dates must use a valid date (YYYY-MM-DD).'|t('calendar')|json_encode|raw }};
+    const validate = () => {
+        let valid = !input.value;
+        try {
+            const parsed = $.datepicker.parseDate(isoFormat, input.value);
+            valid ||= $.datepicker.formatDate(isoFormat, parsed) === input.value;
+        } catch (_) { /* Invalid typed dates stay in the field for correction. */ }
+        input.setCustomValidity(valid ? '' : invalidMessage);
+    };
+
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.parentElement.classList.add('booking-date-picker');
+    const icon = document.createElement('span');
+    icon.dataset.icon = 'date';
+    icon.setAttribute('aria-hidden', 'true');
+    input.after(icon);
+    input.addEventListener('input', validate);
+    input.addEventListener('change', validate);
+
+    $(input).datepicker({
+        ...Craft.datepickerOptions,
+        dateFormat: isoFormat,
+        onSelect() {
+            input.dispatchEvent(new Event('change', {bubbles: true}));
+        },
+    });
+    input.addEventListener('click', () => $(input).datepicker('show'));
+    {% endif %}
+}

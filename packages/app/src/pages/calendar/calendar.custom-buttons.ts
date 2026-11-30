@@ -1,6 +1,5 @@
 import { utcDatePath } from "@cal/utils/date";
 import type { CalendarApi } from "@fullcalendar/core/index.js";
-import { clearCalendarEventsCache } from "./calendar.events";
 import { getUrlView, getViewUrlSuffix, type View } from "./calendar.persistence";
 import type { CustomButtonInput } from "./calendar.types";
 
@@ -27,7 +26,7 @@ type CreateCustomButtons = (
   options: Options,
 ) => Record<string, CustomButtonInput>;
 
-export const headerToolbarEnd = "refresh prev,today,datepicker,next";
+export const headerToolbarEnd = "prev,today,datepicker,next";
 
 export const createCustomButtons: CreateCustomButtons = (
   api,
@@ -48,14 +47,6 @@ export const createCustomButtons: CreateCustomButtons = (
       click: () => {
         api.next();
         changeCalendarUrl(api.getDate());
-      },
-    },
-    refresh: {
-      text: Craft.t("calendar", "Refresh"),
-      icon: "refresh",
-      click: () => {
-        clearCalendarEventsCache();
-        api.refetchEvents();
       },
     },
     datepicker: datePickerButton,

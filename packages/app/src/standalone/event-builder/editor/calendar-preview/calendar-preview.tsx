@@ -1,4 +1,5 @@
 import { Control } from "@cal/components/controls/control";
+import { EditedOccurrenceIcon } from "@cal/pages/calendar/calendar.edited-occurrence-icon";
 import { openOccurrenceEditor } from "@cal/pages/calendar/calendar.events";
 import { Flex } from "@cal/styles/components";
 import { utcDateKey, utcToLocalDisplayDate } from "@cal/utils/date";
@@ -352,13 +353,14 @@ export const CalendarPreview: FC<Props> = ({ context, onOccurrenceSaved, editedO
                         {recurrenceId && (
                           <OccurrenceActionButton
                             type="button"
-                            className="icon occurrence-edit"
-                            data-icon="edit"
+                            className="occurrence-edit"
                             aria-label={translate("Edit occurrence on {date}", { date })}
                             title={translate("Edit occurrence")}
                             disabled={isOpeningOccurrence}
                             onClick={() => void editOccurrence(recurrenceId)}
-                          />
+                          >
+                            <EditedOccurrenceIcon />
+                          </OccurrenceActionButton>
                         )}
                         {removalType && (
                           <OccurrenceActionButton

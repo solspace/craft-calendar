@@ -172,6 +172,84 @@ class BookingCaptchaTest extends TestCase
         self::assertFalse($settings->validate(['recaptchaMinimumScore']));
     }
 
+    public function testGoogleCloudCredentialsStayOnTheServer(): void
+    {
+        $settings = $this->settings('recaptcha-v3');
+        $settings->captchaProtectEvents = true;
+        $settings->recaptchaVerificationMode = 'enterprise';
+        $settings->recaptchaProjectId = 'test-project';
+        $settings->recaptchaApiKey = 'test-api-key';
+        $settings->recaptchaAllowedHostnames = 'EXAMPLE.TEST., booking.test';
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects(self::once())->method('request')->with(
+            'POST',
+            'https://recaptchaenterprise.googleapis.com/v1/projects/test-project/assessments',
+            self::callback(static function (array $options): bool {
+                self::assertSame(['X-Goog-Api-Key' => 'test-api-key'], $options['headers']);
+                self::assertSame(['event' => [
+                    'token' => 'test-token',
+                    'siteKey' => 'public-key',
+                    'userIpAddress' => '192.0.2.1',
+                    'userAgent' => 'Test browser',
+                    'expectedAction' => 'calendar_event',
+                ]], $options['json']);
+
+                return true;
+            }),
+        )->willReturn(new Response(200, [], '{"tokenProperties":{"valid":true,"hostname":"example.test","action":"calendar_event"},"riskAnalysis":{"score":0.5}}'));
+        $captcha = new BookingCaptcha($client);
+
+        self::assertSame([
+            'provider' => 'recaptcha-v3',
+            'siteKey' => 'public-key',
+            'responseField' => 'g-recaptcha-response',
+            'action' => 'calendar_event',
+            'verificationMode' => 'enterprise',
+        ], $captcha->getClientConfig($settings, 'event'));
+        self::assertTrue($captcha->verify($settings, 'test-token', '192.0.2.1', 'event', 'Test browser'));
+    }
+
+    public function testGoogleCloudRejectsInvalidAssessmentsAndSupportsCheckboxKeys(): void
+    {
+        $settings = $this->settings('recaptcha-v3');
+        $settings->recaptchaVerificationMode = 'enterprise';
+        $settings->recaptchaProjectId = 'test-project';
+        $settings->recaptchaApiKey = 'test-api-key';
+        $settings->recaptchaAllowedHostnames = 'booking.test';
+        foreach ([
+            [false, 'booking.test', 'calendar_booking', 0.9, false],
+            [true, 'another.test', 'calendar_booking', 0.9, false],
+            [true, 'booking.test', 'calendar_event', 0.9, false],
+            [true, 'booking.test', 'calendar_booking', 0.1, false],
+            [true, 'booking.test', 'calendar_booking', null, false],
+            [true, 'booking.test', 'calendar_booking', 0.9, true],
+        ] as [$valid, $hostname, $action, $score, $expected]) {
+            $client = $this->createMock(ClientInterface::class);
+            $client->method('request')->willReturn(new Response(200, [], json_encode([
+                'tokenProperties' => compact('valid', 'hostname', 'action'),
+                'riskAnalysis' => compact('score'),
+            ], \JSON_THROW_ON_ERROR)));
+            self::assertSame($expected, (new BookingCaptcha($client))->verify($settings, 'test-token'));
+        }
+
+        $settings->bookingCaptchaProvider = 'recaptcha';
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects(self::once())->method('request')->with('POST', self::anything(), self::callback(static function (array $options): bool {
+            self::assertArrayNotHasKey('expectedAction', $options['json']['event']);
+
+            return true;
+        }))->willReturn(new Response(200, [], '{"tokenProperties":{"valid":true,"hostname":"booking.test"},"riskAnalysis":{"score":0.9}}'));
+        self::assertTrue((new BookingCaptcha($client))->verify($settings, 'test-token'));
+    }
+
+    public function testLegacyQuotaFallbackCannotPassScoreVerification(): void
+    {
+        $client = $this->createMock(ClientInterface::class);
+        $client->method('request')->willReturn(new Response(200, [], '{"success":true,"score":0.9,"action":"calendar_booking","error-codes":["Over free quota."]}'));
+
+        self::assertFalse((new BookingCaptcha($client))->verify($this->settings('recaptcha-v3'), 'test-token'));
+    }
+
     private function settings(string $provider): SettingsModel
     {
         return new SettingsModel(['bookingCaptchaProvider' => $provider, 'bookingCaptchaSiteKey' => 'public-key', 'bookingCaptchaSecretKey' => 'private-key']);

@@ -3,6 +3,7 @@ import translate from "@cal/utils/translations";
 import type { EventApi, EventContentArg } from "@fullcalendar/core/index.js";
 import clsx from "clsx";
 import { isCreateDraftEvent, isCreateDraftEventClickTarget } from "./calendar.create-session";
+import { EditedOccurrenceIcon } from "./calendar.edited-occurrence-icon";
 
 export const CALENDAR_EVENT_TITLE_LINK_SELECTOR = "[data-calendar-event-title-link]";
 
@@ -84,7 +85,7 @@ export const renderCalendarEventContent = (arg: EventContentArg) => {
       title={translate("This occurrence has its own changes.")}
       aria-hidden="true"
     >
-      ✎
+      <EditedOccurrenceIcon />
     </span>
   ) : null;
 

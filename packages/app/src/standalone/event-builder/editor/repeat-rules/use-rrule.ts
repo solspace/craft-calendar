@@ -16,6 +16,8 @@ import { useCallback, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
   buildPreviewRecurrence,
+  canExcludeOccurrenceDate,
+  findFirstExcludableDate,
   isProtectedOccurrence,
 } from "../calendar-preview/calendar-preview.operations";
 import type { FixedDateMutationInput, OccurrenceStatus } from "./repeat-rules.types";
@@ -58,7 +60,10 @@ export const useRRuleUpdates = () => {
   }, [recurrenceSet]);
 
   const addedDateSet = useMemo(() => new Set(addedDates), [addedDates]);
-  const excludedDateSet = useMemo(() => new Set(excludedDates), [excludedDates]);
+  const firstExcludableDate = useMemo(
+    () => findFirstExcludableDate(previewRecurrence),
+    [previewRecurrence],
+  );
 
   const getStatus = useCallback(
     (date: Date): OccurrenceStatus => {
@@ -146,18 +151,8 @@ export const useRRuleUpdates = () => {
   );
 
   const canExcludeOccurrence = useCallback(
-    (date: Date) => {
-      const timestamp = localDisplayDateToUtcTimestamp(startOfDay(date));
-      const status = getStatus(date);
-
-      return (
-        status.base &&
-        !status.excluded &&
-        !excludedDateSet.has(timestamp) &&
-        !isProtectedOccurrence(previewRecurrence, timestamp)
-      );
-    },
-    [excludedDateSet, getStatus, previewRecurrence],
+    (date: Date) => canExcludeOccurrenceDate(previewRecurrence, UTCifyDateOnly(date)),
+    [previewRecurrence],
   );
 
   return {
@@ -167,6 +162,7 @@ export const useRRuleUpdates = () => {
     removeFixedDate,
     canAddOccurrence,
     canExcludeOccurrence,
+    firstExcludableDate,
     getStatus,
   };
 };

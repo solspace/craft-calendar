@@ -229,17 +229,15 @@ export const CalendarYear = ({
       </div>
       <div className="calendar-year-footer">
         <span role="status">
-          {translate(
-            error
-              ? "Couldn’t load events. Use Refresh to try again."
-              : loading
+          {!error &&
+            (loading || byDay.size === 0) &&
+            translate(
+              loading
                 ? "Loading events…"
-                : byDay.size
-                  ? "Hover a date to preview its events."
-                  : search
-                    ? "No matching events in this date range."
-                    : "No events in this date range.",
-          )}
+                : search
+                  ? "No matching events in this date range."
+                  : "No events in this date range.",
+            )}
         </span>
         <span className="calendar-year-legend">
           <span className="calendar-year-dot is-cancelled" aria-hidden="true" />

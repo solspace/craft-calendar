@@ -61,7 +61,7 @@
             <div>
                 <p class="light">{{ 'Remove all customizations and restore the event’s values.'|t('calendar') }}</p>
             </div>
-            <button type="button" class="btn calendar-occurrence-reset-btn">{{ 'Reset Occurrence'|t('calendar') }}</button>
+            <button type="button" class="btn calendar-occurrence-reset-btn" data-occurrence-range="{{ occurrenceRange }}">{{ 'Reset Occurrence'|t('calendar') }}</button>
         </div>
     {% endif %}
 </div>

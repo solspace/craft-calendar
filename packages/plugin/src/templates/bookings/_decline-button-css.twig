@@ -1,0 +1,11 @@
+.btn.booking-decline-btn {
+    --booking-decline-color:var(--fg-error,var(--error-color,#cf1124));
+    color:var(--booking-decline-color);
+    background:var(--bg-error,color-mix(in srgb,var(--booking-decline-color) 6%,var(--pane-bg,#fff)));
+    box-shadow:inset 0 0 0 1px var(--border-error,color-mix(in srgb,var(--booking-decline-color) 35%,transparent));
+}
+.btn.booking-decline-btn:hover {
+    color:var(--booking-decline-color);
+    background:color-mix(in srgb,var(--booking-decline-color) 14%,var(--pane-bg,#fff));
+}
+.btn.booking-decline-btn:focus-visible { outline:2px solid var(--focus-ring-color,var(--link-color)); outline-offset:2px; }

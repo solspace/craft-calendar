@@ -84,9 +84,11 @@ export const rebuildRRule = (state: EventState) => {
   state.rrule = [...buildBaseLines(state, baseRRule), ...fixedDateLines].join("\n");
 };
 
-export const removeRDates = (rruleString?: string): string | undefined => {
-  const lines = rruleString?.split(/\r?\n/).filter((line) => !line.trim().startsWith("RDATE"));
-
+export const removeFixedDateLines = (
+  type: "RDATE" | "EXDATE",
+  rruleString?: string,
+): string | undefined => {
+  const lines = rruleString?.split(/\r?\n/).filter((line) => !line.trim().startsWith(type));
   return lines?.length ? lines.join("\n") : undefined;
 };
 
@@ -144,6 +146,11 @@ const buildBaseRRule = (state: EventState): RRule | null => {
       break;
 
     case "CUSTOM": {
+      if (state.freq === Frequency.DAILY) {
+        options = { ...options, freq: Frequency.DAILY };
+        break;
+      }
+
       const yearlyUsesNthWeekday =
         state.freq === Frequency.YEARLY && state.bysetpos?.length && state.byweekday?.length;
       const bysetpos = yearlyUsesNthWeekday ? undefined : state.bysetpos;
@@ -356,7 +363,7 @@ const inferRepeatEndType = (
   return "NEVER";
 };
 
-/** Hydrate event-builder state from AI / API schedule without rebuilding a fresh rrule. */
+/** Hydrate event-builder state, repairing date filters the Days controls cannot edit. */
 export const buildEventStateFromSchedule = (input: GeneratedScheduleInput): EventState => {
   const baseRule = getBaseRRule(input.rrule || undefined);
   const { byweekday, bysetpos } = normalizeByWeekday(baseRule?.options.byweekday);
@@ -367,7 +374,7 @@ export const buildEventStateFromSchedule = (input: GeneratedScheduleInput): Even
       ? Math.floor(baseRule.options.until.getTime() / 1000)
       : undefined;
 
-  return {
+  const state: EventState = {
     start: input.start,
     end: input.end,
     until: input.until ?? untilFromRule,
@@ -376,7 +383,7 @@ export const buildEventStateFromSchedule = (input: GeneratedScheduleInput): Even
     repeatType,
     repeatEndType,
     rrule: input.rrule || undefined,
-    freq: baseRule?.options.freq || Frequency.DAILY,
+    freq: baseRule?.options.freq ?? Frequency.DAILY,
     interval: baseRule?.options.interval || 1,
     count:
       repeatEndType === "AFTER"
@@ -388,4 +395,25 @@ export const buildEventStateFromSchedule = (input: GeneratedScheduleInput): Even
     byyearday: baseRule?.options.byyearday,
     bysetpos: baseRule?.options.bysetpos ?? bysetpos,
   };
+  const isDaily =
+    repeatType === "DAILY" || (repeatType === "CUSTOM" && state.freq === Frequency.DAILY);
+  if (isDaily) {
+    resetByRulesForFreq(state, Frequency.DAILY);
+    const rule = baseRule?.origOptions;
+    if (
+      rule &&
+      [
+        rule.byweekday,
+        rule.bymonth,
+        rule.bymonthday,
+        rule.byyearday,
+        rule.bysetpos,
+        rule.byweekno,
+      ].some((value) => value != null)
+    ) {
+      rebuildRRule(state);
+    }
+  }
+
+  return state;
 };

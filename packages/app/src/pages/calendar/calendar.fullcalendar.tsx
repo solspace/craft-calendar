@@ -53,6 +53,7 @@ import {
   renderCalendarEventContent,
 } from "./calendar.event-content";
 import {
+  clearCalendarEventsCache,
   createCalendarEventsSource,
   type EventMutationScope,
   getRecurrenceIdFromId,
@@ -707,10 +708,7 @@ export const CalendarFullcalendar: FC<CalendarFullcalendarProps> = ({
   );
 
   return (
-    <CalendarWrapper
-      ref={calendarWrapper}
-      className={isFetchingEvents ? "is-fetching-events" : undefined}
-    >
+    <CalendarWrapper ref={calendarWrapper}>
       {searchRoot ? createPortal(searchControl, searchRoot) : searchControl}
       {historyRoot ? createPortal(historyControl, historyRoot) : historyControl}
       {view === "listMonth" &&
@@ -727,6 +725,21 @@ export const CalendarFullcalendar: FC<CalendarFullcalendarProps> = ({
           />,
           agendaRangeHost,
         )}
+      {eventsError && (
+        <div className="calendar-event-load-error">
+          <span role="alert">{Craft.t("calendar", "Couldn’t load events.")}</span>
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              clearCalendarEventsCache();
+              refetchEvents();
+            }}
+          >
+            {Craft.t("app", "Retry")}
+          </button>
+        </div>
+      )}
       <FullCalendar
         {...getCalendarTranslations()}
         ref={calendar}
@@ -773,27 +786,23 @@ export const CalendarFullcalendar: FC<CalendarFullcalendarProps> = ({
           setIsFetchingEvents(loading);
         }}
         eventSourceFailure={() => setEventsError(true)}
-        noEventsContent={() => (
-          <span role="status">
-            {Craft.t(
-              "calendar",
-              eventsError
-                ? "Couldn’t load events. Use Refresh to try again."
-                : isFetchingEvents
+        noEventsContent={() =>
+          eventsError ? null : (
+            <span role="status">
+              {Craft.t(
+                "calendar",
+                isFetchingEvents
                   ? "Loading events…"
                   : search
                     ? "No matching events in this date range."
                     : "No events in this date range.",
-            )}
-          </span>
-        )}
+              )}
+            </span>
+          )
+        }
         eventDidMount={handleEventDidMount}
         eventWillUnmount={handleEventWillUnmount}
         eventMouseEnter={(arg) => {
-          if (arg.view.type !== "dayGridMonth" && arg.view.type !== "listMonth") {
-            return;
-          }
-
           if (
             draft !== null ||
             isDraggingRef.current ||
@@ -831,6 +840,7 @@ export const CalendarFullcalendar: FC<CalendarFullcalendarProps> = ({
             return;
           }
 
+          cancelHoverPopover();
           showPopover(<PopoverViewEvent fcEvent={arg} />, arg.el);
 
           arg.jsEvent.preventDefault();

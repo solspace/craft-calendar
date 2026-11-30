@@ -12,7 +12,9 @@ describe("edited occurrences", () => {
 
   it("shows a new preview override immediately and reloads from the current draft", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     vi.stubGlobal("Craft", {
+      Calendar: { confirmOccurrenceReset: confirm },
       getActionUrl: (action: string) => `/${action}`,
       t: (_category: string, message: string) => message,
     });
@@ -59,10 +61,6 @@ describe("edited occurrences", () => {
     document.body.append(container);
     const root = createRoot(container);
     const onOccurrencesChanged = vi.fn();
-    const confirm = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
     const render = (refreshKey: number) =>
       root.render(
         <Provider store={store}>
@@ -91,7 +89,7 @@ describe("edited occurrences", () => {
 
       const discard = container.querySelector<HTMLButtonElement>(".occurrence-discard")!;
       await act(async () => discard.click());
-      expect(confirm).toHaveBeenCalledWith("Remove everything this occurrence changes?");
+      expect(confirm).toHaveBeenCalledWith(discard, "2026-09-04 14:00 - 15:00");
       expect(fetch).toHaveBeenCalledTimes(2);
 
       await act(async () => discard.click());
@@ -105,7 +103,6 @@ describe("edited occurrences", () => {
       expect(container.textContent).toBe("");
       expect(onOccurrencesChanged).toHaveBeenLastCalledWith([]);
     } finally {
-      confirm.mockRestore();
       await act(async () => root.unmount());
       container.remove();
     }

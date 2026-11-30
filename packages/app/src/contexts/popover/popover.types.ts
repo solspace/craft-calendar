@@ -33,4 +33,5 @@ export type PopoverLayout = {
   left: number;
   position: PopoverPosition;
   arrow: PopoverArrowLayout;
+  hoverBridge?: Pick<DOMRectReadOnly, "top" | "left" | "width" | "height">;
 };

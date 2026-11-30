@@ -6,17 +6,30 @@ export const PopoverBridge = styled.div`
 `;
 
 export const PopoverContainer = styled.div<{ $maxHeight?: number }>`
+  --calendar-popover-bg: var(--modal-bg, var(--pane-bg));
+  --calendar-popover-border: var(--border-hairline-medium);
   --calendar-popover-max-height: ${({ $maxHeight }) => ($maxHeight === undefined ? "calc(100dvh - 32px)" : `${$maxHeight}px`)};
   position: fixed;
   top: 0;
   left: 0;
-  /* Above Craft CP header / action buttons when anchored there */
-  z-index: 1000;
+  /* Match Craft's menu layer. Garnish appends open menus later in the body. */
+  z-index: 100;
 
-  border: 1px solid var(--border-hairline-dark);
+  border: 1px solid var(--calendar-popover-border);
   border-radius: 5px;
-  background-color: white;
-  box-shadow: 0px 4px 16px rgba(0, 0, 0, 0.1);
+  background-color: var(--calendar-popover-bg);
+  color: var(--text-color);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+
+  &:has(> [data-quick-create-variant]) {
+    box-shadow: 0 16px 48px rgb(0 0 0 / 34%);
+    box-shadow:
+      0 16px 48px rgb(0 0 0 / 34%),
+      0 0 24px light-dark(
+        color-mix(in srgb, var(--focus-ring-color, var(--link-color)) 15%, transparent),
+        rgb(0 0 0 / 55%)
+      );
+  }
 `;
 
 type PopoverArrowProps = {
@@ -51,14 +64,14 @@ export const PopoverArrow = styled.span<PopoverArrowProps>`
           &::before {
             border-left: 9px solid transparent;
             border-right: 9px solid transparent;
-            border-bottom: 9px solid var(--border-hairline-dark);
+            border-bottom: 9px solid var(--calendar-popover-border);
           }
 
           &::after {
             top: 1px;
             border-left: 8px solid transparent;
             border-right: 8px solid transparent;
-            border-bottom: 8px solid white;
+            border-bottom: 8px solid var(--calendar-popover-bg);
           }
         `;
 
@@ -79,14 +92,14 @@ export const PopoverArrow = styled.span<PopoverArrowProps>`
           &::before {
             border-left: 9px solid transparent;
             border-right: 9px solid transparent;
-            border-top: 9px solid var(--border-hairline-dark);
+            border-top: 9px solid var(--calendar-popover-border);
           }
 
           &::after {
             top: -1px;
             border-left: 8px solid transparent;
             border-right: 8px solid transparent;
-            border-top: 8px solid white;
+            border-top: 8px solid var(--calendar-popover-bg);
           }
         `;
 
@@ -107,14 +120,14 @@ export const PopoverArrow = styled.span<PopoverArrowProps>`
           &::before {
             border-top: 9px solid transparent;
             border-bottom: 9px solid transparent;
-            border-right: 9px solid var(--border-hairline-dark);
+            border-right: 9px solid var(--calendar-popover-border);
           }
 
           &::after {
             left: 1px;
             border-top: 8px solid transparent;
             border-bottom: 8px solid transparent;
-            border-right: 8px solid white;
+            border-right: 8px solid var(--calendar-popover-bg);
           }
         `;
 
@@ -135,14 +148,14 @@ export const PopoverArrow = styled.span<PopoverArrowProps>`
           &::before {
             border-top: 9px solid transparent;
             border-bottom: 9px solid transparent;
-            border-left: 9px solid var(--border-hairline-dark);
+            border-left: 9px solid var(--calendar-popover-border);
           }
 
           &::after {
             left: -1px;
             border-top: 8px solid transparent;
             border-bottom: 8px solid transparent;
-            border-left: 8px solid white;
+            border-left: 8px solid var(--calendar-popover-bg);
           }
         `;
     }

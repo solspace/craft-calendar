@@ -62,12 +62,12 @@
 }
 
 .calendar-occurrence-editor > .notice {
-  color: var(--blue-800);
-  background: var(--blue-050);
+  color: var(--fg-notice, #0b69a3);
+  background: var(--bg-notice, #e3f8ff);
 }
 
 .calendar-occurrence-editor > .warning {
-  background: var(--warning-bg-color, #fff8e6);
+  background: var(--bg-warning, #fff8e6);
 }
 
 /* Times, cancellation and slug, above the fields */
@@ -223,8 +223,8 @@
   font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
-  background: var(--warning-bg-color, #fff8e6);
-  border: 1px solid rgb(184, 115, 0);
+  background: var(--bg-warning, #fff8e6);
+  border: 1px solid var(--border-warning, #d69e2e);
   border-radius: 5px;
 }
 
@@ -232,7 +232,7 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  color: rgb(184, 115, 0);
+  color: var(--fg-warning, #966000);
 }
 
 .calendar-occurrence-editor .calendar-occurrence-overlap-panel ul {

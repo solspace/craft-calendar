@@ -1,0 +1,64 @@
+{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\CalendarIcsBundle') %}
+
+<div class="field" data-ics-editor data-calendar-name="{{ calendar.name }}">
+    <div class="heading">
+        <label id="calendar-ics-label" for="calendar-ics-switch">{{ 'ICS feed'|t('calendar') }}</label>
+        <div id="calendar-ics-help" class="instructions">
+            <p>{{ 'Anyone with the link can subscribe to this calendar. Changes take effect immediately.'|t('calendar') }}</p>
+        </div>
+    </div>
+    <div class="input calendar-ics-actions">
+        <button type="button" id="calendar-ics-switch" class="calendar-ics-switch" role="switch"
+                aria-checked="{{ calendar.icsHash ? 'true' : 'false' }}" aria-labelledby="calendar-ics-label"
+                aria-describedby="calendar-ics-help" data-ics-action="toggle" data-calendar-id="{{ calendar.id }}">
+            <span aria-hidden="true"></span>
+        </button>
+        <button type="button" class="btn small" data-ics-copy="{{ calendar.icsUrl }}"{{ not calendar.icsHash ? ' hidden' }}>
+            <span class="calendar-ics-copy-icon" aria-hidden="true">{{ iconSvg('copy') }}</span>
+            {{ 'Copy feed link'|t('calendar') }}
+        </button>
+    </div>
+</div>
+
+{% css %}
+    .calendar-ics-actions { display: flex; align-items: center; gap: 12px; }
+    .calendar-ics-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+    .calendar-ics-actions [hidden] { display: none; }
+    .calendar-ics-copy-icon { display: inline-flex; }
+    .calendar-ics-copy-icon svg { width: 12px; height: 12px; fill: currentColor; }
+    .calendar-ics-switch {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        box-sizing: border-box;
+        width: 34px;
+        height: 22px;
+        padding: 2px;
+        border: 1px solid var(--gray-500, #7b8793);
+        border-radius: 999px;
+        background: var(--gray-200, #cbd5e1);
+        cursor: pointer;
+    }
+    .calendar-ics-switch[aria-checked="true"] {
+        justify-content: flex-end;
+        background: var(--teal-600, #0d9488);
+        border-color: transparent;
+    }
+    .calendar-ics-switch span {
+        display: grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--pane-bg, #fff);
+    }
+    .calendar-ics-switch[aria-checked="true"] span::after {
+        content: "";
+        width: 7px;
+        height: 4px;
+        border: solid var(--text-color, #344456);
+        border-width: 0 0 2px 2px;
+        transform: translateY(-1px) rotate(-45deg);
+    }
+    .calendar-ics-switch:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+{% endcss %}

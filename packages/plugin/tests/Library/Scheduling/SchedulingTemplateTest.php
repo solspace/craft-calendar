@@ -25,6 +25,7 @@ class SchedulingTemplateTest extends TestCase
         ]), ['strict_variables' => true]);
         $twig->addFilter(new TwigFilter('t', static fn ($message, $category, $params = []) => strtr($message, array_combine(array_map(static fn ($key) => '{'.$key.'}', array_keys($params)), $params))));
 
+        $twig->addFunction(new TwigFunction('iconSvg', static fn ($icon) => '<svg data-icon="'.$icon.'"></svg>', ['is_safe' => ['html']]));
         foreach ([CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_SCHEDULING] as $type) {
             foreach ([[null, false], [1, false], [1, true]] as [$id, $locked]) {
                 $calendar = new CalendarModel(['id' => $id, 'type' => $type]);
@@ -65,6 +66,8 @@ class SchedulingTemplateTest extends TestCase
             'calendar/bookings/_request-warning-css' => file_get_contents($root.'bookings/_request-warning-css.twig'),
             'calendar/bookings/_combined-day' => file_get_contents($root.'bookings/_combined-day.twig'),
             'calendar/bookings/_schedule-options-js' => file_get_contents($root.'bookings/_schedule-options-js.twig'),
+            'calendar/bookings/_date-picker-js' => file_get_contents($root.'bookings/_date-picker-js.twig'),
+            'calendar/bookings/_date-picker-css' => file_get_contents($root.'bookings/_date-picker-css.twig'),
             'calendar/bookings/_schedule-js' => file_get_contents($root.'bookings/_schedule-js.twig'),
             'calendar/bookings/_schedule-drag-js' => file_get_contents($root.'bookings/_schedule-drag-js.twig'),
             'calendar/bookings/_confirm-move-js' => file_get_contents($root.'bookings/_confirm-move-js.twig'),
@@ -115,7 +118,7 @@ class SchedulingTemplateTest extends TestCase
                         'previous' => '2026-10-05',
                         'next' => '2026-10-19',
                         'currentUser' => ['admin' => false, 'id' => 7],
-                        'craft' => ['calendar' => ['bookingLabel' => 'Bookings', 'bookingResourceLabels' => (new SettingsModel())->getBookingResourceLabels()], 'app' => ['language' => 'en-US']],
+                        'craft' => ['calendar' => ['bookingLabel' => 'Bookings', 'bookingResourceLabels' => (new SettingsModel())->getBookingResourceLabels()], 'app' => ['language' => 'en-US', 'request' => ['isMobileBrowser' => false]]],
                     ];
                     $output = $twig->render('schedule', $variables);
 

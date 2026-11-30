@@ -70,6 +70,10 @@ class SettingsModel extends Model
     public ?string $captchaSecretKey = null;
     public bool $captchaProtectBookings = true;
     public bool $captchaProtectEvents = false;
+    public string $recaptchaVerificationMode = 'legacy';
+    public string $recaptchaProjectId = '';
+    public string $recaptchaApiKey = '';
+    public string $recaptchaAllowedHostnames = '';
     public float|string $recaptchaMinimumScore = 0.5;
 
     public string $bookingCaptchaProvider = 'none';
@@ -324,9 +328,46 @@ class SettingsModel extends Model
         return trim((string) App::parseEnv($this->captchaSecretKey ?? $this->bookingCaptchaSecretKey));
     }
 
+    public function getUsesRecaptcha(): bool
+    {
+        return \in_array($this->getCaptchaProvider(), ['recaptcha', 'recaptcha-v3'], true);
+    }
+
+    public function getUsesEnterpriseRecaptcha(): bool
+    {
+        return $this->getUsesRecaptcha() && 'enterprise' === $this->recaptchaVerificationMode;
+    }
+
+    public function getRecaptchaProjectId(): string
+    {
+        return trim((string) App::parseEnv($this->recaptchaProjectId));
+    }
+
+    public function getRecaptchaApiKey(): string
+    {
+        return trim((string) App::parseEnv($this->recaptchaApiKey));
+    }
+
+    public function getRecaptchaAllowedHostnames(): array
+    {
+        $hostnames = preg_split('/[\s,]+/', trim((string) App::parseEnv($this->recaptchaAllowedHostnames)), -1, \PREG_SPLIT_NO_EMPTY);
+
+        return array_map(static fn (string $host) => strtolower(rtrim($host, '.')), $hostnames);
+    }
+
     public function validateCaptchaKeys(): void
     {
         if ('none' === $this->getCaptchaProvider() || (!$this->captchaProtectBookings && !$this->captchaProtectEvents)) {
+            return;
+        }
+        if ($this->getUsesEnterpriseRecaptcha()) {
+            foreach (['captchaSiteKey', 'recaptchaProjectId', 'recaptchaApiKey'] as $attribute) {
+                $value = $this->{$attribute} ?? $this->bookingCaptchaSiteKey;
+                if ('' === trim($value) && !$this->hasErrors($attribute)) {
+                    $this->addError($attribute, Calendar::t('Enter the site key, Google Cloud project ID, and API key.'));
+                }
+            }
+
             return;
         }
         foreach (['SiteKey', 'SecretKey'] as $key) {
@@ -349,6 +390,8 @@ class SettingsModel extends Model
             [['captchaSiteKey', 'captchaSecretKey', 'bookingCaptchaSiteKey', 'bookingCaptchaSecretKey'], 'string', 'max' => 8192],
             [['captchaProvider', 'bookingCaptchaProvider'], 'validateCaptchaKeys', 'skipOnEmpty' => false],
             [['captchaProtectBookings', 'captchaProtectEvents'], 'boolean'],
+            [['recaptchaVerificationMode'], 'in', 'range' => ['legacy', 'enterprise'], 'skipOnEmpty' => false],
+            [['recaptchaProjectId', 'recaptchaApiKey', 'recaptchaAllowedHostnames'], 'string', 'max' => 8192],
             [['recaptchaMinimumScore'], 'number', 'min' => 0, 'max' => 1, 'skipOnEmpty' => false],
             [['defaultCalendarView'], 'in', 'range' => self::CALENDAR_VIEWS, 'skipOnEmpty' => false],
             [['enabledCalendarViews'], 'validateEnabledCalendarViews', 'skipOnEmpty' => false],

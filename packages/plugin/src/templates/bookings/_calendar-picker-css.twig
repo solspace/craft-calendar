@@ -11,3 +11,35 @@
 .booking-calendar-menu hr { margin:5px 4px; }
 .booking-calendar-picker { max-width:240px; }
 .booking-calendar-picker [data-calendar-label] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Match the Selectize filter triggers to Craft's room-picker menu button. */
+:is(.booking-filters, .booking-request-filters, .booking-toolbar, .booking-status-picker, .booking-calendar-control) .select.selectize > .selectize-control.single > .selectize-input {
+    display:flex;
+    align-items:center;
+    height:34px;
+    box-sizing:border-box;
+    background:var(--button-bg);
+    color:var(--button-text-color);
+    box-shadow:none;
+}
+:is(.booking-filters, .booking-request-filters, .booking-toolbar, .booking-status-picker) .select.selectize > .selectize-control.single > .selectize-input:not(.disabled, .dropdown-active):hover {
+    background:var(--button-bg--hover);
+}
+:is(.booking-filters, .booking-request-filters, .booking-toolbar, .booking-status-picker) .select.selectize > .selectize-control.single > .selectize-input.dropdown-active {
+    background:var(--button-bg--active);
+}
+:is(.booking-filters, .booking-request-filters, .booking-toolbar, .booking-status-picker, .booking-calendar-control) .select.selectize > .selectize-control.single > .selectize-input:has(input:focus-visible) {
+    outline:2px solid var(--focus-ring-color,var(--link-color));
+    outline-offset:1px;
+}
+:is(.booking-filters, .booking-request-filters, .booking-toolbar, .booking-status-picker, .booking-calendar-control) .select.selectize > .selectize-control.single > .selectize-input > input::placeholder {
+    color:var(--button-text-color);
+    opacity:1;
+}
+
+:is(.booking-filters, .booking-request-filters, .booking-toolbar) .select.selectize > .selectize-control.single::after {
+    color:var(--button-text-color);
+    border-color:currentColor;
+    inset-block-start:calc(50% - .21875rem - 1px);
+    inset-inline-end:10px;
+}

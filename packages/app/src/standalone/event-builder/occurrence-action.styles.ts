@@ -1,3 +1,4 @@
+import { editedOccurrenceAccent } from "@cal/styles/mixins";
 import styled from "styled-components";
 
 export const OccurrenceActionButton = styled.button`
@@ -22,9 +23,8 @@ export const OccurrenceActionButton = styled.button`
     font-size: inherit;
   }
 
-  /* Craft's edit glyph fills an em; remove fills 5/8. Both draw at about 10px. */
-  &[data-icon="edit"]::before {
-    font-size: 10px;
+  &.occurrence-edit {
+    ${editedOccurrenceAccent}
   }
 
   &[data-icon="remove"]::before {
@@ -33,6 +33,11 @@ export const OccurrenceActionButton = styled.button`
 
   &:hover:not(:disabled) {
     color: var(--link-color);
+  }
+
+  &:is(.occurrence-discard, .occurrence-remove):hover:not(:disabled) {
+    color: var(--fg-error, var(--error-color, #b42318));
+    background-color: var(--bg-error, #f851491a);
   }
 
   &:focus-visible {

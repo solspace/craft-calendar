@@ -1,0 +1,197 @@
+{% import "_includes/forms" as forms %}
+{% set id = 'calendar-recaptcha-minimum-score' %}
+{% set label = 'Minimum reCAPTCHA Score'|t('calendar') %}
+{% set instructions = 'Scores below this value fail verification. Higher values are stricter and may reject more real visitors. 0.5 is recommended.'|t('calendar') %}
+{% set errors = settings.getErrors('recaptchaMinimumScore') %}
+{% set score = settings.recaptchaMinimumScore matches '/^[0-9]*[.]?[0-9]+$/' ? min(1, max(0, settings.recaptchaMinimumScore)) : 0.5 %}
+{# Keep the finer increments available for existing Calendar settings saved to two decimals. #}
+{% set precision = (score * 100)|round % 10 == 0 ? 1 : 2 %}
+{% set value = score|number_format(precision, '.', '') %}
+{% set input %}
+    <div class="calendar-score-slider" style="--score-position: {{ score * 100 }}%">
+        <input id="{{ id }}" type="range" class="range" min="0" max="1" step="{{ precision == 1 ? '0.1' : '0.01' }}"
+               name="settings[recaptchaMinimumScore]" value="{{ value }}" data-precision="{{ precision }}"
+               aria-describedby="{{ id }}-instructions {{ id }}-legend{{ errors ? ' ' ~ id ~ '-errors' }}">
+        <output for="{{ id }}" aria-label="{{ 'Minimum accepted score'|t('calendar') }}">{{ value }}</output>
+        <div class="score-legend" id="{{ id }}-legend">
+            <span>
+                <strong>0.0</strong>
+                <span class="score-legend-label">{{ 'Less strict'|t('calendar') }}</span>
+                <small>{{ 'Flags fewer submissions'|t('calendar') }}</small>
+            </span>
+            <span>
+                <strong>0.5</strong>
+                <span class="calendar-score-recommended">{{ 'Recommended'|t('calendar') }}</span>
+            </span>
+            <span>
+                <strong>1.0</strong>
+                <span class="score-legend-label">{{ 'More strict'|t('calendar') }}</span>
+                <small>{{ 'Flags more submissions'|t('calendar') }}</small>
+            </span>
+        </div>
+    </div>
+{% endset %}
+{{ forms.field({id: id, label: label, instructions: instructions, errors: errors}, input) }}
+
+{% js %}
+    {
+        const slider = document.getElementById('{{ id }}');
+        const update = () => {
+            const score = slider.valueAsNumber;
+            slider.parentElement.style.setProperty('--score-position', (score * 100) + '%');
+            slider.nextElementSibling.value = score.toFixed(Number(slider.dataset.precision));
+        };
+        slider.addEventListener('input', update);
+        window.addEventListener('pageshow', update);
+    }
+{% endjs %}
+
+{% css %}
+.calendar-score-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 9px 14px;
+  width: min(100%, 760px);
+  box-sizing: border-box;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--border-hairline, #d6dfe8);
+  border-radius: var(--large-border-radius, 6px);
+  --score-direction: to right;
+  --score-fill: light-dark(#6c879f, #8199b0);
+  --score-track: light-dark(#d6dfe8, #303943);
+  background: var(--gray-050, #f3f7fc);
+  input.range {
+    min-width: 0;
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+  }
+  input.range:focus-visible {
+    box-shadow: var(--focus-ring);
+    border-radius: var(--medium-border-radius, 4px);
+  }
+  input.range:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  input.range::-moz-range-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--score-fill);
+  }
+  output {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 32px;
+    border: 1px solid var(--border-hairline, #cdd8e4);
+    border-radius: var(--medium-border-radius, 4px);
+    background: var(--pane-bg, #fff);
+    color: var(--ui-control-color, #515f6c);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .score-legend {
+    grid-column: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    color: var(--medium-text-color, #515f6c);
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .score-legend > span,
+  .score-legend-label {
+    display: block;
+  }
+  .score-legend > span:nth-child(2) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-align: center;
+  }
+  .score-legend > span:last-child {
+    text-align: end;
+  }
+  .score-legend strong {
+    display: block;
+    font-weight: 600;
+  }
+  .score-legend small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted-text-color, #606d7b);
+    font-size: 11px;
+    line-height: 16px;
+  }
+}
+
+:root .calendar-score-slider input.range::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    var(--score-direction),
+    var(--score-fill) var(--score-position),
+    var(--score-track) var(--score-position)
+  );
+  box-shadow: none;
+  border-radius: 999px;
+}
+:root .calendar-score-slider input.range::-moz-range-track {
+  background: var(--score-track);
+  box-shadow: none;
+  border-radius: 999px;
+}
+.calendar-score-slider:dir(rtl) {
+  --score-direction: to left;
+}
+
+.calendar-score-recommended {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #246344;
+  background: #e1f1e7;
+  border: 1px solid #a7cdb7;
+  border-radius: 3px;
+}
+
+:root[data-dark-mode="dark"] .calendar-score-recommended {
+  color: var(--fg-success, #64c9bc);
+  background: linear-gradient(
+      var(--bg-success, #1a2e28),
+      var(--bg-success, #1a2e28)
+    ),
+    var(--pane-bg, #161b22);
+  border-color: var(--border-success, #2d6946);
+}
+
+.calendar-score-recommended::before {
+  --badge-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E");
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  content: "";
+  background: currentColor;
+  -webkit-mask: var(--badge-icon) center / contain no-repeat;
+  mask: var(--badge-icon) center / contain no-repeat;
+  transform: translateY(1px);
+}
+
+@media (max-width: 480px) {
+  .calendar-score-slider .score-legend {
+    grid-column: 1 / -1;
+  }
+}
+{% endcss %}

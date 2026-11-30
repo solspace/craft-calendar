@@ -191,7 +191,7 @@ class BookingCalendarFilterTest extends TestCase
     {
         $root = __DIR__.'/../../src/templates/';
         $templates = [];
-        foreach (['index', '_list', '_nav', '_filters-js', '_confirm-delete-js', '_confirm-delete-css', '_calendar-picker', '_calendar-picker-css', '_calendar-picker-js', '_request-warning', '_request-warning-css'] as $name) {
+        foreach (['index', '_list', '_nav', '_filters-js', '_confirm-delete-js', '_confirm-delete-css', '_calendar-picker', '_calendar-picker-css', '_calendar-picker-js', '_request-warning', '_request-warning-css', '_status-colors-css', '_unavailable-row-css'] as $name) {
             $templates['calendar/bookings/'.$name] = str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents($root.'bookings/'.$name.'.twig'));
         }
         $templates['calendar/layouts/_bookings'] = file_get_contents($root.'layouts/_bookings.twig');

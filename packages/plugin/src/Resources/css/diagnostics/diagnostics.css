@@ -30,10 +30,9 @@
   background: color-mix(in srgb, var(--calendar-diag-banner-color) 6%, var(--secondary-pane-bg));
 }
 #calendar-diagnostics .calendar-diag-banner.is-warning {
-  --calendar-diag-banner-color: var(--yellow-500);
-  --calendar-diag-banner-text-color: var(--yellow-700);
-  border-color: var(--yellow-500);
-  background: var(--yellow-050);
+  --calendar-diag-banner-color: var(--fg-warning, var(--yellow-700));
+  border-color: var(--border-warning, var(--yellow-500));
+  background: var(--bg-warning, var(--yellow-050));
 }
 #calendar-diagnostics .calendar-diag-banner.is-error {
   --calendar-diag-banner-color: var(--error-color);
@@ -57,7 +56,7 @@
 }
 #calendar-diagnostics .calendar-diag-banner .checkmark-icon::before,
 #calendar-diagnostics .calendar-diag-banner .alert-icon::before {
-  font-size: 2em;
+  font-size: 16px;
   color: var(--calendar-diag-banner-text-color, var(--calendar-diag-banner-color));
 }
 #calendar-diagnostics .calendar-diag-grid {
@@ -113,7 +112,7 @@
   line-height: 1.5;
 }
 #calendar-diagnostics .calendar-diag-row.is-warning .calendar-diag-note {
-  color: var(--yellow-700);
+  color: var(--fg-warning, var(--yellow-700));
 }
 #calendar-diagnostics .calendar-diag-row.is-error .calendar-diag-note {
   color: var(--error-color);
@@ -183,7 +182,7 @@
 }
 #calendar-diagnostics .calendar-diag-calendar-table .calendar-diag-handle {
   font-family: monospace;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 #calendar-diagnostics .calendar-diag-booking-table thead th {
   min-width: 100px;
@@ -198,7 +197,7 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--white);
+  background: var(--pane-bg, #fff);
 }
 #calendar-diagnostics .calendar-diag-booking-table .calendar-diag-opening-hours {
   min-width: 280px;

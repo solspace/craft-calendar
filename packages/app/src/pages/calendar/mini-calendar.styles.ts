@@ -43,7 +43,7 @@ export const MiniCalendarMonthButton = styled.button<{ $next?: boolean }>`
   }
 
   &:hover {
-    background: var(--gray-100);
+    background: var(--button-bg--hover);
   }
 `;
 
@@ -86,13 +86,13 @@ export const MiniCalendarDay = styled.button<{
       return "var(--white)";
     }
 
-    return $isCurrentMonth ? "var(--gray-500)" : "var(--gray-300)";
+    return $isCurrentMonth ? "var(--gray-600)" : "var(--light-text-color)";
   }};
   cursor: pointer;
   font-size: 13px;
   line-height: 1;
 
   &:hover {
-    background: ${({ $isToday }) => ($isToday ? "var(--primary-button-bg)" : "var(--gray-200)")};
+    background: ${({ $isToday }) => ($isToday ? "var(--primary-button-bg)" : "var(--button-bg--hover)")};
   }
 `;

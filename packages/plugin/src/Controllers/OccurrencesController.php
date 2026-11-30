@@ -265,7 +265,10 @@ class OccurrencesController extends BaseController
     {
         $view = \Craft::$app->getView();
         $view->registerAssetBundle(OccurrenceEditorBundle::class);
-        $view->registerTranslations('calendar', ['Remove everything this occurrence changes?']);
+        $view->registerTranslations('calendar', [
+            'Discard occurrence changes?',
+            'This occurrence will use the series settings again.',
+        ]);
         $view->registerJsWithVars(
             static fn (string $id) => "new Craft.Calendar.OccurrenceEditor({$id});",
             [$view->namespaceInputId('calendar-occurrence-editor')],
@@ -310,6 +313,11 @@ class OccurrencesController extends BaseController
             'event' => $event,
             'occurrenceTitle' => $override->isFieldOverridden(OccurrenceOverride::TITLE) ? $override->title : $event->title,
             'occurrenceDate' => DateHelper::formatFloating($occurrence['startDate'], $occurrence['allDay']),
+            'occurrenceRange' => $meta['canReset'] ? DateHelper::formatFloatingRange(
+                $occurrence['startDate'],
+                $occurrence['endDate'],
+                $occurrence['allDay'],
+            ) : null,
             'recurrenceId' => $recurrenceId,
             'tabs' => $tabs,
             'isDraft' => (bool) $event->getIsDraft(),

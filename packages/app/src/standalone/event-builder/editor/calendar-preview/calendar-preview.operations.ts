@@ -49,6 +49,7 @@ export type PreviewRecurrence = {
   baseRule: RRule | null;
   recurrenceSet: RRuleSet | null;
   addedDateSet: Set<number>;
+  excludedDateSet: Set<number>;
 };
 
 export type OccurrenceStatus = {
@@ -82,6 +83,7 @@ export const buildPreviewRecurrence = (
     baseRule,
     recurrenceSet,
     addedDateSet,
+    excludedDateSet: new Set((recurrenceSet?.exdates() ?? []).map(toOccurrenceTimestamp)),
   };
 };
 
@@ -130,6 +132,32 @@ export const isProtectedOccurrence = (
 ): boolean =>
   timestamp === previewRecurrence.startTimestamp ||
   timestamp === previewRecurrence.firstOccurrenceTimestamp;
+
+export const canExcludeOccurrenceDate = (recurrence: PreviewRecurrence, date: Date): boolean => {
+  const timestamp = toUtcDayTimestamp(date);
+  if (isProtectedOccurrence(recurrence, timestamp) || recurrence.excludedDateSet.has(timestamp)) {
+    return false;
+  }
+
+  const { base, full } = getOccurrenceStatus(recurrence, date);
+  return base && full;
+};
+
+export const findFirstExcludableDate = (recurrence: PreviewRecurrence): Date | null => {
+  let firstDate: Date | null = null;
+
+  // Stop at the first match, including when the recurrence has no end date.
+  recurrence.baseRule?.all((date) => {
+    if (!canExcludeOccurrenceDate(recurrence, date)) {
+      return true;
+    }
+
+    firstDate = utcToLocalDisplayDate(date);
+    return false;
+  });
+
+  return firstDate;
+};
 
 export const getOccurrenceRemovalType = (
   previewRecurrence: PreviewRecurrence,

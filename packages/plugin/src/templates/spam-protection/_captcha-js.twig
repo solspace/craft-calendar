@@ -47,35 +47,59 @@
     async function initCaptcha() {
         if (!captchaConfig) return;
         const provider = captchaConfig.provider;
+        const cloud = captchaConfig.verificationMode === 'enterprise';
+        const score = provider === 'recaptcha-v3';
+        const google = provider === 'recaptcha' || score;
+        const googleEndpoint = cloud ? 'enterprise.js' : 'api.js';
         const providers = {
             turnstile: {global: 'turnstile', url: 'https://challenges.cloudflare.com/turnstile/v0/api.js'},
             hcaptcha: {global: 'hcaptcha', url: 'https://js.hcaptcha.com/1/api.js', extra: '&recaptchacompat=off'},
-            recaptcha: {global: 'grecaptcha', url: 'https://www.google.com/recaptcha/api.js'},
-            'recaptcha-v3': {global: 'grecaptcha', url: 'https://www.google.com/recaptcha/api.js'},
+            recaptcha: {global: 'grecaptcha', url: 'https://www.google.com/recaptcha/' + googleEndpoint},
+            'recaptcha-v3': {global: 'grecaptcha', url: 'https://www.google.com/recaptcha/' + googleEndpoint},
         };
         const config = providers[provider];
+        const getApi = () => cloud ? window.grecaptcha?.enterprise : window[config.global];
         try {
             if (!config || !captchaConfig.siteKey) throw new Error();
-            // Share one provider script across booking and event forms.
+            // Share a loader only when its verification mode and script configuration match.
             const loaders = window.CalendarCaptchaLoaders ||= {};
-            loaders[provider] ||= new Promise((resolve, reject) => {
-                if (window[config.global]?.[provider === 'recaptcha-v3' ? 'execute' : 'render']) { resolve(window[config.global]); return; }
-                const callback = 'calendarCaptchaReady_' + provider.replace(/-/g, '_');
-                const timeout = setTimeout(() => reject(new Error()), 20000);
-                window[callback] = () => {
-                    clearTimeout(timeout);
-                    resolve(window[config.global]);
-                    delete window[callback];
-                };
+            const render = score ? encodeURIComponent(captchaConfig.siteKey) : 'explicit';
+            const url = config.url + '?render=' + render + (config.extra || '');
+            loaders[url] ||= new Promise((resolve, reject) => {
+                const callback = 'calendarCaptchaReady_' + (window.CalendarCaptchaLoaderCount = (window.CalendarCaptchaLoaderCount || 0) + 1);
                 const script = document.createElement('script');
-                script.src = config.url + '?render=' + (provider === 'recaptcha-v3' ? encodeURIComponent(captchaConfig.siteKey) : 'explicit') + '&onload=' + callback + (config.extra || '');
+                const finish = api => {
+                    clearTimeout(timeout);
+                    delete window[callback];
+                    if (api) {
+                        resolve(api);
+                    } else {
+                        script.remove();
+                        reject(new Error());
+                    }
+                };
+                const timeout = setTimeout(() => finish(), 20000);
+                const ready = () => {
+                    const api = getApi();
+                    if (typeof api?.[score ? 'execute' : 'render'] !== 'function') { finish(); return; }
+                    if (google && typeof api.ready === 'function') api.ready(() => finish(api));
+                    else finish(api);
+                };
+                if (!score && typeof getApi()?.render === 'function') { ready(); return; }
+                if (score && google) script.onload = ready;
+                else window[callback] = ready;
+                script.src = url + (score && google ? '' : '&onload=' + callback);
                 script.async = true;
-                script.onerror = () => { clearTimeout(timeout); reject(new Error()); };
+                script.onerror = () => finish();
+                const nonce = document.querySelector('script[nonce]')?.nonce;
+                if (nonce) script.nonce = nonce;
                 document.head.append(script);
+            }).catch(error => {
+                delete loaders[url];
+                throw error;
             });
-            captchaApi = await loaders[provider];
-            if (provider === 'recaptcha-v3') {
-                await new Promise(resolve => captchaApi.ready(resolve));
+            captchaApi = await loaders[url];
+            if (score) {
                 captchaState('');
                 return;
             }

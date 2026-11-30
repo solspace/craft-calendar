@@ -1,4 +1,4 @@
-import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";import{n as a,r as o}from"./http-CR9t7coc.js";import{y as s}from"./clsx-cTcqfvCk.js";import{n as c,t as l}from"./dist-DIkwrSHL.js";import{o as u}from"./overlap-warning-D3FRusxs.js";import{r as d}from"./calendar.now-indicator-BzpgMqmV.js";import{i as f,n as p,t as m}from"./calendar.day-preview-s_kmUf4r.js";import{a as h,i as g,n as _,o as v,r as y,s as b,t as x}from"./loader-CuAD3aSH.js";var S=t(n()),C=e(f)`
+import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";import{n as a,r as o}from"./http-Nq9xtrrw.js";import{y as s}from"./clsx-cTcqfvCk.js";import{a as c,i as l}from"./mixins-BwkLGLSB.js";import{n as u}from"./calendar.events-C5eUsYZh.js";import{r as d}from"./calendar.now-indicator-BzpgMqmV.js";import{i as f,n as p,t as m}from"./calendar.day-preview-BixfADay.js";import{a as h,i as g,n as _,o as v,r as y,s as b,t as x}from"./loader-CCuPljGL.js";var S=t(n()),C=e(f)`
   ${b}
 
   && .fc-scrollgrid, && .fc-theme-standard td, && .fc-theme-standard th { border: 0; }

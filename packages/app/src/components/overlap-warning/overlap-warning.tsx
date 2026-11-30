@@ -21,14 +21,14 @@ export type OverlapResult = {
   limited?: boolean;
 };
 
-const warningColor = "rgb(184 115 0)";
+const warningColor = "var(--fg-warning, #966000)";
 
 const Warning = styled.div`
   display: grid;
   gap: 6px;
-  border: 1px solid ${warningColor};
+  border: 1px solid var(--border-warning, #d69e2e);
   border-radius: 5px;
-  background: var(--warning-bg-color, #fff8e6);
+  background: var(--bg-warning, #fff8e6);
   color: var(--text-color, #33404d);
   padding: 8px 10px;
   font-size: 12px;
@@ -80,7 +80,7 @@ const Warning = styled.div`
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
-  a { text-decoration: underline; }
+  a { color: var(--link-color); text-decoration: underline; }
   small {
     display: block;
     color: var(--light-text-color, #596673);
@@ -103,7 +103,15 @@ const LiveWarning = styled.div`
   }
 
   && > .overlap-clear {
-    color: var(--enabled-color, #008539);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--fg-success, #06756c);
+
+    svg {
+      display: block;
+      flex-shrink: 0;
+    }
   }
 `;
 
@@ -239,33 +247,32 @@ export const LiveOverlapWarning = ({
   }, [enabled, payload, resolveEventId, refreshKey]);
 
   if (!enabled) return null;
+  const isClear = status === "done" && result?.count === 0;
   const statusText =
     status === "loading"
       ? translate("Checking for overlaps…")
       : status === "error"
         ? translate("Couldn’t check for overlaps. You can still save.")
-        : result?.recurring
-          ? translate("Checked up to {count} occurrences within one year, through {date}.", {
-              count: 100,
-              date: result.through ?? "",
-            })
-          : !result?.count
-            ? translate("No schedule conflicts found.")
-            : null;
+        : isClear
+          ? translate("No conflicts found")
+          : null;
   return (
     <LiveWarning>
       <OverlapWarning result={result} formats={formats} isEditing />
       {statusText && (
-        <p
-          className={
-            status === "done" && result?.count === 0 && !result.recurring
-              ? "overlap-clear"
-              : "light"
-          }
-          role="status"
-          aria-live="polite"
-        >
-          {statusText}
+        <p className={isClear ? "overlap-clear" : "light"} role="status" aria-live="polite">
+          {isClear && (
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="m3 8 3 3 7-7"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
+          <span>{statusText}</span>
         </p>
       )}
     </LiveWarning>

@@ -442,10 +442,18 @@ class CalendarsController extends BaseController
 
         PermissionHelper::requireCalendarEditPermissions($calendar);
 
-        $icsHash = $calendar->regenerateIcsHash();
-        $this->getCalendarService()->saveCalendar($calendar);
+        if ($calendar->getIsScheduling()) {
+            return $this->asFailure(Calendar::t('ICS feeds are available for Events calendars.'));
+        }
 
-        return $this->asJson(['ics_hash' => $icsHash]);
+        if (null === $calendar->icsHash) {
+            $calendar->regenerateIcsHash();
+            if (!$this->getCalendarService()->saveCalendar($calendar)) {
+                return $this->asFailure(Calendar::t('Couldn’t update the ICS feed.'));
+            }
+        }
+
+        return $this->asJson(['ics_hash' => $calendar->icsHash, 'feedUrl' => $calendar->getIcsUrl()]);
     }
 
     /**
@@ -472,8 +480,12 @@ class CalendarsController extends BaseController
 
         PermissionHelper::requireCalendarEditPermissions($calendar);
 
-        $calendar->icsHash = null;
-        $this->getCalendarService()->saveCalendar($calendar);
+        if (null !== $calendar->icsHash) {
+            $calendar->icsHash = null;
+            if (!$this->getCalendarService()->saveCalendar($calendar)) {
+                return $this->asFailure(Calendar::t('Couldn’t update the ICS feed.'));
+            }
+        }
 
         return $this->asJson(['success' => true]);
     }

@@ -117,10 +117,8 @@ describe("live overlap warnings", () => {
     await render(true, schedule.start + 60);
     await flush();
     await act(async () => resolveOld(response(conflict)));
-    expect(container.textContent).toContain("No schedule conflicts found.");
-    expect(container.querySelector(".overlap-clear")?.textContent).toBe(
-      "No schedule conflicts found.",
-    );
+    expect(container.textContent).toContain("No conflicts found");
+    expect(container.querySelector(".overlap-clear")?.textContent).toBe("No conflicts found");
     expect(container.textContent).not.toContain("Scheduling conflict");
   });
   it("uses the editor's date and time formats without a blank trailing status", async () => {
@@ -148,15 +146,29 @@ describe("live overlap warnings", () => {
     await flush();
     expect(container.textContent).toContain("Couldn’t check for overlaps. You can still save.");
   });
-  it("states the bounded scope for recurring schedules", async () => {
+  it.each([0, 1])("shows the recurring result with %i conflicts", async (count) => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => response({ ...conflict, recurring: true, through: "2027-10-14" })),
+      vi.fn(async () =>
+        response({
+          count,
+          events: count ? conflict.events : [],
+          recurring: true,
+          through: "2027-10-14",
+        }),
+      ),
     );
     await render();
     await flush();
-    expect(container.textContent).toContain(
-      "Checked up to 100 occurrences within one year, through 2027-10-14.",
-    );
+    expect(container.textContent).not.toContain("Checked up to");
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+    const clear = container.querySelector(".overlap-clear");
+    if (count) {
+      expect(clear).toBeNull();
+      expect(container.textContent).toContain("Scheduling conflict");
+    } else {
+      expect(clear?.textContent).toBe("No conflicts found");
+      expect(clear?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
   });
 });

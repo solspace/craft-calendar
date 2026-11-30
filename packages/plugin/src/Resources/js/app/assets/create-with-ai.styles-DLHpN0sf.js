@@ -21,7 +21,7 @@ import{a as e}from"./translations-CL8ZheTP.js";var t=e.div`
   padding: 12px 14px;
   border: 1px solid var(--hairline-color, #d6d9de);
   border-radius: 4px;
-  background: var(--white, #fff);
+  background: var(--input-bg, #fff);
   color: var(--text-color, #29323d);
   font: inherit;
   font-size: 14px;
@@ -30,8 +30,8 @@ import{a as e}from"./translations-CL8ZheTP.js";var t=e.div`
 
   &:focus {
     outline: none;
-    border-color: var(--focus-color, #0d78f2);
-    box-shadow: 0 0 0 1px var(--focus-color, #0d78f2);
+    border-color: var(--focus-ring-color, #0d78f2);
+    box-shadow: 0 0 0 1px var(--focus-ring-color, #0d78f2);
   }
 
   &::placeholder {

@@ -69,9 +69,9 @@ export const RepeatControls = styled.div`
   display: grid;
   gap: 12px;
   padding: 12px;
-  border: 1px solid var(--gray-200);
+  border: 1px solid var(--border-hairline);
   border-radius: 5px;
-  background: var(--gray-50);
+  background: var(--gray-050);
 `;
 
 export const RepeatEndFields = styled.div`
@@ -100,7 +100,7 @@ export const CreateActions = styled(Flex)`
   flex-shrink: 0;
   flex-wrap: wrap;
   align-items: center;
-  border-top: 1px solid var(--gray-200);
+  border-top: 1px solid var(--border-hairline);
   padding: 12px 15px;
 
   @media (max-height: 600px) {

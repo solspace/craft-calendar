@@ -1,7 +1,7 @@
 import styled from "styled-components";
 
 export const CalendarPreviewWrapper = styled.div`
-  container-type: inline-size;
+  container: calendar-schedule-preview / inline-size;
 
   display: flex;
   flex-direction: row;
@@ -9,14 +9,8 @@ export const CalendarPreviewWrapper = styled.div`
 
   padding: 20px;
   width: 100%;
-  flex: 0 0 auto;
   min-width: 0;
   box-sizing: border-box;
-    
-  @container (min-width: 1024px) {
-    width: 535px;
-    flex-basis: 535px;
-  }
 
   > .field {
     margin: 0;
@@ -48,7 +42,8 @@ export const CalendarPreviewWrapper = styled.div`
   .fc {
     --fc-border-color: var(--gray-200);
 
-    min-width: 260px;
+    width: 100%;
+    min-width: 0;
     max-width: 260px;
     color: var(--gray-600);
 
@@ -99,7 +94,7 @@ export const CalendarPreviewWrapper = styled.div`
         font-weight: 600;
         font-family: inherit;
       }
-        
+
       .fc-button-group {
         display: flex;
         flex-direction: row;
@@ -189,6 +184,10 @@ export const CalendarPreviewWrapper = styled.div`
           &.fc-day-today {
             .fc-daygrid-day-number {
               border-color: var(--gray-200);
+              border-color: light-dark(
+                var(--gray-200),
+                color-mix(in srgb, var(--focus-ring-color, var(--link-color)) 70%, var(--gray-200))
+              );
             }
           }
 
@@ -251,7 +250,7 @@ export const FullCalendarOccurrencePreviewWrapper = styled.div`
   width: 100%;
   box-sizing: border-box;
 
-  @container (max-width: 449px) {
+  @container calendar-schedule-preview (max-width: 449px) {
     grid-template-columns: minmax(0, 1fr);
   }
 `;

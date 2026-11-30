@@ -1,4 +1,4 @@
-import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";import{r as a}from"./http-CR9t7coc.js";import{F as o,t as s}from"./clsx-cTcqfvCk.js";import{n as c}from"./overlap-warning-D3FRusxs.js";var l=`data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NDAgNjQwIj48IS0tIUZvbnQgQXdlc29tZSBGcmVlIHY3LjEuMCBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIENvcHlyaWdodCAyMDI2IEZvbnRpY29ucywgSW5jLi0tPjxwYXRoIGQ9Ik01MDAuNyAxMzguN0w1MTIgMTQ5LjRMNTEyIDk2QzUxMiA3OC4zIDUyNi4zIDY0IDU0NCA2NEM1NjEuNyA2NCA1NzYgNzguMyA1NzYgOTZMNTc2IDIyNEM1NzYgMjQxLjcgNTYxLjcgMjU2IDU0NCAyNTZMNDE2IDI1NkMzOTguMyAyNTYgMzg0IDI0MS43IDM4NCAyMjRDMzg0IDIwNi4zIDM5OC4zIDE5MiA0MTYgMTkyTDQ2My45IDE5Mkw0NTYuMyAxODQuOEM0NTYuMSAxODQuNiA0NTUuOSAxODQuNCA0NTUuNyAxODQuMkMzODAuNyAxMDkuMiAyNTkuMiAxMDkuMiAxODQuMiAxODQuMkMxMDkuMiAyNTkuMiAxMDkuMiAzODAuNyAxODQuMiA0NTUuN0MyNTkuMiA1MzAuNyAzODAuNyA1MzAuNyA0NTUuNyA0NTUuN0M0NjMuOSA0NDcuNSA0NzEuMiA0MzguOCA0NzcuNiA0MjkuNkM0ODcuNyA0MTUuMSA1MDcuNyA0MTEuNiA1MjIuMiA0MjEuN0M1MzYuNyA0MzEuOCA1NDAuMiA0NTEuOCA1MzAuMSA0NjYuM0M1MjEuNiA0NzguNSA1MTEuOSA0OTAuMSA1MDEgNTAxQzQwMSA2MDEgMjM4LjkgNjAxIDEzOSA1MDFDMzkuMSA0MDEgMzkgMjM5IDEzOSAxMzlDMjM4LjkgMzkuMSA0MDAuNyAzOSA1MDAuNyAxMzguN3oiLz48L3N2Zz4=`,u=`data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NDAgNjQwIj48IS0tIUZvbnQgQXdlc29tZSBGcmVlIHY3LjEuMCBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIENvcHlyaWdodCAyMDI2IEZvbnRpY29ucywgSW5jLi0tPjxwYXRoIGQ9Ik0yMTYgNjRDMjI5LjMgNjQgMjQwIDc0LjcgMjQwIDg4TDI0MCAxMjhMNDAwIDEyOEw0MDAgODhDNDAwIDc0LjcgNDEwLjcgNjQgNDI0IDY0QzQzNy4zIDY0IDQ0OCA3NC43IDQ0OCA4OEw0NDggMTI4TDQ4MCAxMjhDNTE1LjMgMTI4IDU0NCAxNTYuNyA1NDQgMTkyTDU0NCA0ODBDNTQ0IDUxNS4zIDUxNS4zIDU0NCA0ODAgNTQ0TDE2MCA1NDRDMTI0LjcgNTQ0IDk2IDUxNS4zIDk2IDQ4MEw5NiAxOTJDOTYgMTU2LjcgMTI0LjcgMTI4IDE2MCAxMjhMMTkyIDEyOEwxOTIgODhDMTkyIDc0LjcgMjAyLjcgNjQgMjE2IDY0ek0yMTYgMTc2TDE2MCAxNzZDMTUxLjIgMTc2IDE0NCAxODMuMiAxNDQgMTkyTDE0NCAyNDBMNDk2IDI0MEw0OTYgMTkyQzQ5NiAxODMuMiA0ODguOCAxNzYgNDgwIDE3NkwyMTYgMTc2ek0xNDQgMjg4TDE0NCA0ODBDMTQ0IDQ4OC44IDE1MS4yIDQ5NiAxNjAgNDk2TDQ4MCA0OTZDNDg4LjggNDk2IDQ5NiA0ODguOCA0OTYgNDgwTDQ5NiAyODhMMTQ0IDI4OHoiLz48L3N2Zz4=`,d=e.div`
+import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";import{r as a}from"./http-Nq9xtrrw.js";import{F as o,t as s}from"./clsx-cTcqfvCk.js";import{t as c}from"./mixins-BwkLGLSB.js";import{m as l}from"./calendar.events-C5eUsYZh.js";var u=`data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NDAgNjQwIj48IS0tIUZvbnQgQXdlc29tZSBGcmVlIHY3LjEuMCBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIENvcHlyaWdodCAyMDI2IEZvbnRpY29ucywgSW5jLi0tPjxwYXRoIGQ9Ik0yMTYgNjRDMjI5LjMgNjQgMjQwIDc0LjcgMjQwIDg4TDI0MCAxMjhMNDAwIDEyOEw0MDAgODhDNDAwIDc0LjcgNDEwLjcgNjQgNDI0IDY0QzQzNy4zIDY0IDQ0OCA3NC43IDQ0OCA4OEw0NDggMTI4TDQ4MCAxMjhDNTE1LjMgMTI4IDU0NCAxNTYuNyA1NDQgMTkyTDU0NCA0ODBDNTQ0IDUxNS4zIDUxNS4zIDU0NCA0ODAgNTQ0TDE2MCA1NDRDMTI0LjcgNTQ0IDk2IDUxNS4zIDk2IDQ4MEw5NiAxOTJDOTYgMTU2LjcgMTI0LjcgMTI4IDE2MCAxMjhMMTkyIDEyOEwxOTIgODhDMTkyIDc0LjcgMjAyLjcgNjQgMjE2IDY0ek0yMTYgMTc2TDE2MCAxNzZDMTUxLjIgMTc2IDE0NCAxODMuMiAxNDQgMTkyTDE0NCAyNDBMNDk2IDI0MEw0OTYgMTkyQzQ5NiAxODMuMiA0ODguOCAxNzYgNDgwIDE3NkwyMTYgMTc2ek0xNDQgMjg4TDE0NCA0ODBDMTQ0IDQ4OC44IDE1MS4yIDQ5NiAxNjAgNDk2TDQ4MCA0OTZDNDg4LjggNDk2IDQ5NiA0ODguOCA0OTYgNDgwTDQ5NiAyODhMMTQ0IDI4OHoiLz48L3N2Zz4=`,d=e.div`
   position: relative;
 
   table:not(.data) {
@@ -17,21 +17,22 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   }
 
   .fc {
-    --fc-border-color: var(--gray-150);
-    --fc-page-bg-color: #ffffff;
-    --fc-neutral-bg-color: #f4f7fc;
-    --fc-today-bg-color: #ffffff;
-    --fc-button-text-color: #29323d;
-    --fc-button-bg-color: rgb(96 125 159 / 25%);
-    --fc-button-border-color: rgb(96 125 159 / 25%);
-    --fc-button-hover-bg-color: var(--button-bg--hover);
-    --fc-button-hover-border-color: #ffffff;
-    --fc-button-active-bg-color: var(--button-bg--active);
-    --fc-button-active-border-color: #ffffff;
+    --fc-border-color: var(--border-hairline);
+    --fc-page-bg-color: var(--pane-bg);
+    --fc-neutral-bg-color: var(--secondary-pane-bg);
+    --fc-today-bg-color: color-mix(in srgb, var(--link-color) 6%, var(--pane-bg));
+    --fc-button-text-color: var(--button-text-color);
+    --fc-button-bg-color: var(--button-bg);
+    --fc-button-hover-bg-color: var(--ui-control-bg-hover, var(--button-bg--hover));
+    --fc-button-active-bg-color: var(--ui-control-bg-active, var(--button-bg--active));
+    --fc-list-event-hover-bg-color: color-mix(in srgb, var(--text-color) 5%, var(--pane-bg));
     --fc-more-link-bg-color: transparent;
-    --fc-more-link-text-color: #606060;
+    --fc-more-link-text-color: var(--link-color);
     --fc-event-selected-overlay-color: rgb(0 0 0 / 15%);
-    --fc-now-indicator-color: #e53935;
+    --fc-now-indicator-color: var(--fg-error, var(--error-color));
+
+    --calendar-weekend-bg: color-mix(in srgb, var(--pane-bg) 75%, var(--body-bg));
+    color: var(--text-color);
   }
 
   .calendar-now-indicator {
@@ -97,7 +98,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   && .calendar-now-agenda-row td {
     padding: 8px 16px;
     border: 0;
-    background: white;
+    background: var(--pane-bg);
   }
 
   .calendar-now-table + .fc-list-empty {
@@ -117,8 +118,8 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     min-height: 20px;
     padding: 0 8px;
     border-radius: 10px;
-    background: var(--fc-now-indicator-color);
-    color: white;
+    background: var(--bg-error);
+    color: var(--fc-now-indicator-color);
     font-size: 11px;
     font-weight: 400;
     line-height: 20px;
@@ -133,78 +134,73 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
   }
 
-  .fc .fc-button:not(.fc-button-group > .fc-button) {
+  .fc .fc-button-group {
+    overflow: hidden;
     border-radius: var(--radius-lg);
   }
 
-  .fc .fc-button-group > .fc-button:first-child {
-    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-  }
-
-  .fc .fc-button-group > .fc-button:last-child {
-    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-  }
-
-  .fc-button.fc-button-primary {
-    background-color: var(--button-bg);
-    box-shadow: none;
-    border: 1px solid white;
-    padding: 7px 14px;
-    outline: none;
-    text-shadow: none;
-    font-weight: 400;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 20px;
+  .fc .fc-button-group > .fc-button:not(:first-child) {
+    margin-inline-start: 0;
   }
 
   .fc .fc-button.fc-button-primary {
-    &:not(:disabled):hover {
-      background-color: var(--button-bg--hover);
-      color: var(--button-text-color);
-    }
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: var(--radius-lg);
+    text-shadow: none;
+    font-weight: 400;
+    line-height: 20px;
 
-    &:not(:disabled):active {
-      background-color: var(--button-bg--active);
-      color: var(--button-text-color);
-    }
-
-    &:focus,
-    &:active,
-    &:active:focus,
-    &.fc-button-active,
-    &.fc-button-active:focus,
-    &:not(:disabled):active:focus,
-    &:not(:disabled).fc-button-active:focus {
-      box-shadow: none;
-      outline: none;
+    &:disabled {
+      color: var(--light-text-color);
+      opacity: 1;
     }
 
     &:not(:disabled).fc-button-active {
-      background-color: var(--gray-500);
-      color: var(--white);
+      --calendar-view-selected-bg: var(--ui-control-selected-bg, var(--bg-selection-dark));
+      --calendar-view-selected-color: var(--ui-control-selected-color, white);
+      background-color: var(--calendar-view-selected-bg);
+      color: var(--calendar-view-selected-color);
 
       &:hover {
-        background-color: #55616d;
+        background-color: color-mix(
+          in srgb, var(--calendar-view-selected-bg) 90%, var(--calendar-view-selected-color)
+        );
       }
 
       &:active {
-        background-color: #4a545e;
+        background-color: color-mix(
+          in srgb, var(--calendar-view-selected-bg) 80%, var(--fc-button-bg-color)
+        );
       }
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--button-bg--active);
-      outline-offset: 1px;
+    &:focus,
+    &:not(:disabled):active:focus,
+    &:not(:disabled).fc-button-active:focus {
+      box-shadow: none;
     }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring-color, var(--link-color));
+      outline-offset: -2px;
+    }
+  }
+
+  .fc .fc-button-group > .fc-button.fc-button-primary {
+    border-radius: 0;
   }
 
   .fc-view,
   .fc-scrollgrid {
     overflow: hidden;
     border-radius: 4px;
-    background: #fcfdff;
+    background: var(--pane-bg);
     box-sizing: border-box;
   }
 
@@ -212,11 +208,11 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   .fc-scrollgrid table,
   .fc-theme-standard td,
   .fc-theme-standard th {
-    border-color: var(--gray-200);
+    border-color: var(--border-hairline);
   }
 
   .fc-col-header-cell {
-    background: var(--gray-150);
+    background: var(--secondary-pane-bg);
   }
 
   .fc-col-header-cell-cushion {
@@ -239,23 +235,27 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
 
     .fc-daygrid-day {
-      background: #ffffff;
+      background: var(--pane-bg);
+    }
+
+    .fc-daygrid-day.fc-day-today {
+      background: var(--fc-today-bg-color);
     }
     
     .fc-daygrid-day.fc-day-sat:not(.fc-day-other):not(.fc-day-today),
     .fc-daygrid-day.fc-day-sun:not(.fc-day-other):not(.fc-day-today) {
-      background-color: #fcfdff;
+      background-color: var(--calendar-weekend-bg);
     }
 
     .fc-daygrid-day.fc-day-other {
-      background-color: var(--gray-050);
+      background-color: var(--secondary-pane-bg);
 
       .fc-daygrid-day-top {
         opacity: 1;
       }
 
       .fc-daygrid-day-number {
-        color: var(--gray-300);
+        color: var(--light-text-color);
       }
     }
   }
@@ -305,16 +305,16 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
 
     .fc-timegrid-col.fc-day-today {
-      background-color: #ffffff;
+      background-color: var(--fc-today-bg-color);
     }
 
     .fc-day-today.fc-col-header-cell {
-      background-color: #ffffff;
+      background-color: var(--fc-today-bg-color);
     }
 
     .fc-timegrid-col.fc-day-sat:not(.fc-day-today),
     .fc-timegrid-col.fc-day-sun:not(.fc-day-today) {
-      background-color: #fcfdff;
+      background-color: var(--calendar-weekend-bg);
     }
   }
 
@@ -324,7 +324,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
 
     .fc-timegrid-col.fc-day-today {
-      background-color: #ffffff;
+      background-color: var(--fc-today-bg-color);
     }
   }
 
@@ -335,7 +335,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   .fc-timegrid-axis-cushion,
   .fc-timegrid-slot-label-cushion {
     padding-right: 4px;
-    color: #000000;
+    color: var(--text-color);
   }
 
   .fc-timegrid-event {
@@ -417,7 +417,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
 
     .fc-event-title {
-      color: #606060;
+      color: var(--text-color);
       font-weight: 400;
     }
 
@@ -434,7 +434,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
 
     .fc-event-time {
-      color: #929292;
+      color: var(--light-text-color);
       font-weight: 400;
       flex: 0 0 auto;
       white-space: nowrap;
@@ -442,19 +442,17 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
   }
 
-  .fc-color-black .fc-event-time {
+  .fc-color-black:not(.fc-daygrid-dot-event) .fc-event-time {
     color: #000000;
   }
 
-  .fc-color-white .fc-event-time {
+  .fc-color-white:not(.fc-daygrid-dot-event) .fc-event-time {
     color: #ffffff;
   }
 
-  .fc-color-white:not(.fc-daygrid-dot-event) .calendar-overlap-flag svg {
-    stroke: #ffffff;
-    stroke-width: 1;
-    stroke-linejoin: round;
-    paint-order: stroke fill;
+  .fc-event:is(.fc-timegrid-event, .fc-daygrid-block-event)
+    :is(.calendar-overlap-flag, .fc-event-flag) {
+    color: inherit;
   }
 
   .fc-event-cancelled {
@@ -469,21 +467,22 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   }
 
   .fc-event-flag {
-    margin-right: 3px;
+    display: inline-flex;
+    vertical-align: -0.22em;
+    margin-inline-end: 4px;
+    ${c}
+
+    svg { display: block; }
   }
 
   .fc-event-disabled {
-    opacity: 0.3 !important;
-
-    .fc-event-time {
-      color: #000000;
-    }
+    opacity: 0.55 !important;
   }
 
   .fc-more-link {
     margin: 1px 5px 0;
     padding: 0;
-    color: #606060;
+    color: var(--fc-more-link-text-color);
   }
 
   .fc-datepicker-popover {
@@ -492,7 +491,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     width: max-content;
     max-width: calc(100vw - 32px);
     transform: translateX(-100%);
-    box-shadow: 0 12px 32px rgb(31 41 51 / 14%), 0 2px 6px rgb(31 41 51 / 6%);
+    box-shadow: var(--modal-shadow);
     border-radius: var(--radius-lg, 8px);
 
     .react-datepicker {
@@ -500,9 +499,9 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
       width: 280px;
       max-width: calc(100vw - 32px);
       box-sizing: border-box;
-      border: 1px solid var(--gray-150);
+      border: 1px solid var(--border-hairline);
       border-radius: var(--radius-lg, 8px);
-      background: white;
+      background: var(--pane-bg);
       color: var(--gray-700);
       font-family: inherit;
       font-size: 13px;
@@ -516,7 +515,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
         min-height: 48px;
         box-sizing: border-box;
         padding: 12px 8px 8px;
-        border-bottom: 1px solid var(--gray-150);
+        border-bottom: 1px solid var(--border-hairline);
         border-radius: var(--radius-lg, 8px) var(--radius-lg, 8px) 0 0;
         background: var(--gray-050);
         color: var(--gray-800);
@@ -616,7 +615,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
       &__week-number:not([aria-disabled="true"]):hover {
         border-radius: var(--radius-sm, 4px);
         background: var(--gray-100);
-        color: var(--blue-600);
+        color: var(--link-color);
       }
 
       &__day--selected,
@@ -626,8 +625,8 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
         &,
         &:not([aria-disabled="true"]):hover {
           border-radius: var(--radius-sm, 4px);
-          background: var(--bg-selection-dark);
-          color: white;
+          background: var(--ui-control-selected-bg, var(--bg-selection-dark));
+          color: var(--ui-control-selected-color, white);
         }
       }
 
@@ -643,9 +642,9 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
       &__year-select {
         max-width: 100%;
         padding: 4px;
-        border: 1px solid var(--gray-150);
+        border: 1px solid var(--border-hairline);
         border-radius: var(--radius-sm, 4px);
-        background: white;
+        background: var(--pane-bg);
         color: var(--gray-700);
         font: inherit;
         font-size: 12px;
@@ -656,7 +655,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
       &__month-text:focus-visible,
       &__year-text:focus-visible,
       &__week-number:focus-visible {
-        outline: 2px solid var(--blue-500);
+        outline: 2px solid var(--focus-ring-color, var(--link-color));
         outline-offset: 2px;
       }
     }
@@ -686,9 +685,10 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     input.text {
       min-height: var(--input-height, 34px);
       padding-inline: 36px;
-      border: 1px solid var(--gray-250, #c3cddc);
+      border: 1px solid var(--input-border-color);
       border-radius: 5px;
-      background: #fbfcfe;
+      background: var(--input-bg);
+      color: var(--text-color);
       font-size: 14px;
       transition: background 150ms ease, border-color 150ms ease;
 
@@ -698,8 +698,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
       }
 
       &:focus {
-        background: white;
-        border-color: var(--link-color);
+        border-color: var(--focus-ring-color, var(--link-color));
       }
     }
 
@@ -742,6 +741,20 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   }
 
 `,p=e(d)`
+  .calendar-event-load-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-block-end: 16px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-warning);
+    border-radius: 4px;
+    background: var(--bg-warning);
+    color: var(--fg-warning);
+  }
+
   .fc-calendarYear-view {
     overflow: visible;
     background: transparent;
@@ -749,9 +762,9 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   container-type: inline-size;
 
   && .fc-list {
-    border-color: var(--gray-150);
+    border-color: var(--border-hairline);
     border-radius: 8px;
-    background: white;
+    background: var(--pane-bg);
   }
 
   && .fc-list-day-cushion {
@@ -787,9 +800,9 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     justify-content: center;
     width: 32px;
     height: 32px;
-    border: 1px solid var(--gray-150);
+    border: 1px solid var(--border-hairline);
     border-radius: 7px;
-    background: white;
+    background: var(--pane-bg);
     font-size: 17px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
@@ -817,7 +830,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   && .fc-list-event td {
     padding: 14px 16px;
     vertical-align: top;
-    border-color: var(--gray-150);
+    border-color: var(--border-hairline);
   }
 
   && .fc-list-event-time {
@@ -838,7 +851,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   }
 
   && .fc-list-event:hover td {
-    background: #f8fafc;
+    background: var(--fc-list-event-hover-bg-color);
   }
 
   && .fc-list-event-title {
@@ -893,10 +906,10 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
 
   .calendar-agenda-cancelled {
     padding: 1px 7px;
-    border: 1px solid var(--amber-200);
+    border: 1px solid var(--border-warning);
     border-radius: 4px;
-    background: var(--amber-100);
-    color: var(--amber-800);
+    background: var(--bg-warning);
+    color: var(--fg-warning);
     font-size: 11px;
     font-weight: 400;
   }
@@ -918,7 +931,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     max-width: 100%;
     margin-inline-start: auto;
     padding: 1px 7px;
-    border: 1px solid var(--gray-150);
+    border: 1px solid var(--border-hairline);
     border-radius: 4px;
     background: var(--gray-050);
     color: var(--gray-600);
@@ -958,7 +971,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
 
   && .fc-list-empty {
     min-height: 180px;
-    background: white;
+    background: var(--pane-bg);
     color: var(--gray-500);
   }
 
@@ -1047,7 +1060,6 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
   }
 
-  .fc-refresh-button,
   .fc-datepicker-button {
     display: inline-flex;
     align-items: center;
@@ -1066,7 +1078,6 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   }
 
   .fc-icon.fc-icon {
-    &-refresh,
     &-datepicker {
       width: 20px;
       height: 20px;
@@ -1074,28 +1085,11 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
       mask-repeat: no-repeat;
       mask-position: center;
       mask-size: contain;
+      mask-image: url("${u}");
 
       &::before, &::after {
         content: none;
       }
-    }
-
-    &-refresh {
-      mask-image: url("${l}");
-    }
-
-    &-datepicker {
-      mask-image: url("${u}");
-    }
-  }
-
-  &.is-fetching-events .fc-icon-refresh {
-    animation: calendar-refresh-spin 0.8s linear infinite;
-  }
-
-  @keyframes calendar-refresh-spin {
-    to {
-      transform: rotate(360deg);
     }
   }
 
@@ -1126,9 +1120,9 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   .calendar-year-month {
     min-width: 0;
     padding: 16px 12px 12px;
-    border: 1px solid var(--gray-150);
+    border: 1px solid var(--border-hairline);
     border-radius: var(--radius-lg, 5px);
-    background: white;
+    background: var(--pane-bg);
 
     h3 {
       margin: 0 0 12px;
@@ -1146,8 +1140,8 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
       cursor: pointer;
 
       &:hover {
-        background: #f3f7fc;
-        color: var(--blue-600);
+        background: var(--button-bg--hover);
+        color: var(--link-color);
       }
     }
   }
@@ -1184,7 +1178,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     border: 0;
     border-radius: 5px;
     background: transparent;
-    color: var(--gray-650, #596673);
+    color: var(--text-color);
     font-size: 12px;
     line-height: 18px;
     cursor: pointer;
@@ -1195,8 +1189,8 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     }
 
     &:hover {
-      background: #f3f7fc;
-      color: var(--blue-600);
+      background: var(--button-bg--hover);
+      color: var(--link-color);
     }
 
     &.is-today .calendar-year-day-number {
@@ -1209,7 +1203,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
   }
 
   button:focus-visible {
-    outline: 2px solid var(--blue-500);
+    outline: 2px solid var(--focus-ring-color, var(--link-color));
     outline-offset: 2px;
   }
 
@@ -1236,8 +1230,8 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
     border-radius: 50%;
 
     &.is-cancelled {
-      border: 1px solid #bd861a;
-      background: #fff7df !important;
+      border: 1px solid var(--border-warning-emphasis, var(--fg-warning));
+      background: var(--bg-warning) !important;
     }
   }
 
@@ -1330,7 +1324,7 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
 
     &:hover,
     &:focus-visible {
-      background: #f3f7fc;
+      background: var(--button-bg--hover);
     }
 
     &.is-cancelled strong {
@@ -1371,9 +1365,10 @@ import{a as e,d as t,l as n,s as r,t as i}from"./translations-CL8ZheTP.js";impor
 
   .year-preview-cancelled {
     padding: 1px 5px;
+    border: 1px solid var(--border-warning);
     border-radius: 3px;
-    background: #fff7df;
-    color: #8a6111;
+    background: var(--bg-warning);
+    color: var(--fg-warning);
     font-size: 11px;
   }
-`,_=r(),v=e=>e.filter(e=>e.start).sort((e,t)=>Number(t.allDay)-Number(e.allDay)||e.start.getTime()-t.start.getTime()||e.title.localeCompare(t.title)).map(e=>({id:e.id,title:e.title,start:e.start,end:e.end??e.start,allDay:e.allDay,color:e.extendedProps.calendarColor||e.backgroundColor,calendarName:e.extendedProps.calendarName,cancelled:e.extendedProps.cancelled,overlapCount:e.extendedProps.overlaps?.count,editUrl:e.url})),y=({date:e,events:t,anchor:n,onEventSelect:r,language:l,formats:u,compact:d=!1,closable:f=!1})=>{let{hidePopover:p}=a(),h=(0,m.useRef)(null),v=(0,m.useRef)(null),y=new Intl.DateTimeFormat(l,{month:`short`,day:`numeric`,year:`numeric`,timeZone:`UTC`}),b=new Intl.DateTimeFormat(l,{...u.time.short.js,timeZone:`UTC`});(0,m.useEffect)(()=>{let e=e=>{e.key===`Escape`&&(p(),f&&n.focus({preventScroll:!0}))},t=e=>{let t=e.target;!n.contains(t)&&!h.current?.contains(t)&&p()};return document.addEventListener(`keydown`,e),document.addEventListener(`pointerdown`,t),()=>{document.removeEventListener(`keydown`,e),document.removeEventListener(`pointerdown`,t)}},[n,p,f]),(0,m.useEffect)(()=>{if(!f)return;let e=requestAnimationFrame(()=>v.current?.focus({preventScroll:!0}));return()=>cancelAnimationFrame(e)},[f]);let x=e=>{let{start:t,end:n}=e;if(e.allDay){let e=new Date(n.getTime()-1);return o(t)===o(e)?i(`All Day`):`${i(`All Day`)} · ${y.format(t)} – ${y.format(e)}`}let r=o(t)===o(n),a=b.format(t),s=b.format(n);return r?`${a} – ${s}`:`${y.format(t)} ${a} – ${y.format(n)} ${s}`};return(0,_.jsxs)(g,{ref:h,$compact:d,"data-calendar-year-preview":!0,role:f?`dialog`:void 0,"aria-label":f?y.format(e):void 0,children:[(0,_.jsxs)(`div`,{className:`day-preview-heading`,children:[(0,_.jsx)(`h3`,{children:e.toLocaleDateString(l,{weekday:`long`,year:`numeric`,month:`long`,day:`numeric`,timeZone:`UTC`})}),f&&(0,_.jsx)(`button`,{ref:v,type:`button`,className:`day-preview-close`,"aria-label":i(`Close`),onClick:()=>{p(),n.focus({preventScroll:!0})},children:(0,_.jsx)(`svg`,{width:`14`,height:`14`,viewBox:`0 0 16 16`,fill:`none`,stroke:`currentColor`,strokeWidth:`1.5`,"aria-hidden":`true`,children:(0,_.jsx)(`path`,{d:`m4 4 8 8M12 4l-8 8`,strokeLinecap:`round`})})})]}),!t.length&&(0,_.jsx)(`p`,{className:`day-preview-empty`,children:i(`No events to display`)}),(0,_.jsx)(`ul`,{children:t.map(e=>{let t=(0,_.jsxs)(_.Fragment,{children:[(0,_.jsx)(`span`,{className:`year-preview-dot`,style:{backgroundColor:e.color}}),(0,_.jsxs)(`span`,{className:`year-preview-details`,children:[(0,_.jsxs)(`span`,{className:`year-preview-title`,children:[(0,_.jsxs)(`strong`,{children:[(0,_.jsx)(c,{count:e.overlapCount}),e.title]}),e.cancelled&&(0,_.jsx)(`span`,{className:`year-preview-cancelled`,children:i(`Cancelled`)})]}),(0,_.jsx)(`span`,{className:`year-preview-time`,children:x(e)}),e.calendarName&&(0,_.jsx)(`span`,{className:`year-preview-calendar`,children:e.calendarName})]})]});return(0,_.jsx)(`li`,{children:e.editUrl?(0,_.jsx)(`a`,{href:e.editUrl,className:s({"is-cancelled":e.cancelled}),children:t}):(0,_.jsx)(`button`,{type:`button`,className:s({"is-cancelled":e.cancelled}),onClick:t=>r(e.id,n,t),children:t})},e.id)})})]})};export{f as a,d as i,v as n,p as o,h as r,y as t};
+`,_=r(),v=e=>e.filter(e=>e.start).sort((e,t)=>Number(t.allDay)-Number(e.allDay)||e.start.getTime()-t.start.getTime()||e.title.localeCompare(t.title)).map(e=>({id:e.id,title:e.title,start:e.start,end:e.end??e.start,allDay:e.allDay,color:e.extendedProps.calendarColor||e.backgroundColor,calendarName:e.extendedProps.calendarName,cancelled:e.extendedProps.cancelled,overlapCount:e.extendedProps.overlaps?.count,editUrl:e.url})),y=({date:e,events:t,anchor:n,onEventSelect:r,language:c,formats:u,compact:d=!1,closable:f=!1})=>{let{hidePopover:p}=a(),h=(0,m.useRef)(null),v=(0,m.useRef)(null),y=new Intl.DateTimeFormat(c,{month:`short`,day:`numeric`,year:`numeric`,timeZone:`UTC`}),b=new Intl.DateTimeFormat(c,{...u.time.short.js,timeZone:`UTC`});(0,m.useEffect)(()=>{let e=e=>{e.key===`Escape`&&(p(),f&&n.focus({preventScroll:!0}))},t=e=>{let t=e.target;!n.contains(t)&&!h.current?.contains(t)&&p()};return document.addEventListener(`keydown`,e),document.addEventListener(`pointerdown`,t),()=>{document.removeEventListener(`keydown`,e),document.removeEventListener(`pointerdown`,t)}},[n,p,f]),(0,m.useEffect)(()=>{if(!f)return;let e=requestAnimationFrame(()=>v.current?.focus({preventScroll:!0}));return()=>cancelAnimationFrame(e)},[f]);let x=e=>{let{start:t,end:n}=e;if(e.allDay){let e=new Date(n.getTime()-1);return o(t)===o(e)?i(`All Day`):`${i(`All Day`)} · ${y.format(t)} – ${y.format(e)}`}let r=o(t)===o(n),a=b.format(t),s=b.format(n);return r?`${a} – ${s}`:`${y.format(t)} ${a} – ${y.format(n)} ${s}`};return(0,_.jsxs)(g,{ref:h,$compact:d,"data-calendar-year-preview":!0,role:f?`dialog`:void 0,"aria-label":f?y.format(e):void 0,children:[(0,_.jsxs)(`div`,{className:`day-preview-heading`,children:[(0,_.jsx)(`h3`,{children:e.toLocaleDateString(c,{weekday:`long`,year:`numeric`,month:`long`,day:`numeric`,timeZone:`UTC`})}),f&&(0,_.jsx)(`button`,{ref:v,type:`button`,className:`day-preview-close`,"aria-label":i(`Close`),onClick:()=>{p(),n.focus({preventScroll:!0})},children:(0,_.jsx)(`svg`,{width:`14`,height:`14`,viewBox:`0 0 16 16`,fill:`none`,stroke:`currentColor`,strokeWidth:`1.5`,"aria-hidden":`true`,children:(0,_.jsx)(`path`,{d:`m4 4 8 8M12 4l-8 8`,strokeLinecap:`round`})})})]}),!t.length&&(0,_.jsx)(`p`,{className:`day-preview-empty`,children:i(`No events to display`)}),(0,_.jsx)(`ul`,{children:t.map(e=>{let t=(0,_.jsxs)(_.Fragment,{children:[(0,_.jsx)(`span`,{className:`year-preview-dot`,style:{backgroundColor:e.color}}),(0,_.jsxs)(`span`,{className:`year-preview-details`,children:[(0,_.jsxs)(`span`,{className:`year-preview-title`,children:[(0,_.jsxs)(`strong`,{children:[(0,_.jsx)(l,{count:e.overlapCount}),e.title]}),e.cancelled&&(0,_.jsx)(`span`,{className:`year-preview-cancelled`,children:i(`Cancelled`)})]}),(0,_.jsx)(`span`,{className:`year-preview-time`,children:x(e)}),e.calendarName&&(0,_.jsx)(`span`,{className:`year-preview-calendar`,children:e.calendarName})]})]});return(0,_.jsx)(`li`,{children:e.editUrl?(0,_.jsx)(`a`,{href:e.editUrl,className:s({"is-cancelled":e.cancelled}),children:t}):(0,_.jsx)(`button`,{type:`button`,className:s({"is-cancelled":e.cancelled}),onClick:t=>r(e.id,n,t),children:t})},e.id)})})]})};export{f as a,d as i,v as n,p as o,h as r,y as t};

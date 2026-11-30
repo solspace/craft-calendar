@@ -1,10 +1,9 @@
 import styled from "styled-components";
 
 export const EventEditorWrapper = styled.div`
-  container-type: inline-size;
-
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 
   padding: 0;
   width: 100%;
@@ -13,8 +12,12 @@ export const EventEditorWrapper = styled.div`
   border-radius: var(--radius-lg);
   box-shadow: 0 2px 6px -1px rgba(0,0,0,.05);
 
-  @container (min-width: 1024px) {
-    flex-direction: row;
+  @container calendar-event-builder (min-width: 760px) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  @container calendar-event-builder (min-width: 1140px) {
+    grid-template-columns: minmax(0, 1fr) 535px;
   }
 
   &:before {
@@ -30,12 +33,11 @@ export const EventEditorWrapper = styled.div`
 `;
 
 export const DatePickersLightSwitchRepeatRulesWrapper = styled.div`
-  container-type: inline-size;
+  container: calendar-event-controls / inline-size;
 
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  
+
   padding: 0;
   width: 100%;
   min-width: 0;
@@ -44,10 +46,24 @@ export const DatePickersLightSwitchRepeatRulesWrapper = styled.div`
 `;
 
 export const DatePickersLightSwitchWrapper = styled.div`
-  display: flex;
-  flex-direction: row;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: start;
+  gap: 16px;
 
   padding: 20px;
-  width: 100%;
+  box-sizing: border-box;
+
+  > .field {
+    margin: 0;
+    min-width: 0;
+  }
+
+  @container calendar-event-controls (max-width: 550px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @container calendar-event-controls (max-width: 395px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 `;

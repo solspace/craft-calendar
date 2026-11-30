@@ -51,11 +51,11 @@
 }
 
 .solspaceai-auth-badge--authorized {
-  color: #0f6d38;
-  background: rgba(39, 174, 96, 0.14);
+  color: var(--fg-success, #0f6d38);
+  background: var(--bg-success, rgba(39, 174, 96, 0.14));
 }
 .solspaceai-auth-badge--authorized .solspaceai-auth-dot {
-  background: #27ae60;
+  background: currentColor;
 }
 
 .solspaceai-auth-badge--unauthorized {
@@ -162,7 +162,7 @@
 .solspaceai-settings-body {
   padding: 18px 16px 20px;
   border-top: 1px solid var(--hairline-color);
-  background: var(--white, #fff);
+  background: var(--pane-bg, #fff);
   border-radius: 0 0 var(--large-border-radius, 5px) var(--large-border-radius, 5px);
 }
 
@@ -236,8 +236,8 @@
   grid-column: span 2;
   text-align: center;
   align-items: center;
-  background: #f4f7fc;
-  border-color: #dfe3e8;
+  background: var(--gray-050, #f4f7fc);
+  border-color: var(--hairline-color, #dfe3e8);
   border-radius: 8px;
   padding: 28px 20px;
 }
@@ -250,7 +250,7 @@
 .solspaceai-card-label {
   font-size: 14px;
   margin-bottom: 6px;
-  color: #5c6672;
+  color: var(--light-text-color, #5c6672);
 }
 
 .solspaceai-card-value {
@@ -279,10 +279,27 @@
   font-weight: 600;
 }
 
+.solspaceai-status-row[data-status="Free trial"],
+.solspaceai-status-row[data-status="Active"] {
+  color: var(--fg-success, #256e3a);
+}
+
+.solspaceai-status-row[data-status="Low credits"] {
+  color: var(--fg-warning, #855800);
+}
+
+.solspaceai-status-row[data-status="Out of credits"] {
+  color: var(--fg-error, #a62222);
+}
+
+.solspaceai-status-row[data-status] .solspaceai-status-dot {
+  background: currentColor;
+}
+
 .solspaceai-status-meta {
   margin-top: 6px;
   font-size: 14px;
-  color: #5c6672;
+  color: var(--light-text-color, #5c6672);
   font-style: italic;
 }
 
@@ -303,12 +320,12 @@
 
 .solspaceai-section-desc {
   font-size: 14px;
-  color: #5c6672;
+  color: var(--light-text-color, #5c6672);
   margin: 0 0 14px;
 }
 
 .solspaceai-chart-box {
-  background: #fff;
+  background: var(--pane-bg, #fff);
   border-radius: 6px;
   padding: 12px 8px 8px;
   border: 1px solid var(--hairline-color, #e3e5e8);
@@ -319,7 +336,7 @@
 .solspaceai-metrics-table {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
+  background: var(--pane-bg, #fff);
   border-radius: 6px;
   overflow: hidden;
   font-size: 12px;
@@ -348,7 +365,7 @@
 .solspaceai-empty {
   text-align: center;
   padding: 48px 24px 56px;
-  color: #5c6672;
+  color: var(--light-text-color, #5c6672);
 }
 
 .solspaceai-empty h3 {
@@ -367,7 +384,7 @@
 .solspaceai-skel-card {
   height: 100px;
   border-radius: 6px;
-  background: linear-gradient(90deg, #eceff3 25%, #f6f7f9 37%, #eceff3 63%);
+  background: linear-gradient(90deg, var(--gray-050, #eceff3) 25%, var(--gray-200, #f6f7f9) 37%, var(--gray-050, #eceff3) 63%);
   background-size: 400% 100%;
   animation: solspaceai-skel 1.2s ease-in-out infinite;
 }
@@ -375,7 +392,7 @@
 .solspaceai-skel-chart {
   height: 240px;
   border-radius: 6px;
-  background: #eceff3;
+  background: var(--gray-050, #eceff3);
   margin-bottom: 32px;
 }
 
@@ -475,7 +492,7 @@
   padding: 4px 10px;
   border: 1px solid #cfd5db;
   border-radius: 6px;
-  background: #fff;
+  background: var(--pane-bg, #fff);
   font-size: 17px;
   font-weight: 300;
   letter-spacing: 0.02em;
@@ -484,7 +501,7 @@
 .solspaceai-plan-desc {
   margin: 0;
   min-height: 40px;
-  color: #5c6672;
+  color: var(--light-text-color, #5c6672);
   font-size: 14px;
   line-height: 1.5;
   max-width: 180px;
@@ -498,7 +515,7 @@
 
 .solspaceai-plan-credits {
   font-size: 17px;
-  color: #5c6672;
+  color: var(--light-text-color, #5c6672);
 }
 
 .solspaceai-plan-credits strong {
@@ -535,6 +552,6 @@
 }
 
 .solspaceai-muted {
-  color: #5c6672;
+  color: var(--light-text-color, #5c6672);
   font-size: 14px;
 }

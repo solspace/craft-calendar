@@ -2,11 +2,11 @@
 
 namespace Solspace\Calendar\Resources\Bundles;
 
-class CalendarIndexBundle extends CalendarAssetBundle
+class CalendarIndexBundle extends CalendarIcsBundle
 {
     public function getScripts(): array
     {
-        return ['js/scripts/calendars/index.js'];
+        return [...parent::getScripts(), 'js/scripts/calendars/index.js'];
     }
 
     protected function getClientEntry(): ?string

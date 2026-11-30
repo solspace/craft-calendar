@@ -24,6 +24,9 @@ class RequestQueueTemplateTest extends TestCase
         self::assertSame(1, $xpath->query('//tr[@data-request-id="1"]//button[@data-request-status="confirmed"]')->length);
         self::assertSame(0, $xpath->query('//tr[@data-request-id="2"]//button[@data-request-status="confirmed"]')->length);
         self::assertSame(2, $xpath->query('//button[@data-request-status="declined"]')->length);
+        self::assertSame(1, $xpath->query('//input[@data-request-select-all]')->length);
+        self::assertSame(2, $xpath->query('//input[@data-request-select][not(@disabled)]')->length);
+        self::assertSame(2, $xpath->query('//*[@data-request-bulk-actions][@hidden]/button[@data-request-bulk-status]')->length);
         self::assertSame('2026-10-12T14:00:00+00:00', $xpath->query('//tr[@data-request-id="1"]')->item(0)->getAttribute('data-original-start'));
         self::assertSame(1, $xpath->query('//th[@aria-sort="ascending"]')->length);
         self::assertSame('calendar/bookings/requests', $xpath->query('//nav/ul/li[1]/a')->item(0)->getAttribute('href'));
@@ -134,7 +137,7 @@ class RequestQueueTemplateTest extends TestCase
     {
         $root = __DIR__.'/../../../src/templates/';
         $templates = [];
-        foreach (['requests', '_requests-list', '_requests-js', '_requests-css', '_request-review', '_calendar-picker', '_calendar-picker-js', '_calendar-picker-css', '_nav'] as $name) {
+        foreach (['requests', '_requests-list', '_requests-js', '_requests-css', '_request-review', '_calendar-picker', '_calendar-picker-js', '_calendar-picker-css', '_status-colors-css', '_date-picker-css', '_date-picker-js', '_decline-button-css', '_unavailable-row-css', '_nav'] as $name) {
             $templates['calendar/bookings/'.$name] = str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents($root.'bookings/'.$name.'.twig'));
         }
         $templates['calendar/layouts/_bookings'] = file_get_contents($root.'layouts/_bookings.twig');
@@ -143,7 +146,7 @@ class RequestQueueTemplateTest extends TestCase
             {% macro selectize(config) %}<select id="{{ config.id }}" name="{{ config.name }}">{% for option in config.options %}<option value="{{ option.value }}"{{ option.value == config.value ? ' selected' }}>{{ option.label }}</option>{% endfor %}</select>{% endmacro %}
             {% macro text(config) %}<input type="{{ config.type }}" name="{{ config.name }}" value="{{ config.value }}">{% endmacro %}
             {% macro textField(config) %}<label>{{ config.label }}<input type="{{ config.type }}" value="{{ config.value }}" data-request-date></label>{% endmacro %}
-            {% macro checkbox(config) %}<input id="{{ config.id }}" type="checkbox"{{ config.checked ? ' checked' }}{% for name, value in config.inputAttributes.data %} data-{{ name }}="{{ value }}"{% endfor %}><label for="{{ config.id }}">{{ config.label }}</label>{% endmacro %}
+            {% macro checkbox(config) %}<input id="{{ config.id }}" type="checkbox"{{ config.checked|default(false) ? ' checked' }}{{ config.disabled|default(false) ? ' disabled' }}{% for name, value in config.inputAttributes.data %} data-{{ name }}="{{ value }}"{% endfor %}><label for="{{ config.id }}">{{ config.label|default('') }}</label>{% endmacro %}
             TWIG;
         $twig = new Environment(new ArrayLoader($templates), ['strict_variables' => true]);
         foreach ((new CalendarGlobalExtension())->getFilters() as $filter) {
@@ -156,6 +159,8 @@ class RequestQueueTemplateTest extends TestCase
         $twig->addFilter(new TwigFilter('time', static fn ($date, $format = '', $timezone = 'UTC') => $date->setTimezone(new \DateTimeZone($timezone))->format('g:i a')));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path, $params = []) => $path.($params ? '?'.http_build_query($params) : '')));
 
+        $twig->addFunction(new TwigFunction('iconSvg', static fn () => ''));
+
         return $twig;
     }
 
@@ -166,6 +171,6 @@ class RequestQueueTemplateTest extends TestCase
             $bookings[] = (object) ['id' => $id, 'calendarId' => 7, 'customerName' => '<script>Customer</script>', 'customerEmail' => 'customer@example.test', 'startDate' => new \DateTimeImmutable('2026-10-12T14:00:00Z'), 'endDate' => new \DateTimeImmutable('2026-10-12T14:30:00Z'), 'dateCreated' => new \DateTimeImmutable('2026-10-11T01:00:00Z'), 'notes' => '', 'fieldLayout' => null, 'cpEditUrl' => 'calendar/bookings/'.$id];
         }
 
-        return ['bookings' => $bookings, 'calendars' => [7 => ['id' => 7, 'name' => 'Studio', 'color' => '#2563eb', 'schedulingSettings' => ['timezone' => 'America/Winnipeg']]], 'calendarIds' => [7], 'calendarSelection' => 'all', 'availability' => 'all', 'search' => '', 'sort' => 'submitted-asc', 'page' => 1, 'total' => 2, 'bookingRequestCount' => 2, 'unavailableRequestIds' => [2 => true], 'bookingPermissions' => array_fill_keys([7, 8, 9], array_fill_keys(array_keys(Calendar::BOOKING_PERMISSIONS), true)), 'creatableCalendarIds' => [7, 8], 'bookingTimeFormat' => 'short', 'currentUser' => ['admin' => false], 'craft' => ['calendar' => ['bookingLabel' => 'Bookings', 'bookingResourceLabels' => (new SettingsModel())->getBookingResourceLabels()], 'app' => ['config' => ['general' => ['allowAdminChanges' => false]]]]];
+        return ['bookings' => $bookings, 'calendars' => [7 => ['id' => 7, 'name' => 'Studio', 'color' => '#2563eb', 'schedulingSettings' => ['timezone' => 'America/Winnipeg']]], 'calendarIds' => [7], 'calendarSelection' => 'all', 'availability' => 'all', 'search' => '', 'sort' => 'submitted-asc', 'page' => 1, 'total' => 2, 'bookingRequestCount' => 2, 'unavailableRequestIds' => [2 => true], 'bookingPermissions' => array_fill_keys([7, 8, 9], array_fill_keys(array_keys(Calendar::BOOKING_PERMISSIONS), true)), 'creatableCalendarIds' => [7, 8], 'bookingTimeFormat' => 'short', 'currentUser' => ['admin' => false], 'craft' => ['calendar' => ['bookingLabel' => 'Bookings', 'bookingResourceLabels' => (new SettingsModel())->getBookingResourceLabels()], 'app' => ['request' => ['isMobileBrowser' => false], 'config' => ['general' => ['allowAdminChanges' => false]]]]];
     }
 }

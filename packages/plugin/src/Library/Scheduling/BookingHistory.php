@@ -114,6 +114,84 @@ class BookingHistory
         });
     }
 
+    /** Apply only decisions for still-pending requests, with a result for every selected row. */
+    public function moderateSelected(array $expected, string $status): array
+    {
+        if (!\in_array($status, [Booking::CONFIRMED, Booking::DECLINED], true)) {
+            throw new \InvalidArgumentException();
+        }
+
+        $bookings = [];
+        $calendars = [];
+        $skipped = [];
+        $changed = Calendar::t('This request has changed. Reload the requests queue before reviewing it again.');
+        $unavailable = Calendar::t('The requested time is no longer available.');
+
+        // Check access to the entire selection before changing any requests.
+        foreach ($expected as $id => $snapshot) {
+            try {
+                $booking = $this->booking($id);
+            } catch (NotFoundHttpException) {
+                $skipped[$id] = $changed;
+
+                continue;
+            }
+            $calendar = $booking->getCalendar();
+            $this->bookings->assertPermission($calendar, 'view');
+            $this->bookings->assertPermission($calendar, 'status');
+            if (Booking::REQUESTED !== $booking->bookingStatus || array_diff_assoc($snapshot, $this->snapshot($booking))) {
+                $skipped[$id] = $changed;
+
+                continue;
+            }
+            $bookings[$id] = $booking;
+            $calendars[$booking->calendarId] = $calendar;
+        }
+
+        if (Booking::CONFIRMED === $status) {
+            $unavailableIds = $this->bookings->unavailableRequestIds($bookings, $calendars);
+            foreach ($unavailableIds as $id => $flag) {
+                $skipped[$id] = $unavailable;
+            }
+            // When selected requests compete for the same time, leave both for review.
+            $windows = [];
+            foreach (array_diff_key($bookings, $unavailableIds) as $id => $booking) {
+                $settings = $calendars[$booking->calendarId]->getSchedulingSettings();
+                if ($settings->allowOverlap) {
+                    continue;
+                }
+                $start = $booking->startDate->getTimestamp();
+                $end = $booking->endDate->getTimestamp() + $settings->buffer * 60;
+                foreach ($windows[$booking->calendarId] ?? [] as [$otherId, $otherStart, $otherEnd]) {
+                    if ($start < $otherEnd && $otherStart < $end) {
+                        $skipped[$id] = $skipped[$otherId] = Calendar::t('This time overlaps another selected request.');
+                    }
+                }
+                $windows[$booking->calendarId][] = [$id, $start, $end];
+            }
+        }
+
+        $completedIds = [];
+        foreach (array_diff_key($bookings, $skipped) as $id => $booking) {
+            try {
+                // The locked save rechecks permissions, the snapshot, and live availability.
+                $this->moderate($id, $status, $expected[$id]);
+                $completedIds[] = $id;
+            } catch (ForbiddenHttpException|NotFoundHttpException) {
+                $skipped[$id] = $changed;
+            } catch (\RuntimeException $exception) {
+                $skipped[$id] = $exception->getMessage();
+            }
+        }
+
+        $skippedRows = [];
+        foreach ($skipped as $id => $message) {
+            $skippedRows[] = ['id' => $id, 'message' => $message];
+        }
+
+        return ['completedIds' => $completedIds, 'skipped' => $skippedRows];
+    }
+
     protected function booking(int $id): Booking
     {
         return Booking::find()->id($id)->status(null)->one() ?? throw new NotFoundHttpException();

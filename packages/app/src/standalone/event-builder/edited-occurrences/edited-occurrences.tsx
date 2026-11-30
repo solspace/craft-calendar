@@ -1,3 +1,4 @@
+import { EditedOccurrenceIcon } from "@cal/pages/calendar/calendar.edited-occurrence-icon";
 import { openOccurrenceEditor } from "@cal/pages/calendar/calendar.events";
 import { craftFetch } from "@cal/utils/http";
 import translate from "@cal/utils/translations";
@@ -196,8 +197,8 @@ export const EditedOccurrences: FC<Props> = ({ context, refreshKey, onOccurrence
     }
   };
 
-  const discard = async (occurrence: EditedOccurrence) => {
-    if (!window.confirm(translate("Remove everything this occurrence changes?"))) {
+  const discard = async (occurrence: EditedOccurrence, trigger: HTMLButtonElement) => {
+    if (!(await Craft.Calendar.confirmOccurrenceReset(trigger, formatOccurrenceDate(occurrence)))) {
       return;
     }
 
@@ -268,8 +269,9 @@ export const EditedOccurrences: FC<Props> = ({ context, refreshKey, onOccurrence
                     <span className="occurrence-state cancelled">{translate("Cancelled")}</span>
                   )}
                   {isOrphaned(occurrence) && (
-                    <span className="occurrence-state">
-                      {translate("No longer on the schedule")}
+                    <span className="occurrence-state off-schedule">
+                      <span data-icon="alert" aria-hidden="true" />
+                      {translate("Off schedule")}
                     </span>
                   )}
                 </div>
@@ -282,15 +284,16 @@ export const EditedOccurrences: FC<Props> = ({ context, refreshKey, onOccurrence
                   {!isOrphaned(occurrence) && (
                     <OccurrenceActionButton
                       type="button"
-                      className="icon occurrence-edit"
-                      data-icon="edit"
+                      className="occurrence-edit"
                       aria-label={translate("Edit occurrence on {date}", {
                         date: formatOccurrenceDate(occurrence),
                       })}
                       title={translate("Edit occurrence")}
                       disabled={busyRecurrenceId !== null}
                       onClick={() => void edit(occurrence)}
-                    />
+                    >
+                      <EditedOccurrenceIcon />
+                    </OccurrenceActionButton>
                   )}
                   <OccurrenceActionButton
                     type="button"
@@ -299,7 +302,7 @@ export const EditedOccurrences: FC<Props> = ({ context, refreshKey, onOccurrence
                     aria-label={`${translate("Discard")}: ${formatOccurrenceDate(occurrence)}`}
                     title={translate("Removes everything this occurrence changes.")}
                     disabled={busyRecurrenceId !== null}
-                    onClick={() => void discard(occurrence)}
+                    onClick={(event) => void discard(occurrence, event.currentTarget)}
                   />
                 </div>
               </EditedOccurrenceItem>

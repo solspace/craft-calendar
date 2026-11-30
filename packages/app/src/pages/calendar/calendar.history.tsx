@@ -68,7 +68,7 @@ const HistoryControls = styled.div`
   align-items: center;
   overflow: hidden;
   border-radius: var(--medium-border-radius, 4px);
-  background: #c4cfe1;
+  background: var(--button-bg);
 `;
 const HistoryButton = styled.button`
   display: flex;
@@ -78,14 +78,14 @@ const HistoryButton = styled.button`
   height: 34px;
   padding: 0;
   border: 0;
-  background: #c4cfe1;
-  color: #5a6875;
+  background: transparent;
+  color: var(--button-text-color);
   cursor: pointer;
-  & + & { border-left: 1px solid #e3ecfb; }
-  &:hover:not(:disabled) { background: #b5c4d8; }
-  &:active:not(:disabled) { background: #a6b4c9; }
-  &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-  &:disabled { background: #d5dfeb; color: #a0aab4; cursor: default; }
+  & + & { border-inline-start: 1px solid var(--border-hairline-medium); }
+  &:hover:not(:disabled) { background: var(--button-bg--hover); }
+  &:active:not(:disabled) { background: var(--button-bg--active); }
+  &:focus-visible { outline: 2px solid var(--focus-ring-color, var(--link-color)); outline-offset: -2px; }
+  &:disabled { color: var(--light-text-color); opacity: 0.65; cursor: default; }
 `;
 
 export const CalendarHistory = ({

@@ -16,7 +16,7 @@
             <h2>{{ booking.customerName }}</h2>
             <a href="mailto:{{ booking.customerEmail }}">{{ booking.customerEmail }}</a>
         </div>
-        <span class="request-review-status"><span class="status orange" aria-hidden="true"></span>{{ 'Requested'|t('calendar') }}</span>
+        <span class="request-review-status"><span class="status booking-requested" aria-hidden="true"></span>{{ 'Requested'|t('calendar') }}</span>
     </div>
     <dl class="request-summary">
         <div class="request-summary-time">
@@ -95,6 +95,7 @@
     </div>
 </div>
 {% css %}
+{% include 'calendar/bookings/_status-colors-css' %}
 /* Suppress Craft's persistent focus ring on the slideout content container.
    Interactive controls retain their own focus-visible outlines. */
 .cp-screen:has(.request-review-content):focus,
@@ -111,7 +112,7 @@ form:has(> .request-review-content):focus-visible {
 .request-review-customer { min-width:0; flex:1; }
 .request-review-customer h2 { margin:0 0 4px; font-size:22px; line-height:1.3; overflow-wrap:anywhere; }
 .request-review-customer a { font-size:13px; overflow-wrap:anywhere; }
-.request-review-status { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:5px; background:#fff3da; color:#76531b; font-size:12px; white-space:nowrap; }
+.request-review-status { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:5px; background:var(--bg-warning,#fff3da); color:var(--fg-warning,#76531b); font-size:12px; white-space:nowrap; }
 .request-review-status .status { margin:0; }
 .request-summary { display:grid; grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr)); gap:12px; margin:0 0 24px; }
 .request-summary > div { padding:16px; border:1px solid var(--hairline-color,#d8dee5); border-radius:6px; }
@@ -132,7 +133,7 @@ form:has(> .request-review-content):focus-visible {
 .request-review-fields > h3 { padding-bottom:14px; border-bottom:1px solid var(--hairline-color,#d8dee5); margin-bottom:20px; }
 .request-review-fields .request-review-tab { margin:20px 0 12px; font-size:12px; font-weight:600; color:var(--light-text-color,#596673); }
 .request-review-fields > .flex-fields:last-child .field:last-child { margin-bottom:0; }
-.request-review-warning { display:flex; align-items:flex-start; gap:12px; padding:16px; background:#fffbef; color:var(--warning-color,#b45309); border:1px solid #f2ddb3; border-radius:6px; margin-block:20px; }
+.request-review-warning { display:flex; align-items:flex-start; gap:12px; padding:16px; background:var(--bg-warning,#fffbef); color:var(--fg-warning,#8a6111); border:1px solid var(--border-warning,#f2ddb3); border-radius:6px; margin-block:20px; }
 .request-review-warning > [data-icon] { display:inline-flex; align-items:center; justify-content:center; flex:0 0 18px; font-size:16px; line-height:1; margin-top:2px; }
 .request-review-warning p { margin:5px 0 0; font-size:13px; line-height:1.5; }
 .request-review-reschedule { padding:18px 20px; border:1px solid var(--hairline-color,#d8dee5); border-radius:6px; }
@@ -142,7 +143,7 @@ form:has(> .request-review-content):focus-visible {
 .request-review-date-controls { display:flex; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-top:18px; }
 .request-review-date-controls > .field { margin:0; }
 .request-review-calendar-field { flex:0 1 280px; min-width:190px; max-width:320px; }
-.request-calendar-picker { display:flex; align-items:center; gap:9px; width:100%; min-height:36px; padding-inline:12px; text-align:start; }
+.request-calendar-picker { height:34px; box-sizing:border-box; display:flex; align-items:center; gap:9px; width:100%; min-height:34px; padding-inline:12px; text-align:start; }
 .request-calendar-picker::after { margin-inline-start:auto; }
 .request-calendar-picker [data-request-calendar-label] { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .request-calendar-picker .color-indicator, .request-calendar-menu .color-indicator { width:10px; height:10px; flex:0 0 10px; margin:0; }
@@ -156,9 +157,8 @@ form:has(> .request-review-content):focus-visible {
 .request-review-slots:empty { display:none; }
 .request-review-slots .btn { min-width:0; width:100%; min-height:34px; height:auto; padding:7px 10px; box-sizing:border-box; justify-content:center; font-size:12px; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; text-align:center; }
 .request-review-slots .btn[aria-pressed="true"] { background:var(--bg-selection-dark,#a6b4c9); color:var(--text-color,#263344); box-shadow:inset 0 0 0 2px var(--blue-600,#2563eb); }
-.booking-decline-btn { color:var(--error-color,#cf1124); background:color-mix(in srgb,var(--error-color,#cf1124) 5%,#fff); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--error-color,#cf1124) 35%,transparent); }
-.booking-decline-btn:hover { color:var(--error-color,#cf1124); background:color-mix(in srgb,var(--error-color,#cf1124) 10%,#fff); }
-.booking-decline-btn:focus-visible { outline:2px solid var(--error-color,#cf1124); outline-offset:2px; }
+{% include 'calendar/bookings/_decline-button-css' %}
+{% include 'calendar/bookings/_date-picker-css' %}
 .request-review-actions { display:flex; align-items:center; gap:var(--s,8px); }
 @media (max-width:600px) {
     .request-review-header { gap:10px; flex-wrap:wrap; }
@@ -211,6 +211,8 @@ form:has(> .request-review-content):focus-visible {
     const picker = form.querySelector('[data-request-time-picker]');
     const alternative = form.querySelector('[data-request-alternative]');
     const date = form.querySelector('[data-request-date]');
+    {% include 'calendar/bookings/_date-picker-js' %}
+    mountBookingDatePicker(date);
     const calendarPicker = form.querySelector('[data-request-calendar]');
     const calendarTarget = form.querySelector('[data-request-calendar-target]');
     const calendarLabel = form.querySelector('[data-request-calendar-label]');
@@ -256,6 +258,10 @@ form:has(> .request-review-content):focus-visible {
         controller?.abort(); controller = new AbortController();
         const signal = controller.signal, current = ++revision;
         start.value = ''; calendarTarget.value = calendarPicker.value; sync(); slots.replaceChildren();
+        if (!date.value || !date.checkValidity()) {
+            message.textContent = date.validationMessage || {{ 'Choose a date to see available times.'|t('calendar')|json_encode|raw }};
+            return;
+        }
         message.textContent = Craft.t('calendar', 'Loading available times…');
         try {
             const response = await Craft.sendActionRequest('GET', 'calendar/bookings/available-slots', {params: {calendarId: calendarPicker.value, bookingId: {{ booking.id }}, date: date.value}, signal});
@@ -272,7 +278,6 @@ form:has(> .request-review-content):focus-visible {
         } catch (error) { if (!signal.aborted) message.textContent = error.response?.data?.message || Craft.t('calendar', 'Could not load available times.'); }
     }
     alternative.addEventListener('click', () => { picker.classList.remove('hidden'); loadSlots(); date.focus(); });
-    date.addEventListener('click', () => { try { date.showPicker?.(); } catch (_) {} });
     date.addEventListener('change', loadSlots);
     calendarPicker.addEventListener('change', () => { syncCalendarMenu(); picker.classList.remove('hidden'); loadSlots(); });
     form.querySelector('[data-request-decline]').addEventListener('click', () => { decision.value = 'declined'; start.value = ''; calendarTarget.value = {{ booking.calendarId }}; screen.$saveBtn.prop('disabled', false); screen.handleSubmit(new Event('submit', {cancelable: true})); });

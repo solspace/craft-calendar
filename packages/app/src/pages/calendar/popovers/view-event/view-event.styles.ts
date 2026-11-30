@@ -1,3 +1,4 @@
+import { editedOccurrenceAccent } from "@cal/styles/mixins";
 import styled from "styled-components";
 
 export const PopoverWrapper = styled.div`
@@ -56,15 +57,23 @@ export const PopoverWrapper = styled.div`
   }
 
   .occurrence-status.is-edited {
-    border-color: var(--blue-200);
-    background: var(--blue-050);
-    color: var(--blue-800);
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    ${editedOccurrenceAccent};
+    border-color: color-mix(in srgb, currentColor 40%, var(--calendar-popover-bg));
+    background: color-mix(in srgb, currentColor 12%, var(--calendar-popover-bg));
+
+    > svg {
+      flex: none;
+      margin-block-start: 2px;
+    }
   }
 
   .occurrence-status.is-cancelled {
-    border-color: var(--amber-200);
-    background: var(--amber-100);
-    color: var(--amber-800);
+    border-color: var(--border-warning);
+    background: var(--bg-warning);
+    color: var(--fg-warning);
   }
 
   .occurrence-status.is-disabled {

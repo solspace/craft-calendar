@@ -215,6 +215,41 @@ class BookingsController extends BaseController
         return $this->asSuccess(Calendar::t('Booking status saved.'), ['success' => true, 'historyToken' => $token, 'bookingStatus' => $status]);
     }
 
+    public function actionModerateSelectedRequests(): Response
+    {
+        $this->requireCpRequest();
+        $this->requirePostRequest();
+        $this->requireAcceptsJson();
+        $request = \Craft::$app->request;
+        $status = $request->getRequiredBodyParam('bookingStatus');
+        $selection = $request->getRequiredBodyParam('requests');
+        if (!\in_array($status, [Booking::CONFIRMED, Booking::DECLINED], true) || !\is_array($selection) || !$selection || \count($selection) > 50) {
+            throw new BadRequestHttpException();
+        }
+
+        $expected = [];
+        foreach ($selection as $row) {
+            if (!\is_array($row)) {
+                throw new BadRequestHttpException();
+            }
+            $id = filter_var($row['bookingId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $calendarId = filter_var($row['originalCalendarId'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $start = $row['originalStartDate'] ?? null;
+            $end = $row['originalEndDate'] ?? null;
+            if (false === $id || false === $calendarId || isset($expected[$id]) || !\is_string($start) || !\is_string($end)) {
+                throw new BadRequestHttpException();
+            }
+            $expected[$id] = [
+                'calendarId' => $calendarId,
+                'bookingStatus' => Booking::REQUESTED,
+                'startDate' => Db::prepareDateForDb($this->parseStart($start)),
+                'endDate' => Db::prepareDateForDb($this->parseStart($end)),
+            ];
+        }
+
+        return $this->asJson((new BookingHistory(Calendar::getInstance()->bookings))->moderateSelected($expected, $status));
+    }
+
     /** Refresh visible warnings after a status change without replacing the list controls. */
     public function actionRequestWarnings(): Response
     {
@@ -540,7 +575,7 @@ class BookingsController extends BaseController
         $spamSettings = Calendar::getInstance()->settings->getSettingsModel();
         $captchaConfig = $captcha->getClientConfig($spamSettings);
         $token = $request->getBodyParam('captchaToken', $request->getBodyParam('bookingCaptchaToken', $captchaConfig ? $request->getBodyParam($captchaConfig['responseField']) : null));
-        if (!$captcha->verify($spamSettings, $token, $request->getUserIP())) {
+        if (!$captcha->verify($spamSettings, $token, $request->getUserIP(), userAgent: $request->getUserAgent())) {
             $booking->addError('bookingCaptchaToken', Calendar::t('Please complete the spam protection check and try again.'));
         }
         $postedFields = (array) $request->getBodyParam('fields', []);

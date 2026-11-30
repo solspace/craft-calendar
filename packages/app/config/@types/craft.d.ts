@@ -14,6 +14,13 @@ type ToastOptions = {
 };
 
 declare namespace Craft {
+  namespace Calendar {
+    function confirmOccurrenceReset(
+      triggerElement: HTMLElement,
+      dateTime: string,
+    ): Promise<boolean>;
+  }
+
   function createElementSelectorModal(
     elementType: string,
     settings: {

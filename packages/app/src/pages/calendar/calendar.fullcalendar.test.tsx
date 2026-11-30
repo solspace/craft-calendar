@@ -221,6 +221,45 @@ describe("control panel Agenda", () => {
     });
   };
 
+  it.each([
+    "day",
+    "week",
+    "month",
+    "year",
+    "agenda",
+  ])("offers Retry only after an event load failure in %s view", async (view) => {
+    const path = `/admin/calendar/2026/10/09/${view}`;
+    history.replaceState(null, "", path);
+    vi.mocked(fetch)
+      .mockRejectedValueOnce(new Error("Calendar request failed"))
+      .mockRejectedValueOnce(new Error("Calendar request still failing"));
+    await mount();
+
+    const retry = () =>
+      Array.from(container.querySelectorAll("button")).find(
+        (button) => button.textContent === "Retry",
+      );
+    expect(container.querySelector(".fc-refresh-button")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Couldn’t load events.");
+    expect(container.textContent).not.toContain("No events in this date range.");
+    expect(retry()).toBeDefined();
+    const requestedRange = lastFetchedRange();
+
+    act(() => retry()?.click());
+    await settle();
+    expect(retry()).toBeDefined();
+
+    act(() => retry()?.click());
+    await settle();
+    expect(retry()).toBeUndefined();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(calendarRef.current?.getEvents().map((event) => event.title)).toContain(
+      "Custom workshop",
+    );
+    expect(lastFetchedRange()).toEqual(requestedRange);
+    expect(window.location.pathname).toBe(path);
+  });
+
   it("positions Now among Agenda events without adding a synthetic event", async () => {
     vi.setSystemTime(new Date(2026, 9, 9, 9, 30));
     await mount();
@@ -289,6 +328,61 @@ describe("control panel Agenda", () => {
       "2026-10-09T11:00:00.000Z",
     );
     expect(container.querySelector(".calendar-now-indicator")).toBeNull();
+  });
+
+  it.each([
+    "day",
+    "week",
+  ])("opens and dismisses timed event previews on hover in %s view", async (view) => {
+    controlPanelSettings.realPopover = true;
+    history.replaceState(null, "", `/admin/calendar/2026/10/09/${view}`);
+    await mount();
+
+    const event = container.querySelector<HTMLElement>(".fc-timegrid-event");
+    expect(event?.textContent).toContain("Custom workshop");
+
+    const measureElement = HTMLElement.prototype.getBoundingClientRect;
+    const measure = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        if (this === event) return new DOMRect(120, 180, 100, 80);
+        if (this === document.body.querySelector(".event-title")?.parentElement?.parentElement) {
+          return new DOMRect(0, 0, 240, 160);
+        }
+        return measureElement.call(this);
+      });
+    act(() => event?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    await settle();
+    measure.mockRestore();
+
+    const title = document.body.querySelector(".event-title");
+    expect(title?.textContent).toBe("Custom workshop");
+    const bridge = title?.parentElement?.parentElement?.querySelector<HTMLElement>(
+      ':scope > span[aria-hidden="true"][style*="fixed"]',
+    );
+    expect(bridge?.style.height).toBe("8px");
+    expect(bridge?.style.width).toBe("100px");
+
+    act(() => {
+      event?.dispatchEvent(new MouseEvent("mouseleave", { relatedTarget: bridge }));
+      bridge?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: event }));
+    });
+    await settle();
+    expect(title?.isConnected).toBe(true);
+
+    act(() => {
+      bridge?.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: title }));
+    });
+    await settle();
+    expect(title?.isConnected).toBe(true);
+
+    act(() => {
+      title?.dispatchEvent(
+        new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    await settle();
+    expect(document.body.querySelector(".event-title")).toBeNull();
   });
 
   it.each([

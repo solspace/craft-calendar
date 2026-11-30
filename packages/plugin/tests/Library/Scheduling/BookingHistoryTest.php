@@ -168,7 +168,7 @@ class BookingHistoryTest extends TestCase
         foreach ($row as $key => $value) {
             $booking->{$key} = \in_array($key, ['startDate', 'endDate', 'statusChangedAt'], true) && $value ? new \DateTimeImmutable($value, new \DateTimeZone('UTC')) : $value;
         }
-        $booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 1, 'type' => 'scheduling']));
+        $booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 1, 'type' => 'scheduling', 'scheduling' => ['timezone' => 'America/Winnipeg']]));
 
         return $booking;
     }
@@ -328,6 +328,36 @@ class BookingHistoryTest extends TestCase
         }
         $this->history->moderate(42, Booking::DECLINED, $expected);
         self::assertSame('declined', $this->row()['bookingStatus']);
+    }
+
+    public function testBulkConfirmationSkipsUnavailableAndCompetingRequestsAndDeclineCanStillReleaseThem(): void
+    {
+        $selection = [];
+        foreach ([43 => '14:00', 44 => '15:00', 45 => '15:00', 46 => '16:00'] as $id => $time) {
+            $booking = $this->row();
+            $booking['id'] = $id;
+            $booking['bookingStatus'] = Booking::REQUESTED;
+            $start = new \DateTimeImmutable('2026-10-12 '.$time.':00', new \DateTimeZone('UTC'));
+            $booking['startDate'] = $start->format('Y-m-d H:i:s');
+            $booking['endDate'] = $start->modify('+30 minutes')->format('Y-m-d H:i:s');
+            $this->db->createCommand()->insert('elements', ['id' => $id])->execute();
+            $this->db->createCommand()->insert('calendar_bookings', $booking)->execute();
+            $selection[$id] = array_intersect_key($booking, array_flip(['calendarId', 'startDate', 'endDate', 'bookingStatus']));
+        }
+
+        $confirmed = $this->history->moderateSelected($selection, Booking::CONFIRMED);
+        self::assertSame([46], $confirmed['completedIds']);
+        self::assertEqualsCanonicalizing([43, 44, 45], array_column($confirmed['skipped'], 'id'));
+        foreach ([43, 44, 45] as $id) {
+            self::assertSame(Booking::REQUESTED, $this->row($id)['bookingStatus']);
+        }
+        self::assertSame(Booking::CONFIRMED, $this->row(46)['bookingStatus']);
+
+        $declined = $this->history->moderateSelected($selection, Booking::DECLINED);
+        self::assertSame([43, 44, 45], $declined['completedIds']);
+        self::assertSame([46], array_column($declined['skipped'], 'id'));
+        self::assertSame(Booking::DECLINED, $this->row(43)['bookingStatus']);
+        self::assertSame(Booking::CONFIRMED, $this->row(46)['bookingStatus']);
     }
 
     public function testModerationChecksCurrentPermissions(): void

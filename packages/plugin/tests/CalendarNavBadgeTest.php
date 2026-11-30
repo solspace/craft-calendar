@@ -3,6 +3,7 @@
 namespace Solspace\Tests\Unit\Calendar;
 
 use craft\config\GeneralConfig;
+use craft\models\Site;
 use craft\web\Request;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Calendar;
@@ -75,6 +76,16 @@ class CalendarNavBadgeTest extends TestCase
                     };
                 }
 
+                public function getSites(): object
+                {
+                    return new class {
+                        public function getCurrentSite(): Site
+                        {
+                            return new Site(['baseUrl' => 'https://example.test/']);
+                        }
+                    };
+                }
+
                 public function getConfig(): object
                 {
                     return new class {
@@ -85,7 +96,7 @@ class CalendarNavBadgeTest extends TestCase
 
                         public function getGeneral(): GeneralConfig
                         {
-                            return new GeneralConfig(['allowAdminChanges' => false]);
+                            return new GeneralConfig(['allowAdminChanges' => false, 'baseCpUrl' => 'https://example.test']);
                         }
                     };
                 }

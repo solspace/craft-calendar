@@ -79,21 +79,57 @@ export const DayMatrixWrapper = styled(MatrixWrapper)`
 `;
 
 export const WeekMatrixWrapper = styled(MatrixWrapper)`
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  --weekday-selected-bg: var(--ui-control-selected-bg, var(--bg-selection-dark));
+  --weekday-selected-color: var(--ui-control-selected-color, #fff);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  border: 0;
+  background: var(--pane-bg);
 
-  ${ButtonBase} {
-    border-bottom: none;
+  ${MatrixButton} {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: var(--ui-control-height, 34px);
+    padding: 4px clamp(3px, 1vw, 10px);
+    border: 0;
+    background: var(--gray-200);
+    background: light-dark(
+      var(--gray-200),
+      color-mix(in srgb, var(--button-bg) 95%, var(--button-text-color))
+    );
+    color: var(--button-text-color);
+
+    &:hover {
+      background: var(--button-bg--hover);
+      background: light-dark(
+        color-mix(in srgb, var(--gray-200), var(--gray-300) 25%),
+        color-mix(in srgb, var(--button-bg) 90%, var(--button-text-color))
+      );
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--weekday-selected-bg);
+      color: var(--weekday-selected-color);
+
+      &:hover {
+        background: color-mix(in srgb, var(--weekday-selected-bg) 92%, var(--weekday-selected-color));
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring-color, var(--link-color));
+      outline-offset: -2px;
+    }
 
     &:first-child {
-      border-top-left-radius: ${RADIUS};
-      border-bottom-left-radius: ${RADIUS};
+      border-start-start-radius: var(--button-border-radius);
+      border-end-start-radius: var(--button-border-radius);
     }
 
     &:last-child {
-      border-right: none;
-      border-top-right-radius: ${RADIUS};
-      border-bottom-right-radius: ${RADIUS};
+      border-start-end-radius: var(--button-border-radius);
+      border-end-end-radius: var(--button-border-radius);
     }
   }
 `;

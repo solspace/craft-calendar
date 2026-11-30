@@ -53,6 +53,22 @@ export const PickerButtonWrapper = styled.div`
   .react-datepicker__current-month {
     display: none;
   }
+
+  .react-datepicker__day:not([aria-disabled="true"], .react-datepicker__day--selected) {
+    --available-date-fill: color-mix(
+      in srgb, var(--gray-300, #a9b5c4) 13%, var(--pane-bg, white)
+    );
+    background-color: var(--available-date-fill);
+    color: var(--gray-900, #263440);
+    font-weight: 600;
+
+    &:hover {
+      background-color: light-dark(
+        color-mix(in srgb, var(--available-date-fill), black 3%),
+        color-mix(in srgb, var(--available-date-fill), black 8%)
+      );
+    }
+  }
 `;
 
 export const ActionButton = styled.button`
@@ -71,9 +87,13 @@ export const BadgeWrapper = styled.div`
 `;
 
 export const CountBadge = styled.button`
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: max-content;
   min-width: 36px;
-  height: 36px;
-  padding: 0 11px;
+  aspect-ratio: 1;
+  padding: 0 5px;
 
   color: var(--gray-800);
   background: var(--gray-100);
@@ -95,13 +115,13 @@ export const CountBadge = styled.button`
   }
 
   &.active {
-    color: var(--white);
-    background: var(--gray-600);
-    border-color: var(--gray-600);
+    --active-background: var(--ui-control-selected-bg, var(--gray-600));
+    color: var(--ui-control-selected-color, var(--white));
+    background: var(--active-background);
+    border-color: var(--active-background);
 
     &:hover:not(:disabled) {
-      background: var(--gray-700);
-      border-color: var(--gray-700);
+      background: color-mix(in srgb, var(--active-background) 90%, currentColor);
     }
   }
 `;
@@ -116,18 +136,27 @@ export const DatesPopover = styled.div`
   padding: 14px;
   overflow-y: auto;
 
-  background: white;
-  border: 1px solid var(--gray-250, var(--gray-200));
+  background: var(--modal-bg, var(--pane-bg));
+  color: var(--text-color);
+  border: 1px solid var(--modal-border-color, var(--gray-250, var(--gray-200)));
   border-radius: var(--radius-lg, 10px);
-  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 16px 36px light-dark(rgba(15, 23, 42, 0.12), rgba(0, 0, 0, 0.45));
 
   ul {
     margin: 0;
   }
 `;
 
-export const DatesPopoverTitle = styled.div`
+export const DatesPopoverHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 10px;
+`;
+
+export const DatesPopoverTitle = styled.div`
   color: var(--gray-700);
   font-size: 12px;
   font-weight: 600;
@@ -144,7 +173,7 @@ export const DateItem = styled.li`
   display: flex;
   align-items: center;
   gap: 3px;
-  padding: 4px 8px 2px;
+  padding: 3px 8px;
 
   background: var(--gray-050);
   border: 1px solid var(--gray-200);

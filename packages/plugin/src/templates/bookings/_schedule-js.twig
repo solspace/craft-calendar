@@ -3,6 +3,8 @@ bookingGridScroll.scrollTop = 7 * 48;
 const bookingHistoryButtons = document.querySelectorAll('[data-booking-history]');
 const bookingToolbar = document.querySelector('.booking-toolbar');
 const bookingSpinner = bookingToolbar.querySelector('.spinner');
+{% include 'calendar/bookings/_date-picker-js' %}
+mountBookingDatePicker(bookingToolbar.querySelector('#booking-schedule-date'));
 {% include 'calendar/bookings/_calendar-picker-js' with {calendarPickerPrefix: 'booking-schedule', calendarPickerChange: 'filterBookingSchedule'} %}
 let bookingFilterValues = new FormData(bookingToolbar);
 let bookingScheduleLoading = false;
@@ -48,7 +50,10 @@ function setBookingFilters(values) {
     for (const name of ['date', 'view', 'layout', 'timezone']) {
         const input = bookingToolbar.elements.namedItem(name);
         if (input.selectize) input.selectize.setValue(values.get(name), true);
-        else input.value = values.get(name);
+        else {
+            input.value = values.get(name);
+            if (name === 'date') input.setCustomValidity('');
+        }
     }
 }
 function updateBookingTimezoneOptions(select) {

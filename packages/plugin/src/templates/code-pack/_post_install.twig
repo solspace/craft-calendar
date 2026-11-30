@@ -1,22 +1,13 @@
 {% extends "calendar/layouts/_settings" %}
-{% import "_includes/forms" as forms %}
 
-{% set selectedSubnavItem = "settings" %}
-{% set title = "Demo Templates"|t("calendar") %}
+{% set title = "Demo Templates"|t('calendar') %}
+
+{% set fullPageForm = false %}
+
 {% block actionButton %}{% endblock %}
 
 {% block content %}
-
-    <div>
-        {% set stats = {
-            templates: codePack.templates.contents.fileCount,
-            assets: codePack.assets.contents.fileCount
-        } %}
-
-        {{ "Successfully installed <b>{templates} templates</b> and <b>{assets} assets</b>"|t('calendar', stats)|raw }}
+    <div class="calendar-demo-installer">
+        {% include 'calendar/code-pack/_success' %}
     </div>
-    <div>
-        {{ 'You can view the templates <a href="{link}">here</a>'|t('calendar', {link: (siteUrl ~ prefix ~ '/')})|raw }}
-    </div>
-
 {% endblock %}

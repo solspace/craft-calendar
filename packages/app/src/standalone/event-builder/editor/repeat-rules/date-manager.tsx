@@ -15,6 +15,7 @@ import {
   DateItem,
   DateList,
   DatesPopover,
+  DatesPopoverHeader,
   DatesPopoverTitle,
   FixedDatesSection,
   FixedDatesToolbar,
@@ -31,12 +32,13 @@ type FixedDateManagerProps = {
   actionClass?: ClassValue;
   popoverTitle: string;
   dates: number[];
-  openToDate: Date;
+  openToDate: Date | null;
   weekStartDay: WeekStartDay;
   formatDate: (value: number) => string;
   filterDate: (date: Date) => boolean;
   onAdd: (value: number) => void;
   onRemove: (value: number) => void;
+  onClear?: () => void;
 };
 
 export const DateManager: FC<FixedDateManagerProps> = ({
@@ -52,6 +54,7 @@ export const DateManager: FC<FixedDateManagerProps> = ({
   filterDate,
   onAdd,
   onRemove,
+  onClear,
 }) => {
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const badgeWrapperRef = useRef<HTMLDivElement>(null);
@@ -107,7 +110,14 @@ export const DateManager: FC<FixedDateManagerProps> = ({
                 visibility: popoverPosition ? "visible" : "hidden",
               }}
             >
-              <DatesPopoverTitle>{translate(popoverTitle)}</DatesPopoverTitle>
+              <DatesPopoverHeader>
+                <DatesPopoverTitle>{translate(popoverTitle)}</DatesPopoverTitle>
+                {onClear && (
+                  <button type="button" className="btn small" onClick={onClear}>
+                    {translate("Clear all")}
+                  </button>
+                )}
+              </DatesPopoverHeader>
               <DateList>
                 {dates.map((value) => (
                   <DateItem key={value}>
@@ -126,31 +136,42 @@ export const DateManager: FC<FixedDateManagerProps> = ({
           )}
         </BadgeWrapper>
 
-        <PickerButtonWrapper>
-          <DatePicker
-            {...getDatePickerTranslations()}
-            selected={null}
-            onChange={(date: Date | null) => {
-              if (!date) {
-                return;
-              }
+        {openToDate ? (
+          <PickerButtonWrapper>
+            <DatePicker
+              {...getDatePickerTranslations()}
+              selected={null}
+              onChange={(date: Date | null) => {
+                if (!date) {
+                  return;
+                }
 
-              onAdd(localDisplayDateToUtcTimestamp(startOfDay(date)));
-            }}
-            customInput={<PickerTrigger label={actionLabel} className={clsx("btn", actionClass)} />}
-            shouldCloseOnSelect
-            showTimeSelect={false}
-            showMonthDropdown
-            showYearDropdown
-            dropdownMode="select"
-            renderCustomHeader={(header) => <DatePickerHeader {...header} />}
-            todayButton={translate("Today")}
-            openToDate={openToDate}
-            calendarStartDay={weekStartDay}
-            filterDate={filterDate}
-          />
-        </PickerButtonWrapper>
+                onAdd(localDisplayDateToUtcTimestamp(startOfDay(date)));
+              }}
+              customInput={
+                <PickerTrigger label={actionLabel} className={clsx("btn", actionClass)} />
+              }
+              shouldCloseOnSelect
+              showTimeSelect={false}
+              showMonthDropdown
+              showYearDropdown
+              dropdownMode="select"
+              renderCustomHeader={(header) => <DatePickerHeader {...header} />}
+              todayButton={translate("Today")}
+              openToDate={openToDate}
+              calendarStartDay={weekStartDay}
+              filterDate={filterDate}
+            />
+          </PickerButtonWrapper>
+        ) : (
+          <PickerTrigger label={actionLabel} className={clsx("btn", actionClass)} disabled />
+        )}
       </FixedDatesToolbar>
+      {!openToDate && (
+        <SectionInstructions role="status" style={{ marginBlockStart: 8 }}>
+          {translate("No dates to exclude.")}
+        </SectionInstructions>
+      )}
     </FixedDatesSection>
   );
 };

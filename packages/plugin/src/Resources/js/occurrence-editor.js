@@ -148,8 +148,9 @@
       this.addListener(
         this.$container.find(".calendar-occurrence-reset-btn"),
         "click",
-        async () => {
-          if (!window.confirm(Craft.t("calendar", "Remove everything this occurrence changes?"))) {
+        async (event) => {
+          const trigger = event.currentTarget;
+          if (!(await Craft.Calendar.confirmOccurrenceReset(trigger, trigger.dataset.occurrenceRange))) {
             return;
           }
 

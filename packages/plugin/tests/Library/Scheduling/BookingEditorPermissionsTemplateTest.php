@@ -17,13 +17,13 @@ class BookingEditorPermissionsTemplateTest extends TestCase
         $twig = $fixture->environment();
         $twig->addFilter(new TwigFilter('datetime', static fn ($date) => $date->format('c')));
         $loader = $twig->getLoader();
-        foreach (['edit', '_status-card', '_status-meta', '_status-relative-js', '_confirm-delete-js', '_confirm-delete-css'] as $name) {
+        foreach (['edit', '_status-card', '_status-meta', '_status-relative-js', '_confirm-delete-js', '_confirm-delete-css', '_date-picker-js', '_date-picker-css', '_status-colors-css', '_calendar-picker-css'] as $name) {
             $loader->setTemplate('calendar/bookings/'.$name, str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents(__DIR__.'/../../../src/templates/bookings/'.$name.'.twig')));
         }
         $loader->setTemplate('calendar/layouts/_layoutWithoutSettings', '{% block actionButton %}{% endblock %}{% block content %}{% endblock %}<script>{% block scripts %}{% endblock %}</script><style>{% block styles %}{% endblock %}</style>');
         $loader->setTemplate('_includes/forms', <<<'TWIG'
-            {% macro select(config) %}<select id="{{ config.id }}" name="{{ config.name }}"{{ config.disabled ? ' disabled' }}>{% for value,label in config.options %}<option value="{{ value }}"{{ value == config.value ? ' selected' }}>{{ label }}</option>{% endfor %}</select>{% endmacro %}
-            {% macro selectField(config) %}<select id="{{ config.id }}" name="{{ config.name }}"{{ config.disabled ? ' disabled' }}>{% for option in config.options %}<option value="{{ option.value }}"{{ option.value == config.value ? ' selected' }}>{{ option.label }}</option>{% endfor %}</select>{% endmacro %}
+            {% macro selectize(config) %}<select id="{{ config.id }}" name="{{ config.name }}"{{ config.disabled ? ' disabled' }}>{% for option in config.options %}<option value="{{ option.value }}"{{ option.value == config.value ? ' selected' }}>{{ option.label }}</option>{% endfor %}</select>{% endmacro %}
+            {% macro selectizeField(config) %}<select id="{{ config.id }}" name="{{ config.name }}"{{ config.disabled ? ' disabled' }}>{% for option in config.options %}<option value="{{ option.value }}"{{ option.value == config.value ? ' selected' }}>{{ option.label }}</option>{% endfor %}</select>{% endmacro %}
             {% macro textField(config) %}<input id="{{ config.id ?? '' }}" name="{{ config.name }}" value="{{ config.value }}"{{ (config.disabled ?? false) ? ' disabled' }}>{% endmacro %}
             {% macro textareaField(config) %}<textarea name="{{ config.name }}">{{ config.value }}</textarea>{% endmacro %}
             {% macro errorList(errors) %}{% endmacro %}

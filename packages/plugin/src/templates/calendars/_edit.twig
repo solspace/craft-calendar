@@ -248,6 +248,10 @@
             on: calendar.allowRepeatingEvents,
         }) }}
 
+    {% if calendar.id and not calendar.isScheduling and craft.calendar.pro %}
+        {% include 'calendar/calendars/_ics-feed' %}
+    {% endif %}
+
     {{ forms.selectField({
         label: "ICS Export Timezone"|t('calendar'),
         instructions: "Choose the timezone used for event dates in ICS exports. Floating preserves the event’s local time without assigning a timezone."|t('calendar'),
@@ -349,7 +353,10 @@
     .calendar-type-picker legend { font-weight: 600; margin-bottom: 10px; }
     .calendar-type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .calendar-type-card { display: flex; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid var(--hairline-color, #d8dee5); border-radius: 8px; cursor: pointer; }
-    .calendar-type-card:has(input:checked) { border-color: var(--blue-600, #2563eb); background: var(--blue-050, #eff6ff); }
+    .calendar-type-card:has(input:checked) { border-color: var(--link-color, #2563eb); background: color-mix(in srgb, var(--link-color, #2563eb) 12%, var(--pane-bg, white)); }
+    .calendar-type-heading { display: flex; align-items: center; gap: 8px; }
+    .calendar-type-heading > span { display: inline-flex; align-items: center; flex: none; }
+    .calendar-type-heading svg { display: block; width: 15px; height: 15px; fill: currentColor; }
     .calendar-type-card input { margin-top: 3px; accent-color: var(--blue-600, #2563eb); }
     .calendar-type-card small { display: block; margin-top: 5px; color: var(--text-color, #536171); line-height: 1.5; }
     .calendar-type-picker.is-locked .calendar-type-card { cursor: default; }

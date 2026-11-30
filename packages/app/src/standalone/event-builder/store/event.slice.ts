@@ -10,7 +10,7 @@ import {
   type GeneratedScheduleInput,
   normalizeDays,
   rebuildRRule,
-  removeRDates,
+  removeFixedDateLines,
   resetByRulesForFreq,
 } from "./event.slice.operations";
 import type { RootState } from "./store";
@@ -110,7 +110,7 @@ const eventBuilderSlice = createSlice({
     },
     setRepeatType: (state, action: PayloadAction<RepeatType>) => {
       if (state.repeatType === "NEVER" && action.payload !== "NEVER") {
-        state.rrule = removeRDates(state.rrule);
+        state.rrule = removeFixedDateLines("RDATE", state.rrule);
       }
 
       state.repeatType = action.payload;
@@ -170,6 +170,9 @@ const eventBuilderSlice = createSlice({
       }
 
       rebuildRRule(state);
+    },
+    clearExcludedDates: (state) => {
+      state.rrule = removeFixedDateLines("EXDATE", state.rrule);
     },
     setRRule: (state, action: PayloadAction<string | undefined>) => {
       state.rrule = action.payload || undefined;

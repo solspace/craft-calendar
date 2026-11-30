@@ -133,6 +133,7 @@ class CalendarsIndexTest extends TestCase
             public function registerTranslations(string $category, array $messages): void {}
         });
         $twig->addFilter(new TwigFilter('t', static fn ($message) => $message));
+        $twig->addFunction(new TwigFunction('iconSvg', static fn ($icon) => '<svg data-icon="'.$icon.'"></svg>', ['is_safe' => ['html']]));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => $path));
         $twig->addFunction(new TwigFunction('url', static fn ($path) => $path));
         $user = new class {

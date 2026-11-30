@@ -14,7 +14,7 @@ export const SidebarDivider = styled.hr`
   width: 100%;
   margin: 16px 0;
   border: 0;
-  border-top: 1px solid var(--gray-200);
+  border-top: 1px solid var(--border-hairline);
 `;
 
 export const CalendarList = styled.ul`
@@ -51,7 +51,8 @@ export const CalendarCheckboxInput = styled.input`
   clip: rect(0, 0, 0, 0);
 
   &:focus-visible + span {
-    border: 2px solid ${colors.black};
+    outline: 2px solid var(--focus-ring-color, var(--link-color));
+    outline-offset: 2px;
   }
 
   &:checked + span {
@@ -107,5 +108,5 @@ export const SkeletonList = styled.div`
 
 export const SidebarError = styled.div`
   font-size: 13px;
-  color: ${colors.error};
+  color: var(--fg-error, var(--error-color));
 `;

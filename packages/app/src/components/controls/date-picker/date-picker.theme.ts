@@ -11,11 +11,11 @@ export const datePickerTheme = css`
     width: 260px;
     max-width: calc(100vw - 24px);
     box-sizing: border-box;
-    border: 1px solid var(--gray-200, #d8e0ea);
+    border: 1px solid var(--border-hairline-medium, #d8e0ea);
     border-radius: 8px;
-    background: white;
+    background: var(--pane-bg, white);
     color: var(--gray-700, #33404d);
-    box-shadow: 0 12px 32px rgb(31 41 51 / 14%), 0 2px 6px rgb(31 41 51 / 6%);
+    box-shadow: var(--modal-shadow);
     font-family: inherit;
     font-size: 12px;
     line-height: 1.5;
@@ -34,7 +34,7 @@ export const datePickerTheme = css`
       height: var(--picker-header-height);
       box-sizing: border-box;
       padding: 0 34px;
-      border-bottom: 1px solid var(--gray-150, #e5e9ef);
+      border-bottom: 1px solid var(--border-hairline, #e5e9ef);
       border-radius: 8px 8px 0 0;
       background: var(--gray-050, #f8fafc);
     }
@@ -73,9 +73,9 @@ export const datePickerTheme = css`
       box-sizing: border-box;
       margin: 0;
       padding: 3px 22px 3px 8px;
-      border: 1px solid var(--gray-150, #e5e9ef);
+      border: 1px solid var(--border-hairline, #e5e9ef);
       border-radius: 4px;
-      background: var(--gray-100, #edf0f5);
+      background: var(--button-bg--hover, #edf0f5);
       color: var(--gray-700, #33404d);
       font: inherit;
       font-size: 12px;
@@ -95,7 +95,7 @@ export const datePickerTheme = css`
       border-radius: 4px;
       &--previous { left: 4px; }
       &--next { right: 4px; }
-      &:hover { background: var(--gray-100, #edf0f5); }
+      &:hover { background: var(--button-bg--hover, #edf0f5); }
     }
     &:has(.react-datepicker__time-container) .react-datepicker__navigation--next {
       right: calc(var(--picker-time-width) + 4px);
@@ -139,16 +139,16 @@ export const datePickerTheme = css`
     }
     &__day-name { color: var(--gray-500, #6b7b8e); font-size: 11px; font-weight: 600; line-height: 24px; }
     &__day--outside-month, &__day--disabled { color: var(--gray-400, #9aa5b1); }
-    &__day--keyboard-selected { background: var(--gray-100, #edf0f5); color: inherit; }
-    &__day:not([aria-disabled="true"]):hover { background: var(--gray-100, #edf0f5); border-radius: 5px; }
+    &__day--keyboard-selected { background: var(--button-bg--hover, #edf0f5); color: inherit; }
+    &__day:not([aria-disabled="true"]):hover { background: var(--button-bg--hover, #edf0f5); border-radius: 5px; }
     &__day--today:not(.react-datepicker__day--selected) {
       border-radius: 5px;
       box-shadow: inset 0 0 0 1px var(--gray-300, #bdc9d8);
       font-weight: 600;
     }
     &__day--selected, &__day--selected:not([aria-disabled="true"]):hover {
-      background: var(--bg-selection-dark, #5f6d7a);
-      color: white;
+      background: var(--ui-control-selected-bg, var(--bg-selection-dark, #5f6d7a));
+      color: var(--ui-control-selected-color, white);
       font-weight: 600;
     }
 
@@ -164,10 +164,10 @@ export const datePickerTheme = css`
       width: auto;
       min-height: 0;
       border: 0;
-      border-left: 1px solid var(--gray-150, #e5e9ef);
+      border-left: 1px solid var(--border-hairline, #e5e9ef);
       border-radius: 0 8px 8px 0;
     }
-    &__time-container .react-datepicker__time { flex: 1; min-height: 0; border-bottom-right-radius: 8px; }
+    &__time-container .react-datepicker__time { flex: 1; min-height: 0; border-bottom-right-radius: 8px; background: var(--pane-bg, white); }
     &__time-container .react-datepicker__time .react-datepicker__time-box {
       position: absolute;
       inset: 0;
@@ -197,15 +197,15 @@ export const datePickerTheme = css`
       font-size: 11px;
       font-weight: 400;
       line-height: 18px;
-      &:not(.react-datepicker__time-list-item--disabled):not(.react-datepicker__time-list-item--selected):hover { background: var(--gray-100, #edf0f5); }
-      &--selected, &--selected:hover { background: var(--bg-selection-dark, #5f6d7a); color: white; font-weight: 600; }
+      &:not(.react-datepicker__time-list-item--disabled):not(.react-datepicker__time-list-item--selected):hover { background: var(--button-bg--hover, #edf0f5); }
+      &--selected, &--selected:hover { background: var(--ui-control-selected-bg, var(--bg-selection-dark, #5f6d7a)); color: var(--ui-control-selected-color, white); font-weight: 600; }
       &--disabled { color: var(--gray-400, #9aa5b1); }
     }
 
     &__today-button {
       grid-column: 1 / -1;
       padding: 8px;
-      border-top: 1px solid var(--gray-150, #e5e9ef);
+      border-top: 1px solid var(--border-hairline, #e5e9ef);
       border-radius: 0 0 8px 8px;
       background: var(--gray-050, #f8fafc);
       color: var(--gray-600, #596673);
@@ -233,7 +233,7 @@ export const datePickerTheme = css`
     background: transparent;
     color: var(--gray-600, #596673);
     cursor: pointer;
-    &:hover:not(:disabled) { background: var(--gray-100, #edf0f5); }
+    &:hover:not(:disabled) { background: var(--button-bg--hover, #edf0f5); }
     &:disabled { opacity: .35; cursor: default; }
   }
   .calendar-picker-select { position: relative; min-width: 0; }
@@ -249,9 +249,9 @@ export const datePickerTheme = css`
     box-sizing: border-box;
     margin: 0;
     padding: 0 7px;
-    border: 1px solid var(--gray-150, #e5e9ef);
+    border: 1px solid var(--border-hairline, #e5e9ef);
     border-radius: 4px;
-    background: var(--gray-100, #edf0f5);
+    background: var(--button-bg--hover, #edf0f5);
     color: var(--gray-700, #33404d);
     font: inherit;
     font-size: 12px;
@@ -259,7 +259,7 @@ export const datePickerTheme = css`
     text-align: start;
     cursor: pointer;
     > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    &:hover, &[aria-expanded="true"] { border-color: var(--gray-250, #c3cddc); background: var(--gray-150, #e5e9ef); }
+    &:hover, &[aria-expanded="true"] { border-color: var(--gray-250, #c3cddc); background: var(--button-bg--active, #e5e9ef); }
   }
   .calendar-picker-select-chevron {
     flex: 0 0 12px;
@@ -277,10 +277,10 @@ export const datePickerTheme = css`
     width: 168px;
     padding: 6px;
     box-sizing: border-box;
-    border: 1px solid var(--gray-200, #d8e0ea);
+    border: 1px solid var(--border-hairline-medium, #d8e0ea);
     border-radius: 6px;
-    background: white;
-    box-shadow: 0 8px 24px rgb(31 41 51 / 16%);
+    background: var(--pane-bg, white);
+    box-shadow: var(--modal-shadow);
     text-align: start;
     &[data-placement="top"] { top: auto; bottom: calc(100% + 6px); }
     input[type="search"] {
@@ -292,7 +292,7 @@ export const datePickerTheme = css`
       box-sizing: border-box;
       margin: 0 0 5px;
       padding: 4px 7px;
-      border: 1px solid var(--gray-200, #d8e0ea);
+      border: 1px solid var(--border-hairline-medium, #d8e0ea);
       border-radius: 4px;
       background: var(--gray-050, #f8fafc);
       color: var(--gray-700, #33404d);
@@ -327,7 +327,7 @@ export const datePickerTheme = css`
       text-align: start;
       cursor: pointer;
       &[aria-selected="true"] { font-weight: 600; }
-      &:hover:not([aria-disabled="true"]), &[data-active="true"] { background: var(--gray-100, #edf0f5); }
+      &:hover:not([aria-disabled="true"]), &[data-active="true"] { background: var(--button-bg--hover, #edf0f5); }
       &[aria-disabled="true"] { color: var(--gray-400, #9aa5b1); cursor: default; }
     }
   }
@@ -340,7 +340,7 @@ export const datePickerTheme = css`
   .react-datepicker-popper {
     width: max-content;
     max-width: calc(100vw - 24px);
-    .react-datepicker__triangle { stroke: var(--gray-200, #d8e0ea); }
+    .react-datepicker__triangle { fill: var(--pane-bg, white); color: var(--pane-bg, white); stroke: var(--border-hairline-medium, #d8e0ea); }
     &[data-placement^="bottom"] .react-datepicker__triangle { fill: var(--gray-050, #f8fafc); color: var(--gray-050, #f8fafc); }
   }
 `;

@@ -1,6 +1,8 @@
 import styled from "styled-components";
 
 export const EventBuilderWrapper = styled.div`
+  container: calendar-event-builder / inline-size;
+
   code {
     display: block;
     padding: 12px;

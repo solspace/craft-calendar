@@ -9,7 +9,7 @@
         {% for value, label in calendar.typeOptions() %}
             <label class="calendar-type-card">
                 <input type="radio" name="type" value="{{ value }}"{{ calendar.type == value ? ' checked' }}{{ calendarTypeLocked ? ' disabled' }}>
-                <span><strong>{{ label }}</strong><small>{{ (value == 'events' ? 'Publish events, recurring dates, and public calendars.' : 'Set availability and accept bookings for a room, person, or other resource.')|t('calendar') }}</small></span>
+                <span><strong class="calendar-type-heading"><span aria-hidden="true">{{ iconSvg(value == 'events' ? 'calendar' : 'clock') }}</span>{{ label }}</strong><small>{{ (value == 'events' ? 'Publish events, recurring dates, and public calendars.' : 'Set availability and accept bookings for a room, person, or other resource.')|t('calendar') }}</small></span>
             </label>
         {% endfor %}
     </div>

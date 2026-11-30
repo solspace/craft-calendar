@@ -1,3 +1,4 @@
+import { DropdownMenuStyles } from "@cal/components/controls/dropdown/dropdown.styles";
 import { PopoverProvider } from "@cal/contexts/popover/popover.context";
 import { utcToLocalDisplayDate } from "@cal/utils/date";
 import { isDebugMode } from "@cal/utils/debug";
@@ -32,6 +33,7 @@ export const EventBuilder: FC<Props> = ({ context }) => {
 
   return (
     <PopoverProvider>
+      <DropdownMenuStyles />
       <EventBuilderWrapper>
         {context && <Series context={context} />}
 

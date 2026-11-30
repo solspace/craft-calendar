@@ -1,5 +1,6 @@
 import { OverlapWarning } from "@cal/components/overlap-warning/overlap-warning";
 import { usePopover } from "@cal/contexts/popover/popover.context";
+import { EditedOccurrenceIcon } from "@cal/pages/calendar/calendar.edited-occurrence-icon";
 import {
   deleteEvent,
   duplicateEvent,
@@ -257,9 +258,14 @@ export const PopoverViewEvent: FC<Props> = ({ fcEvent }) => {
 
       {(isCancelled || isEdited) && (
         <div className={clsx("occurrence-status", isCancelled ? "is-cancelled" : "is-edited")}>
-          {isCancelled
-            ? translate("This occurrence is cancelled.")
-            : translate("This occurrence has its own changes.")}
+          {isCancelled ? (
+            translate("This occurrence is cancelled.")
+          ) : (
+            <>
+              <EditedOccurrenceIcon size={14} />
+              <span>{translate("This occurrence has its own changes.")}</span>
+            </>
+          )}
         </div>
       )}
 

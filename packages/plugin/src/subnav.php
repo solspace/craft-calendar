@@ -1,5 +1,6 @@
 <?php
 
+use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 
@@ -17,7 +18,12 @@ if (PermissionHelper::canAccessEvents()) {
 
 if (Calendar::getInstance()->bookings->getManageableCalendars()) {
     $bookingSettings = Calendar::getInstance()->settings->getSettingsModel();
-    $subnav['bookings'] = ['label' => $bookingSettings->getBookingLabel(), 'url' => $bookingSettings->getBookingDefaultPath()];
+    $subnav['bookings'] = [
+        'label' => $bookingSettings->getBookingLabel(),
+        // Craft matches the subnav URL against the current path to determine selection.
+        'url' => 'calendar/bookings',
+        'linkAttributes' => ['href' => UrlHelper::cpUrl($bookingSettings->getBookingDefaultPath())],
+    ];
 }
 
 $isAllowAdminChanges = true;

@@ -1,0 +1,10 @@
+:is(.request-pane, .booking-list-pane) table.data > tbody > tr:is(.request-unavailable, .booking-request-unavailable):not(.sel) {
+    background-color:light-dark(
+        color-mix(in srgb,var(--amber-100,#fef3c7) 54%,var(--amber-050,#fffbeb)),
+        color-mix(in srgb,var(--fg-warning,#e3b341) 9%,var(--pane-bg))
+    );
+    --hover-bg-color:light-dark(
+        color-mix(in srgb,var(--amber-100,#fef3c7) 78%,var(--amber-050,#fffbeb)),
+        color-mix(in srgb,var(--fg-warning,#e3b341) 13%,var(--pane-bg))
+    );
+}

@@ -267,6 +267,40 @@ export const resolvePopoverArrowLayout = ({
   return { side, top };
 };
 
+// Cover only the gap along the shared edge of the anchor and popover.
+const resolveHoverBridge = (placement: CandidatePlacement, anchor: Rect, popover: Rect) => {
+  const { top, left, position } = placement;
+  const right = left + popover.width;
+  const bottom = top + popover.height;
+  const vertical = position === "bottom" || position === "top";
+  const bridgeLeft = vertical
+    ? Math.max(left, anchor.left)
+    : position === "right"
+      ? anchor.right
+      : right;
+  const bridgeTop = vertical
+    ? position === "bottom"
+      ? anchor.bottom
+      : bottom
+    : Math.max(top, anchor.top);
+  const bridgeRight = vertical
+    ? Math.min(right, anchor.right)
+    : position === "right"
+      ? left
+      : anchor.left;
+  const bridgeBottom = vertical
+    ? position === "bottom"
+      ? top
+      : anchor.top
+    : Math.min(bottom, anchor.bottom);
+  const width = bridgeRight - bridgeLeft;
+  const height = bridgeBottom - bridgeTop;
+
+  if (width > 0 && height > 0) {
+    return { top: bridgeTop, left: bridgeLeft, width, height };
+  }
+};
+
 type ResolvePopoverLayoutParams = {
   anchorRect: Rect;
   popoverRect: Rect;
@@ -296,6 +330,10 @@ export const resolvePopoverLayout = ({
     top: placement.top,
     left: placement.left,
     position: placement.position,
+    hoverBridge:
+      options.closeDelayMs === undefined
+        ? undefined
+        : resolveHoverBridge(placement, anchorRect, popoverRect),
     arrow: resolvePopoverArrowLayout({
       placement,
       anchorRect,

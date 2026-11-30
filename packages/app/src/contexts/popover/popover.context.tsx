@@ -71,14 +71,26 @@ export const PopoverProvider: FC<PropsWithChildren> = ({ children }) => {
 
   const cancelClose = useCallback(() => clearTimeout(closeTimer.current), []);
 
-  const scheduleClose = useCallback(() => {
-    if (closeDelayMs === undefined || autoClosePaused.current) {
-      return;
-    }
+  const scheduleClose = useCallback(
+    ({ relatedTarget }: { relatedTarget: EventTarget | null }) => {
+      if (closeDelayMs === undefined || autoClosePaused.current) {
+        return;
+      }
 
-    clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setState(undefined), closeDelayMs);
-  }, [closeDelayMs]);
+      clearTimeout(closeTimer.current);
+      const anchor = state?.anchor;
+      if (
+        relatedTarget instanceof Node &&
+        (popoverRef.current?.contains(relatedTarget) ||
+          (anchor instanceof HTMLElement && anchor.contains(relatedTarget)))
+      ) {
+        return;
+      }
+
+      closeTimer.current = setTimeout(() => setState(undefined), closeDelayMs);
+    },
+    [closeDelayMs, state?.anchor],
+  );
 
   useEffect(() => {
     const anchor = state?.anchor;
@@ -86,10 +98,14 @@ export const PopoverProvider: FC<PropsWithChildren> = ({ children }) => {
       return;
     }
 
+    anchor.addEventListener("mouseenter", cancelClose);
     anchor.addEventListener("mouseleave", scheduleClose);
 
-    return () => anchor.removeEventListener("mouseleave", scheduleClose);
-  }, [state, closeDelayMs, scheduleClose]);
+    return () => {
+      anchor.removeEventListener("mouseenter", cancelClose);
+      anchor.removeEventListener("mouseleave", scheduleClose);
+    };
+  }, [state, closeDelayMs, cancelClose, scheduleClose]);
 
   useEffect(() => () => clearTimeout(closeTimer.current), []);
 
@@ -108,6 +124,9 @@ export const PopoverProvider: FC<PropsWithChildren> = ({ children }) => {
     >
       {layout && (
         <PopoverArrow side={layout.arrow.side} top={layout.arrow.top} left={layout.arrow.left} />
+      )}
+      {layout?.hoverBridge && (
+        <span aria-hidden="true" style={{ position: "fixed", ...layout.hoverBridge }} />
       )}
       {state.content}
     </PopoverContainer>

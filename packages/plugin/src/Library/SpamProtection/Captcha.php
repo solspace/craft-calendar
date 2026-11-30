@@ -23,63 +23,140 @@ class Captcha
             return null;
         }
 
-        return [
+        $config = [
             'provider' => $settings->getCaptchaProvider(),
             'siteKey' => $settings->getCaptchaSiteKey(),
             'responseField' => self::PROVIDERS[$settings->getCaptchaProvider()]['field'] ?? 'captchaToken',
             'action' => $this->action($settings->getCaptchaProvider(), $purpose),
         ];
+
+        if ($settings->getUsesEnterpriseRecaptcha()) {
+            $config['verificationMode'] = 'enterprise';
+        }
+
+        return $config;
     }
 
-    public function verify(SettingsModel $settings, mixed $token, ?string $ip = null, string $purpose = 'booking'): bool
+    public function verify(SettingsModel $settings, mixed $token, ?string $ip = null, string $purpose = 'booking', ?string $userAgent = null): bool
     {
         $provider = $settings->getCaptchaProvider();
         if (!$this->enabled($settings, $purpose)) {
             return true;
         }
-        if (!isset(self::PROVIDERS[$provider]) || !$settings->getCaptchaSiteKey() || !$settings->getCaptchaSecretKey()) {
+        $enterprise = $settings->getUsesEnterpriseRecaptcha();
+        $siteKey = $settings->getCaptchaSiteKey();
+        $secret = $enterprise ? $settings->getRecaptchaApiKey() : $settings->getCaptchaSecretKey();
+        $project = $enterprise ? $settings->getRecaptchaProjectId() : '';
+        if (!isset(self::PROVIDERS[$provider]) || !$siteKey || !$secret
+            || ($enterprise && !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9.:-]*$/D', $project))) {
             \Craft::warning('Calendar CAPTCHA is enabled but its provider or keys are not configured.', __METHOD__);
 
             return false;
         }
-        if ('recaptcha-v3' === $provider && (!is_numeric($settings->recaptchaMinimumScore) || (float) $settings->recaptchaMinimumScore < 0 || (float) $settings->recaptchaMinimumScore > 1)) {
+
+        $scoreBased = 'recaptcha-v3' === $provider;
+        $minimumScore = $settings->recaptchaMinimumScore;
+        if ($scoreBased && (!is_numeric($minimumScore) || !is_finite((float) $minimumScore) || (float) $minimumScore < 0 || (float) $minimumScore > 1)) {
             return false;
         }
         if (!\is_string($token) || '' === trim($token) || \strlen($token) > ('turnstile' === $provider ? 2048 : 8192)) {
             return false;
         }
-        $params = ['secret' => $settings->getCaptchaSecretKey(), 'response' => $token];
-        if ($ip) {
-            $params['remoteip'] = $ip;
-        }
-        if ('hcaptcha' === $provider) {
-            $params['sitekey'] = $settings->getCaptchaSiteKey();
+
+        $expectedAction = $this->action($provider, $purpose);
+        $options = ['connect_timeout' => 3, 'timeout' => 10, 'allow_redirects' => false, 'http_errors' => false];
+        if ($enterprise) {
+            $url = 'https://recaptchaenterprise.googleapis.com/v1/projects/'.rawurlencode($project).'/assessments';
+            $event = ['token' => $token, 'siteKey' => $siteKey];
+            if ($ip) {
+                $event['userIpAddress'] = $ip;
+            }
+            if ($userAgent) {
+                $event['userAgent'] = $userAgent;
+            }
+            if ($scoreBased) {
+                $event['expectedAction'] = $expectedAction;
+            }
+            $options['headers'] = ['X-Goog-Api-Key' => $secret];
+            $options['json'] = ['event' => $event];
+        } else {
+            $url = self::PROVIDERS[$provider]['url'];
+            $params = ['secret' => $secret, 'response' => $token];
+            if ($ip) {
+                $params['remoteip'] = $ip;
+            }
+            if ('hcaptcha' === $provider) {
+                $params['sitekey'] = $siteKey;
+            }
+            $options['form_params'] = $params;
         }
 
         try {
-            $response = ($this->client ?? \Craft::createGuzzleClient())->request('POST', self::PROVIDERS[$provider]['url'], [
-                'form_params' => $params,
-                'connect_timeout' => 3,
-                'timeout' => 10,
-                'allow_redirects' => false,
-            ]);
+            $response = ($this->client ?? \Craft::createGuzzleClient())->request('POST', $url, $options);
             if (200 !== $response->getStatusCode()) {
                 return false;
             }
             $result = json_decode((string) $response->getBody(), true, 512, \JSON_THROW_ON_ERROR);
+            if (!\is_array($result)) {
+                return false;
+            }
 
-            return \is_array($result) && true === ($result['success'] ?? false)
-                && ('turnstile' !== $provider || $this->action($provider, $purpose) === ($result['action'] ?? null))
-                && ('recaptcha' !== $provider || !\array_key_exists('score', $result))
-                && ('recaptcha-v3' !== $provider || (\is_int($result['score'] ?? null) || \is_float($result['score'] ?? null))
-                    && $result['score'] >= (float) $settings->recaptchaMinimumScore && $result['score'] <= 1
-                    && $this->action($provider, $purpose) === ($result['action'] ?? null));
+            if (!$settings->getUsesRecaptcha()) {
+                return true === ($result['success'] ?? false)
+                    && ('turnstile' !== $provider || $expectedAction === ($result['action'] ?? null));
+            }
+
+            if ($enterprise) {
+                $properties = $result['tokenProperties'] ?? null;
+                if (!\is_array($properties) || true !== ($properties['valid'] ?? false) || isset($result['error'])) {
+                    return false;
+                }
+                $score = $result['riskAnalysis']['score'] ?? null;
+            } else {
+                if (!$this->isValidLegacyRecaptcha($result, $scoreBased)) {
+                    return false;
+                }
+                $properties = $result;
+                $score = $result['score'] ?? null;
+            }
+
+            $allowedHostnames = $settings->getRecaptchaAllowedHostnames();
+            $hostname = $properties['hostname'] ?? null;
+            if ($allowedHostnames && (!\is_string($hostname) || !\in_array(strtolower(rtrim($hostname, '.')), $allowedHostnames, true))) {
+                return false;
+            }
+
+            return !$scoreBased || (
+                $expectedAction === ($properties['action'] ?? null)
+                && (\is_int($score) || \is_float($score)) && is_finite((float) $score)
+                && $score >= (float) $minimumScore && $score <= 1
+            );
         } catch (\Throwable) {
             // HTTP exceptions may contain the secret/token. Never log their messages or request bodies.
             \Craft::warning('Calendar CAPTCHA verification could not be completed ('.$provider.').', __METHOD__);
 
             return false;
         }
+    }
+
+    private function isValidLegacyRecaptcha(array $result, bool $scoreBased): bool
+    {
+        if (true !== ($result['success'] ?? false) || (!$scoreBased && \array_key_exists('score', $result))) {
+            return false;
+        }
+
+        // Migrated keys can return a fixed score and success=true when quota runs out.
+        $codes = $result['error-codes'] ?? [];
+        if (!\is_array($codes) || $codes) {
+            return false;
+        }
+        foreach ([$result['error'] ?? '', $result['error-message'] ?? ''] as $message) {
+            if (\is_string($message) && str_contains(strtolower($message), 'quota')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function enabled(SettingsModel $settings, string $purpose): bool

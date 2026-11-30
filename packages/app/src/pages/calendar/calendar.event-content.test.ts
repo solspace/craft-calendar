@@ -64,7 +64,7 @@ describe("calendar event content", () => {
 
   it("keeps the edited pencil out of the title screen readers announce", () => {
     expect(contentFor({ isEdited: true })).toMatch(
-      /<span class="fc-event-flag"[^>]*aria-hidden="true"/,
+      /<span class="fc-event-flag"[^>]*aria-hidden="true"><svg/,
     );
     expect(contentFor({ cancelled: true, isEdited: true })).not.toContain("fc-event-flag");
   });

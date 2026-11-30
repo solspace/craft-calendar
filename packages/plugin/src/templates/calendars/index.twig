@@ -14,8 +14,8 @@
             value: calendarType,
             options: [
                 {value: 'all', label: 'All'|t('app')},
-                {value: 'events', label: 'Events'|t('calendar')},
-                {value: 'scheduling', label: 'Scheduling'|t('calendar')},
+                {value: 'events', label: 'Events'|t('calendar'), icon: 'calendar'},
+                {value: 'scheduling', label: 'Scheduling'|t('calendar'), icon: 'clock'},
             ],
             selectizeOptions: {searchField: [], extraPlugins: false},
         }) }}
@@ -66,7 +66,12 @@
                         {% endif %}
                         </span>
                     </th>
-                    <td data-title="{{ 'Type'|t('calendar') }}"><span class="calendar-type {{ calendar.isScheduling ? 'scheduling' : 'events' }}">{{ calendar.typeOptions()[calendar.type] }}</span></td>
+                    <td data-title="{{ 'Type'|t('calendar') }}">
+                        <span class="calendar-type{{ calendar.isScheduling ? ' scheduling' }}">
+                            <span class="calendar-type-icon" aria-hidden="true">{{ iconSvg(calendar.isScheduling ? 'clock' : 'calendar') }}</span>
+                            {{ calendar.typeOptions()[calendar.type] }}
+                        </span>
+                    </td>
                     <td data-title="{{ 'Handle'|t('calendar') }}">
                         <code>
                             {{ calendar.handle }}
@@ -81,25 +86,19 @@
                             {% if calendar.isScheduling %}
                                 <span class="light">—</span>
                             {% elseif calendar.icsHash %}
-                                <a href="javascript:;"
-                                   data-link="{{ calendar.icsUrl }}"
-                                   class="copy-ics-link btn small"
-                                >
-                                    {{ "Copy link"|t('calendar') }}
-                                </a>
-                                <a href="javascript:;"
-                                   data-calendar-id="{{ calendar.id }}"
-                                   class="disable-ics btn submit small"
-                                >
-                                    {{ "Disable ICS"|t('calendar') }}
-                                </a>
+                                <button type="button" class="btn" data-ics-copy="{{ calendar.icsUrl }}">
+                                    <span class="calendar-feed-icon" aria-hidden="true">{{ iconSvg('copy') }}</span>
+                                    {{ 'Copy feed link'|t('calendar') }}
+                                </button>
+                                <button type="button" class="disable-ics btn" data-ics-action="disable" data-calendar-id="{{ calendar.id }}">
+                                    <span class="calendar-feed-icon" aria-hidden="true">{{ iconSvg('ban') }}</span>
+                                    {{ 'Disable feed'|t('calendar') }}
+                                </button>
                             {% else %}
-                                <a href="javascript:;"
-                                   data-calendar-id="{{ calendar.id }}"
-                                   class="enable-ics btn small"
-                                >
-                                    {{ "Share this calendar"|t('calendar') }}
-                                </a>
+                                <button type="button" class="enable-ics btn" data-ics-action="enable" data-calendar-id="{{ calendar.id }}">
+                                    <span class="calendar-feed-icon" aria-hidden="true">{{ iconSvg('link') }}</span>
+                                    {{ 'Enable ICS feed'|t('calendar') }}
+                                </button>
                             {% endif %}
                             </div>
                         </td>
@@ -134,17 +133,34 @@
     #calendars tbody th, #calendars tbody td { padding-top:12px; padding-bottom:12px; }
     #calendars .calendar-name { display:inline-flex; align-items:center; gap:9px; }
     #calendars .calendar-name .color-indicator { flex:none; margin:0; }
-    #calendars .calendar-type { display:inline-flex; padding:4px 9px; border-radius:5px; background:var(--gray-100, #eef1f5); color:var(--medium-text-color, #596778); font-size:12px; font-weight:500; line-height:1.4; white-space:nowrap; }
-    #calendars .calendar-type.scheduling { background:#e8f0fb; color:#356091; }
+    #calendars .calendar-type {
+        --type-accent:var(--gray-700, #405065);
+        display:inline-flex; align-items:center; gap:6px; padding:3px 8px;
+        border:1px solid color-mix(in srgb, var(--type-accent) 26%, var(--pane-bg));
+        border-radius:5px; background:color-mix(in srgb, var(--type-accent) 9%, var(--pane-bg));
+        color:var(--type-accent); font-size:12px; font-weight:500; line-height:16px; white-space:nowrap;
+    }
+    #calendars .calendar-type.scheduling { --type-accent:light-dark(#345a7c, var(--link-color, #82b2e2)); }
+    #calendars .calendar-type-icon { display:inline-flex; align-items:center; flex:none; }
+    #calendars .calendar-type-icon svg { display:block; width:12px; height:12px; fill:currentColor; }
     #calendars code { font-size:13px; white-space:nowrap; }
     #calendars .calendar-description { width:40%; }
     #calendars .calendar-description > span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--medium-text-color, #596778); }
-    #calendars .calendar-sharing-actions { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+    #calendars .calendar-sharing-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+    #calendars .calendar-sharing-actions .btn {
+        display:inline-flex; align-items:center; gap:6px; block-size:28px; min-block-size:28px; padding:4px 9px; line-height:20px; white-space:nowrap;
+    }
+    #calendars .calendar-sharing-actions .disable-ics:hover {
+        background:var(--bg-error, #f851491a); color:var(--fg-error, var(--error-color, #b42318));
+    }
+    #calendars .calendar-feed-icon { display:inline-flex; flex:none; }
+    #calendars .calendar-feed-icon svg { display:block; width:12px; height:12px; fill:currentColor; }
     #calendars .calendar-actions-column { width:76px; min-width:76px; box-sizing:content-box; text-align:right; }
     #calendars .calendar-row-actions { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; white-space:nowrap; }
     #calendars .calendar-row-actions > .icon { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; margin:0; border-radius:5px; color:var(--medium-text-color, #596778); cursor:pointer; text-decoration:none; }
     #calendars .calendar-row-actions > .icon:hover { background:var(--gray-100, #edf1f6); color:var(--text-color, #263344); }
-    #calendars .calendar-row-actions > .delete:hover { background:#fbe9e9; color:var(--error-color, #cf2929); }
+    #calendars .calendar-row-actions > .delete:hover { background:var(--bg-error, #f851491a); color:var(--fg-error, var(--error-color, #b42318)); }
+    #calendars .calendar-row-actions > .delete:hover::before { color:inherit; }
     #calendars .calendar-row-actions > .icon:focus-visible { outline:2px solid var(--link-color, #2563eb); outline-offset:2px; }
     #calendars .calendar-row-actions svg { width:14px; height:16px; }
     @media (max-width:767px) {
@@ -173,11 +189,33 @@
             }
         });
     });
-    var adminTable = new Craft.AdminTable({
+    const CalendarAdminTable = Craft.AdminTable.extend({
+        async handleDeleteBtnClick(event) {
+            if (this.pendingDelete || (this.settings.minItems && this.totalItems <= this.settings.minItems)) {
+                return;
+            }
+
+            const trigger = event.currentTarget;
+            const $row = $(trigger).closest('tr');
+            this.pendingDelete = true;
+            try {
+                if (await Craft.Calendar.confirmAction(trigger, {
+                    title: Craft.t('calendar', 'Delete calendar?'),
+                    detail: this.getItemName($row),
+                    description: Craft.t('calendar', 'This will delete the calendar and all its events and bookings.'),
+                    confirmLabel: Craft.t('calendar', 'Delete'),
+                })) {
+                    this.deleteItem($row);
+                }
+            } finally {
+                this.pendingDelete = false;
+            }
+        },
+    });
+    new CalendarAdminTable({
     tableSelector: '#calendars',
     noObjectsSelector: '#nocalendars',
     newObjectBtnSelector: '#newcalendarcontainer',
     deleteAction: 'calendar/calendars/delete',
-    confirmDeleteMessage: {{ "Are you sure you want to delete “{name}” and all its events and bookings?"|t('calendar')|json_encode|raw }}
     });
 {% endjs %}

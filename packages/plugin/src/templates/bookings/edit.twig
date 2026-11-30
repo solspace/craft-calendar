@@ -27,8 +27,8 @@
 <fieldset class="booking-permission-fields"{{ not canChooseTime ? ' disabled' }}>
 <div class="booking-picker-controls">
 <div class="booking-calendar-control">
-{% set calendarOptions = [] %}{% for calendar in calendars %}{% if booking.id ? ((bookingPermissions[calendar.id].edit and bookingPermissions[calendar.id].reschedule) or calendar.id == booking.calendarId) : bookingPermissions[calendar.id].create %}{% set calendarOptions = calendarOptions|merge([{value: calendar.id, label: calendar.name}]) %}{% endif %}{% endfor %}
-{{ forms.selectField({label: resourceLabels.singular, name: 'calendarId', id: 'booking-calendar', options: calendarOptions, disabled: not canChooseTime, value: booking.calendarId, required: true, errors: booking.getErrors('calendarId')}) }}
+{% set calendarOptions = [] %}{% for calendar in calendars %}{% if booking.id ? ((bookingPermissions[calendar.id].edit and bookingPermissions[calendar.id].reschedule) or calendar.id == booking.calendarId) : bookingPermissions[calendar.id].create %}{% set calendarOptions = calendarOptions|merge([{value: calendar.id, label: calendar.name, color: calendar.color}]) %}{% endif %}{% endfor %}
+{{ forms.selectizeField({label: resourceLabels.singular, name: 'calendarId', id: 'booking-calendar', options: calendarOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown booking-room-dropdown', searchField: ['text']}, disabled: not canChooseTime, value: booking.calendarId, required: true, errors: booking.getErrors('calendarId')}) }}
 <p class="light" id="booking-timezone" title="{{ timezone }}">{{ 'Times shown in {timezone}.'|t('calendar', {timezone: timezone|calendarTimezoneName}) }}</p>
 </div>
 <div class="booking-date-control">
@@ -81,6 +81,12 @@ const bookingTimezones = {{ calendars|map(calendar => calendar.schedulingSetting
 const bookingTimezoneNames = {{ calendars|map(calendar => calendar.schedulingSettings.timezone|calendarTimezoneName)|json_encode|raw }};
 const bookingCalendar = document.getElementById('booking-calendar');
 const bookingDate = document.getElementById('booking-date');
+{% include 'calendar/bookings/_date-picker-js' %}
+mountBookingDatePicker(bookingDate);
+document.querySelectorAll('.booking-editor input.range[type="range"]').forEach(range => {
+    const number = document.getElementById(`${range.id}-num`);
+    if (number?.value === '') number.value = range.value;
+});
 const bookingSlots = document.getElementById('booking-slots');
 const bookingSlotsMessage = document.getElementById('booking-slots-message');
 const bookingSlotsRetry = document.getElementById('booking-slots-retry');
@@ -90,12 +96,14 @@ const bookingStart = document.querySelector('[name="startDate"]');
 const bookingEnd = document.querySelector('[name="endDate"]');
 const bookingStatusSelect = document.getElementById('booking-status');
 const bookingStatusCard = document.getElementById('booking-status-card');
-const bookingStatusIcons = {requested: '?', confirmed: '✓', declined: '×', cancelled: '−'};
-bookingStatusSelect.addEventListener('change', () => {
-    if (!Object.hasOwn(bookingStatusIcons, bookingStatusSelect.value)) return;
-    bookingStatusCard.classList.remove(...Object.keys(bookingStatusIcons));
-    bookingStatusCard.classList.add(bookingStatusSelect.value);
-    bookingStatusCard.querySelector('.booking-status-icon').textContent = bookingStatusIcons[bookingStatusSelect.value];
+const bookingStatusIcons = [...bookingStatusCard.querySelectorAll('[data-status-icon]')];
+const bookingStatuses = bookingStatusIcons.map(icon => icon.dataset.statusIcon);
+$(bookingStatusCard).on('change', '#booking-status', () => {
+    const status = bookingStatusSelect.value;
+    if (!bookingStatuses.includes(status)) return;
+    bookingStatusCard.classList.remove(...bookingStatuses);
+    bookingStatusCard.classList.add(status);
+    bookingStatusIcons.forEach(icon => { icon.hidden = icon.dataset.statusIcon !== status; });
 });
 const originalBookingTime = {calendarId: bookingCalendar.value, start: bookingStart.value, end: bookingEnd.value, label: {{ (booking.startDate and booking.endDate ? (booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel ~ ' - ' ~ booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel) : '')|json_encode|raw }}};
 {% include 'calendar/bookings/_status-relative-js' %}
@@ -139,9 +147,9 @@ async function loadBookingSlots(resetSelection = false) {
     const timezoneCaption = document.getElementById('booking-timezone');
     timezoneCaption.textContent = Craft.t('calendar', 'Times shown in {timezone}.', {timezone: bookingTimezoneNames[bookingCalendar.value]});
     timezoneCaption.title = bookingTimezones[bookingCalendar.value];
-    if (!bookingDate.value) {
+    if (!bookingDate.value || !bookingDate.checkValidity()) {
         bookingSlotsLoading = false;
-        bookingSlotsMessage.textContent = Craft.t('calendar', 'Choose a date to see available times.');
+        bookingSlotsMessage.textContent = bookingDate.value ? bookingDate.validationMessage : Craft.t('calendar', 'Choose a date to see available times.');
         return;
     }
     bookingSlotsMessage.textContent = Craft.t('calendar', 'Loading available times…');
@@ -188,14 +196,7 @@ async function loadBookingSlots(resetSelection = false) {
         if (request === bookingSlotsRequest) bookingSlotsLoading = false;
     }
 }
-bookingCalendar.addEventListener('change', () => loadBookingSlots(true));
-bookingDate.addEventListener('click', event => {
-    if (typeof bookingDate.showPicker !== 'function') return;
-    try {
-        bookingDate.showPicker();
-        event.preventDefault();
-    } catch (_) { /* Keep the browser's normal date input behavior when unavailable. */ }
-});
+$(bookingCalendar.form).on('change', '#booking-calendar', () => loadBookingSlots(true));
 bookingDate.addEventListener('change', () => loadBookingSlots(true));
 bookingSlotsRetry.addEventListener('click', () => loadBookingSlots());
 bookingIncludeBooked.addEventListener('change', () => {
@@ -218,31 +219,94 @@ bookingDate.form.addEventListener('submit', event => {
 loadBookingSlots();
 {% endjs %}
 {% css %}
+{% include 'calendar/bookings/_status-colors-css' %}
 .booking-permission-fields { border:0; padding:0; margin:0; min-width:0; }
 
 {% include 'calendar/bookings/_confirm-delete-css' %}
+{% include 'calendar/bookings/_calendar-picker-css' %}
+{% include 'calendar/bookings/_date-picker-css' %}
 .booking-editor { max-width:960px; }
 .booking-editor .field { margin:0 0 22px; }
 .booking-editor .heading { margin-bottom:6px; }
-.booking-unavailable-request { display:flex; align-items:flex-start; gap:12px; padding:14px 16px; margin-bottom:24px; border:1px solid #ebd6a0; border-left:4px solid var(--warning-color,#b45309); border-radius:6px; background:#fffbef; color:#76531b; }
+.booking-editor input.range[type="range"]:focus { outline:none; box-shadow:none; }
+.booking-editor input.range[type="range"]:focus-visible::-webkit-slider-thumb {
+    outline:2px solid var(--focus-ring-color,var(--link-color));
+    box-shadow:none;
+}
+.booking-editor input.range[type="range"]:focus-visible::-moz-range-thumb {
+    outline:2px solid var(--focus-ring-color,var(--link-color));
+    box-shadow:none;
+}
+.booking-unavailable-request { display:flex; align-items:flex-start; gap:12px; padding:14px 16px; margin-bottom:24px; border:1px solid var(--border-warning,#ebd6a0); border-inline-start:4px solid var(--fg-warning,#8a6111); border-radius:6px; background:var(--bg-warning,#fffbef); color:var(--fg-warning,#76531b); }
 .booking-unavailable-request[hidden] { display:none !important; }
 .booking-unavailable-request > [data-icon] { --icon-color:var(--warning-color,#b45309); display:flex; align-items:center; justify-content:center; color:var(--warning-color,#b45309); flex:0 0 20px; width:20px; height:20px; margin:0; font-size:16px; line-height:1; }
 .booking-unavailable-request > div { min-width:0; overflow-wrap:anywhere; }
 .booking-unavailable-request strong { display:block; line-height:20px; }
 .booking-unavailable-request p { margin:6px 0 0; font-size:12px; line-height:1.5; }
-.booking-status-card { --status-color:#966000; --status-background:#fffbef; --status-border:#ebd6a0; --status-icon-background:#faedc5; border:1px solid var(--status-border); border-left:4px solid var(--status-color); border-radius:6px; background:var(--status-background); padding:14px 16px; margin-bottom:24px; }
-.booking-status-card.confirmed { --status-color:var(--enabled-color,#008a5b); --status-background:#f2faf6; --status-border:#b3dcc6; --status-icon-background:#dcefe4; }
-.booking-status-card.declined { --status-color:var(--error-color,#cf1124); --status-background:#fff6f6; --status-border:#edc0c5; --status-icon-background:#f9e1e4; }
-.booking-status-card.cancelled { --status-color:#5c697a; --status-background:#f6f7f9; --status-border:#d6dce4; --status-icon-background:#e7ebf0; }
+.booking-status-card {
+    --status-color:var(--booking-requested-accent);
+    --status-background:color-mix(in srgb,var(--status-color) 7%,var(--pane-bg,#fff));
+    --status-border:color-mix(in srgb,var(--status-color) 32%,var(--pane-bg,#fff));
+    --status-icon-background:color-mix(in srgb,var(--status-color) 15%,var(--pane-bg,#fff));
+    border:1px solid var(--status-border);
+    border-inline-start:3px solid var(--status-color);
+    border-radius:6px;
+    background:var(--status-background);
+    padding:14px 16px;
+    margin-bottom:24px;
+}
+:is(.booking-status-card, .booking-status-dropdown) {
+    --booking-confirmed-accent:var(--fg-success,var(--success-color,#008a5b));
+}
+.booking-status-card.confirmed {
+    --status-color:var(--booking-confirmed-accent);
+    --status-background:light-dark(
+        color-mix(in srgb,var(--status-color) 7%,var(--pane-bg,#fff)),
+        color-mix(in srgb,var(--status-color) 13%,var(--pane-bg,#fff))
+    );
+}
+.booking-status-picker .selectize-input .status.green, .booking-status-dropdown .option .status.green {
+    background-color:var(--booking-confirmed-accent);
+}
+.booking-status-card.declined { --status-color:var(--fg-error,var(--error-color,#cf1124)); }
+.booking-status-card.cancelled { --status-color:var(--light-text-color,#5c697a); }
 .booking-status-header { display:flex; align-items:center; column-gap:75px; row-gap:12px; flex-wrap:wrap; }
-.booking-status-picker { display:flex; align-items:center; gap:12px; flex-shrink:0; flex-wrap:wrap; max-width:100%; }
+.booking-status-picker {
+    --button-bg:var(--pane-bg);
+    --button-bg--hover:color-mix(in srgb,var(--text-color) 5%,var(--pane-bg));
+    --button-bg--active:color-mix(in srgb,var(--text-color) 9%,var(--pane-bg));
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-shrink:0;
+    flex-wrap:wrap;
+    max-width:100%;
+}
 .booking-status-relative { font-size:12px; line-height:1.5; white-space:nowrap; color:var(--light-text-color,#596673); }
-.booking-status-icon { display:flex; align-items:center; justify-content:center; width:32px; height:32px; flex-shrink:0; border-radius:8px; background:var(--status-icon-background); color:var(--status-color); font-size:20px; font-weight:600; line-height:1; }
-.booking-status-header .select { margin:0; }
-.booking-status-header .select select { min-width:148px; min-height:34px; box-sizing:border-box; padding:6px 30px 6px 10px; border:1px solid var(--status-color); border-radius:5px; background:#fff; color:var(--status-color); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); cursor:pointer; }
-.booking-status-header .select::after { color:var(--status-color); opacity:1; }
-.booking-status-header .select select:hover { background:var(--status-icon-background); }
-.booking-status-header .select select:focus-visible { outline:2px solid var(--link-color,#2563eb); outline-offset:2px; }
+.booking-status-icon {
+    display:grid;
+    place-items:center;
+    width:34px;
+    height:34px;
+    flex:0 0 34px;
+    border-radius:6px;
+    background:var(--status-icon-background);
+    color:var(--status-color);
+}
+.booking-status-icon svg { display:block; width:16px; height:16px; fill:currentColor; }
+.booking-status-picker .select.selectize { margin:0; width:148px; max-width:100%; }
+.booking-status-picker .select.selectize > .selectize-control.single > .selectize-input {
+    box-shadow:inset 0 0 0 1px var(--border-hairline-medium);
+}
+.booking-status-picker .selectize-input .item > .flex, .booking-status-dropdown .option > .flex { gap:8px; align-items:center; }
+.booking-status-picker .selectize-input .status, .booking-status-dropdown .status { width:10px; height:10px; flex:0 0 10px; margin:0; }
+:root body .selectize-dropdown.booking-status-dropdown .option.selected {
+    color:var(--text-color) !important;
+    background:color-mix(in srgb,var(--link-color) 12%,var(--pane-bg));
+}
+:root body .selectize-dropdown.booking-status-dropdown .option:is(.active:not(.selected),:hover) {
+    background:color-mix(in srgb,var(--link-color) 20%,var(--pane-bg));
+}
 .booking-status-body { padding-inline-start:44px; }
 .booking-status-header .booking-status-meta { flex:1 1 280px; min-width:0; margin:0; font-size:12px; line-height:1.5; color:var(--light-text-color,#596673); }
 .booking-status-body .errors { margin:8px 0 0; }
@@ -252,13 +316,26 @@ loadBookingSlots();
 .booking-picker-controls .field { margin-bottom:0; }
 .booking-contact-grid { margin-bottom:22px; }
 .booking-contact-grid > .field { margin-bottom:0; }
-.booking-picker-controls input { width:100%; box-sizing:border-box; }
+.booking-date-control input { width:100%; box-sizing:border-box; }
+.booking-calendar-control .select.selectize { min-width:min(100%,180px); }
+.booking-picker-controls .booking-calendar-control .select.selectize > .selectize-control.single > .selectize-input {
+    background:var(--input-bg);
+    background-clip:padding-box;
+    border:var(--input-border);
+    border-radius:var(--input-border-radius);
+    box-shadow:none;
+}
+.booking-calendar-control .selectize-input .item > .flex, .booking-room-dropdown .option > .flex { gap:8px; align-items:center; }
+.booking-calendar-control .selectize-input .color.small, .booking-room-dropdown .color.small { width:10px; height:10px; flex:0 0 10px; margin:0; }
 #booking-timezone { margin:8px 0 0; font-size:12px; line-height:1.5; }
 #booking-slots-message { margin:6px 0 12px; font-size:12px; line-height:1.5; }
 .booking-slots-options { margin:10px 0; }
 #booking-slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(148px, 1fr)); gap:8px; }
 #booking-slots .booking-slot { min-width:0; width:100%; min-height:34px; height:auto; padding:7px 10px; box-sizing:border-box; justify-content:center; font-size:12px; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; text-align:center; }
-#booking-slots .booking-slot.active { background:var(--enabled-color,#008a5b); color:#fff; }
+#booking-slots .booking-slot.active {
+    background:var(--enabled-color,#11a697);
+    color:#10221e;
+}
 #booking-slots .booking-slot:disabled { flex-direction:column; gap:2px; background:var(--gray-050,#f3f6fa); color:var(--light-text-color,#596673); box-shadow:inset 0 0 0 1px var(--border-hairline,#e4e9ef); cursor:not-allowed; opacity:1; }
 #booking-slots .booking-slot[hidden] { display:none !important; }
 .booking-slot-booked-label { font-size:10px; line-height:1.2; }

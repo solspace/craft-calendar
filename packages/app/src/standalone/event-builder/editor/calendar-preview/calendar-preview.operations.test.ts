@@ -8,6 +8,7 @@ import {
   buildUpcomingOccurrences,
   describeOccurrenceSummary,
   describeRecurrence,
+  findFirstExcludableDate,
   getOccurrenceRecurrenceId,
   getOccurrenceRemovalType,
   getOccurrenceStatus,
@@ -177,6 +178,24 @@ describe("preview occurrence removal", () => {
       buildNextRRuleForDateMutation(stateFor(rrule), preview, "exdate", +date / 1000, true),
     ).toBe(rrule);
     expect(getOccurrenceRemovalType(preview, new Date(Date.UTC(2026, 8, 14)))).toBe("exdate");
+  });
+
+  it("finds the first selectable date beyond protected and already excluded occurrences", () => {
+    const recurrence = buildPreviewRecurrence(
+      `${DTSTART}\nRRULE:FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=15\nEXDATE:20271115T140000\nRDATE:20261015T140000`,
+      START,
+    );
+
+    expect(findFirstExcludableDate(recurrence)).toEqual(new Date(2028, 10, 15, 14));
+  });
+
+  it("returns no selectable dates when only the protected first occurrence remains", () => {
+    const recurrence = buildPreviewRecurrence(
+      `${DTSTART}\nRRULE:FREQ=DAILY;COUNT=2\nEXDATE:20260905T140000`,
+      START,
+    );
+
+    expect(findFirstExcludableDate(recurrence)).toBeNull();
   });
 
   it("allows excluding the first visible date after navigating to a later month", () => {

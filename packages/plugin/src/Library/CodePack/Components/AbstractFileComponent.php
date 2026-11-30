@@ -32,8 +32,7 @@ abstract class AbstractFileComponent implements ComponentInterface
      */
     public function install(?string $prefix = null): void
     {
-        $installDirectory = $this->getInstallDirectory();
-        $installDirectory = rtrim($installDirectory, '/');
+        $installDirectory = $this->getInstallDirectoryPath();
         $installDirectory .= '/'.$prefix.'/';
         $installDirectory .= ltrim($this->getSubInstallDirectory($prefix), '/');
 
@@ -51,6 +50,11 @@ abstract class AbstractFileComponent implements ComponentInterface
     public function getContents(): FileObject|Folder|null
     {
         return $this->contents;
+    }
+
+    public function getInstallDirectoryPath(): string
+    {
+        return rtrim($this->getInstallDirectory(), '/');
     }
 
     abstract protected function getInstallDirectory(): string;

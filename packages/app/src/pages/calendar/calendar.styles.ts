@@ -1,5 +1,6 @@
+import { editedOccurrenceAccent } from "@cal/styles/mixins";
 import styled from "styled-components";
-import { datepickerIcon, refreshIcon } from "./calendar.style.icons";
+import { datepickerIcon } from "./calendar.style.icons";
 
 export const CalendarBase = styled.div`
   position: relative;
@@ -20,21 +21,22 @@ export const CalendarBase = styled.div`
   }
 
   .fc {
-    --fc-border-color: var(--gray-150);
-    --fc-page-bg-color: #ffffff;
-    --fc-neutral-bg-color: #f4f7fc;
-    --fc-today-bg-color: #ffffff;
-    --fc-button-text-color: #29323d;
-    --fc-button-bg-color: rgb(96 125 159 / 25%);
-    --fc-button-border-color: rgb(96 125 159 / 25%);
-    --fc-button-hover-bg-color: var(--button-bg--hover);
-    --fc-button-hover-border-color: #ffffff;
-    --fc-button-active-bg-color: var(--button-bg--active);
-    --fc-button-active-border-color: #ffffff;
+    --fc-border-color: var(--border-hairline);
+    --fc-page-bg-color: var(--pane-bg);
+    --fc-neutral-bg-color: var(--secondary-pane-bg);
+    --fc-today-bg-color: color-mix(in srgb, var(--link-color) 6%, var(--pane-bg));
+    --fc-button-text-color: var(--button-text-color);
+    --fc-button-bg-color: var(--button-bg);
+    --fc-button-hover-bg-color: var(--ui-control-bg-hover, var(--button-bg--hover));
+    --fc-button-active-bg-color: var(--ui-control-bg-active, var(--button-bg--active));
+    --fc-list-event-hover-bg-color: color-mix(in srgb, var(--text-color) 5%, var(--pane-bg));
     --fc-more-link-bg-color: transparent;
-    --fc-more-link-text-color: #606060;
+    --fc-more-link-text-color: var(--link-color);
     --fc-event-selected-overlay-color: rgb(0 0 0 / 15%);
-    --fc-now-indicator-color: #e53935;
+    --fc-now-indicator-color: var(--fg-error, var(--error-color));
+
+    --calendar-weekend-bg: color-mix(in srgb, var(--pane-bg) 75%, var(--body-bg));
+    color: var(--text-color);
   }
 
   .calendar-now-indicator {
@@ -100,7 +102,7 @@ export const CalendarBase = styled.div`
   && .calendar-now-agenda-row td {
     padding: 8px 16px;
     border: 0;
-    background: white;
+    background: var(--pane-bg);
   }
 
   .calendar-now-table + .fc-list-empty {
@@ -120,8 +122,8 @@ export const CalendarBase = styled.div`
     min-height: 20px;
     padding: 0 8px;
     border-radius: 10px;
-    background: var(--fc-now-indicator-color);
-    color: white;
+    background: var(--bg-error);
+    color: var(--fc-now-indicator-color);
     font-size: 11px;
     font-weight: 400;
     line-height: 20px;
@@ -136,78 +138,73 @@ export const CalendarBase = styled.div`
     }
   }
 
-  .fc .fc-button:not(.fc-button-group > .fc-button) {
+  .fc .fc-button-group {
+    overflow: hidden;
     border-radius: var(--radius-lg);
   }
 
-  .fc .fc-button-group > .fc-button:first-child {
-    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-  }
-
-  .fc .fc-button-group > .fc-button:last-child {
-    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-  }
-
-  .fc-button.fc-button-primary {
-    background-color: var(--button-bg);
-    box-shadow: none;
-    border: 1px solid white;
-    padding: 7px 14px;
-    outline: none;
-    text-shadow: none;
-    font-weight: 400;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 20px;
+  .fc .fc-button-group > .fc-button:not(:first-child) {
+    margin-inline-start: 0;
   }
 
   .fc .fc-button.fc-button-primary {
-    &:not(:disabled):hover {
-      background-color: var(--button-bg--hover);
-      color: var(--button-text-color);
-    }
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: var(--radius-lg);
+    text-shadow: none;
+    font-weight: 400;
+    line-height: 20px;
 
-    &:not(:disabled):active {
-      background-color: var(--button-bg--active);
-      color: var(--button-text-color);
-    }
-
-    &:focus,
-    &:active,
-    &:active:focus,
-    &.fc-button-active,
-    &.fc-button-active:focus,
-    &:not(:disabled):active:focus,
-    &:not(:disabled).fc-button-active:focus {
-      box-shadow: none;
-      outline: none;
+    &:disabled {
+      color: var(--light-text-color);
+      opacity: 1;
     }
 
     &:not(:disabled).fc-button-active {
-      background-color: var(--gray-500);
-      color: var(--white);
+      --calendar-view-selected-bg: var(--ui-control-selected-bg, var(--bg-selection-dark));
+      --calendar-view-selected-color: var(--ui-control-selected-color, white);
+      background-color: var(--calendar-view-selected-bg);
+      color: var(--calendar-view-selected-color);
 
       &:hover {
-        background-color: #55616d;
+        background-color: color-mix(
+          in srgb, var(--calendar-view-selected-bg) 90%, var(--calendar-view-selected-color)
+        );
       }
 
       &:active {
-        background-color: #4a545e;
+        background-color: color-mix(
+          in srgb, var(--calendar-view-selected-bg) 80%, var(--fc-button-bg-color)
+        );
       }
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--button-bg--active);
-      outline-offset: 1px;
+    &:focus,
+    &:not(:disabled):active:focus,
+    &:not(:disabled).fc-button-active:focus {
+      box-shadow: none;
     }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring-color, var(--link-color));
+      outline-offset: -2px;
+    }
+  }
+
+  .fc .fc-button-group > .fc-button.fc-button-primary {
+    border-radius: 0;
   }
 
   .fc-view,
   .fc-scrollgrid {
     overflow: hidden;
     border-radius: 4px;
-    background: #fcfdff;
+    background: var(--pane-bg);
     box-sizing: border-box;
   }
 
@@ -215,11 +212,11 @@ export const CalendarBase = styled.div`
   .fc-scrollgrid table,
   .fc-theme-standard td,
   .fc-theme-standard th {
-    border-color: var(--gray-200);
+    border-color: var(--border-hairline);
   }
 
   .fc-col-header-cell {
-    background: var(--gray-150);
+    background: var(--secondary-pane-bg);
   }
 
   .fc-col-header-cell-cushion {
@@ -242,23 +239,27 @@ export const CalendarBase = styled.div`
     }
 
     .fc-daygrid-day {
-      background: #ffffff;
+      background: var(--pane-bg);
+    }
+
+    .fc-daygrid-day.fc-day-today {
+      background: var(--fc-today-bg-color);
     }
     
     .fc-daygrid-day.fc-day-sat:not(.fc-day-other):not(.fc-day-today),
     .fc-daygrid-day.fc-day-sun:not(.fc-day-other):not(.fc-day-today) {
-      background-color: #fcfdff;
+      background-color: var(--calendar-weekend-bg);
     }
 
     .fc-daygrid-day.fc-day-other {
-      background-color: var(--gray-050);
+      background-color: var(--secondary-pane-bg);
 
       .fc-daygrid-day-top {
         opacity: 1;
       }
 
       .fc-daygrid-day-number {
-        color: var(--gray-300);
+        color: var(--light-text-color);
       }
     }
   }
@@ -308,16 +309,16 @@ export const CalendarBase = styled.div`
     }
 
     .fc-timegrid-col.fc-day-today {
-      background-color: #ffffff;
+      background-color: var(--fc-today-bg-color);
     }
 
     .fc-day-today.fc-col-header-cell {
-      background-color: #ffffff;
+      background-color: var(--fc-today-bg-color);
     }
 
     .fc-timegrid-col.fc-day-sat:not(.fc-day-today),
     .fc-timegrid-col.fc-day-sun:not(.fc-day-today) {
-      background-color: #fcfdff;
+      background-color: var(--calendar-weekend-bg);
     }
   }
 
@@ -327,7 +328,7 @@ export const CalendarBase = styled.div`
     }
 
     .fc-timegrid-col.fc-day-today {
-      background-color: #ffffff;
+      background-color: var(--fc-today-bg-color);
     }
   }
 
@@ -338,7 +339,7 @@ export const CalendarBase = styled.div`
   .fc-timegrid-axis-cushion,
   .fc-timegrid-slot-label-cushion {
     padding-right: 4px;
-    color: #000000;
+    color: var(--text-color);
   }
 
   .fc-timegrid-event {
@@ -420,7 +421,7 @@ export const CalendarBase = styled.div`
     }
 
     .fc-event-title {
-      color: #606060;
+      color: var(--text-color);
       font-weight: 400;
     }
 
@@ -437,7 +438,7 @@ export const CalendarBase = styled.div`
     }
 
     .fc-event-time {
-      color: #929292;
+      color: var(--light-text-color);
       font-weight: 400;
       flex: 0 0 auto;
       white-space: nowrap;
@@ -445,19 +446,17 @@ export const CalendarBase = styled.div`
     }
   }
 
-  .fc-color-black .fc-event-time {
+  .fc-color-black:not(.fc-daygrid-dot-event) .fc-event-time {
     color: #000000;
   }
 
-  .fc-color-white .fc-event-time {
+  .fc-color-white:not(.fc-daygrid-dot-event) .fc-event-time {
     color: #ffffff;
   }
 
-  .fc-color-white:not(.fc-daygrid-dot-event) .calendar-overlap-flag svg {
-    stroke: #ffffff;
-    stroke-width: 1;
-    stroke-linejoin: round;
-    paint-order: stroke fill;
+  .fc-event:is(.fc-timegrid-event, .fc-daygrid-block-event)
+    :is(.calendar-overlap-flag, .fc-event-flag) {
+    color: inherit;
   }
 
   .fc-event-cancelled {
@@ -472,21 +471,22 @@ export const CalendarBase = styled.div`
   }
 
   .fc-event-flag {
-    margin-right: 3px;
+    display: inline-flex;
+    vertical-align: -0.22em;
+    margin-inline-end: 4px;
+    ${editedOccurrenceAccent}
+
+    svg { display: block; }
   }
 
   .fc-event-disabled {
-    opacity: 0.3 !important;
-
-    .fc-event-time {
-      color: #000000;
-    }
+    opacity: 0.55 !important;
   }
 
   .fc-more-link {
     margin: 1px 5px 0;
     padding: 0;
-    color: #606060;
+    color: var(--fc-more-link-text-color);
   }
 
   .fc-datepicker-popover {
@@ -495,7 +495,7 @@ export const CalendarBase = styled.div`
     width: max-content;
     max-width: calc(100vw - 32px);
     transform: translateX(-100%);
-    box-shadow: 0 12px 32px rgb(31 41 51 / 14%), 0 2px 6px rgb(31 41 51 / 6%);
+    box-shadow: var(--modal-shadow);
     border-radius: var(--radius-lg, 8px);
 
     .react-datepicker {
@@ -503,9 +503,9 @@ export const CalendarBase = styled.div`
       width: 280px;
       max-width: calc(100vw - 32px);
       box-sizing: border-box;
-      border: 1px solid var(--gray-150);
+      border: 1px solid var(--border-hairline);
       border-radius: var(--radius-lg, 8px);
-      background: white;
+      background: var(--pane-bg);
       color: var(--gray-700);
       font-family: inherit;
       font-size: 13px;
@@ -519,7 +519,7 @@ export const CalendarBase = styled.div`
         min-height: 48px;
         box-sizing: border-box;
         padding: 12px 8px 8px;
-        border-bottom: 1px solid var(--gray-150);
+        border-bottom: 1px solid var(--border-hairline);
         border-radius: var(--radius-lg, 8px) var(--radius-lg, 8px) 0 0;
         background: var(--gray-050);
         color: var(--gray-800);
@@ -619,7 +619,7 @@ export const CalendarBase = styled.div`
       &__week-number:not([aria-disabled="true"]):hover {
         border-radius: var(--radius-sm, 4px);
         background: var(--gray-100);
-        color: var(--blue-600);
+        color: var(--link-color);
       }
 
       &__day--selected,
@@ -629,8 +629,8 @@ export const CalendarBase = styled.div`
         &,
         &:not([aria-disabled="true"]):hover {
           border-radius: var(--radius-sm, 4px);
-          background: var(--bg-selection-dark);
-          color: white;
+          background: var(--ui-control-selected-bg, var(--bg-selection-dark));
+          color: var(--ui-control-selected-color, white);
         }
       }
 
@@ -646,9 +646,9 @@ export const CalendarBase = styled.div`
       &__year-select {
         max-width: 100%;
         padding: 4px;
-        border: 1px solid var(--gray-150);
+        border: 1px solid var(--border-hairline);
         border-radius: var(--radius-sm, 4px);
-        background: white;
+        background: var(--pane-bg);
         color: var(--gray-700);
         font: inherit;
         font-size: 12px;
@@ -659,7 +659,7 @@ export const CalendarBase = styled.div`
       &__month-text:focus-visible,
       &__year-text:focus-visible,
       &__week-number:focus-visible {
-        outline: 2px solid var(--blue-500);
+        outline: 2px solid var(--focus-ring-color, var(--link-color));
         outline-offset: 2px;
       }
     }
@@ -691,9 +691,10 @@ export const CalendarSearchWrapper = styled.div`
     input.text {
       min-height: var(--input-height, 34px);
       padding-inline: 36px;
-      border: 1px solid var(--gray-250, #c3cddc);
+      border: 1px solid var(--input-border-color);
       border-radius: 5px;
-      background: #fbfcfe;
+      background: var(--input-bg);
+      color: var(--text-color);
       font-size: 14px;
       transition: background 150ms ease, border-color 150ms ease;
 
@@ -703,8 +704,7 @@ export const CalendarSearchWrapper = styled.div`
       }
 
       &:focus {
-        background: white;
-        border-color: var(--link-color);
+        border-color: var(--focus-ring-color, var(--link-color));
       }
     }
 
@@ -749,6 +749,20 @@ export const CalendarSearchWrapper = styled.div`
 `;
 
 export const CalendarWrapper = styled(CalendarBase)`
+  .calendar-event-load-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-block-end: 16px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-warning);
+    border-radius: 4px;
+    background: var(--bg-warning);
+    color: var(--fg-warning);
+  }
+
   .fc-calendarYear-view {
     overflow: visible;
     background: transparent;
@@ -756,9 +770,9 @@ export const CalendarWrapper = styled(CalendarBase)`
   container-type: inline-size;
 
   && .fc-list {
-    border-color: var(--gray-150);
+    border-color: var(--border-hairline);
     border-radius: 8px;
-    background: white;
+    background: var(--pane-bg);
   }
 
   && .fc-list-day-cushion {
@@ -794,9 +808,9 @@ export const CalendarWrapper = styled(CalendarBase)`
     justify-content: center;
     width: 32px;
     height: 32px;
-    border: 1px solid var(--gray-150);
+    border: 1px solid var(--border-hairline);
     border-radius: 7px;
-    background: white;
+    background: var(--pane-bg);
     font-size: 17px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
@@ -824,7 +838,7 @@ export const CalendarWrapper = styled(CalendarBase)`
   && .fc-list-event td {
     padding: 14px 16px;
     vertical-align: top;
-    border-color: var(--gray-150);
+    border-color: var(--border-hairline);
   }
 
   && .fc-list-event-time {
@@ -845,7 +859,7 @@ export const CalendarWrapper = styled(CalendarBase)`
   }
 
   && .fc-list-event:hover td {
-    background: #f8fafc;
+    background: var(--fc-list-event-hover-bg-color);
   }
 
   && .fc-list-event-title {
@@ -900,10 +914,10 @@ export const CalendarWrapper = styled(CalendarBase)`
 
   .calendar-agenda-cancelled {
     padding: 1px 7px;
-    border: 1px solid var(--amber-200);
+    border: 1px solid var(--border-warning);
     border-radius: 4px;
-    background: var(--amber-100);
-    color: var(--amber-800);
+    background: var(--bg-warning);
+    color: var(--fg-warning);
     font-size: 11px;
     font-weight: 400;
   }
@@ -925,7 +939,7 @@ export const CalendarWrapper = styled(CalendarBase)`
     max-width: 100%;
     margin-inline-start: auto;
     padding: 1px 7px;
-    border: 1px solid var(--gray-150);
+    border: 1px solid var(--border-hairline);
     border-radius: 4px;
     background: var(--gray-050);
     color: var(--gray-600);
@@ -965,7 +979,7 @@ export const CalendarWrapper = styled(CalendarBase)`
 
   && .fc-list-empty {
     min-height: 180px;
-    background: white;
+    background: var(--pane-bg);
     color: var(--gray-500);
   }
 
@@ -1054,7 +1068,6 @@ export const CalendarWrapper = styled(CalendarBase)`
     }
   }
 
-  .fc-refresh-button,
   .fc-datepicker-button {
     display: inline-flex;
     align-items: center;
@@ -1073,7 +1086,6 @@ export const CalendarWrapper = styled(CalendarBase)`
   }
 
   .fc-icon.fc-icon {
-    &-refresh,
     &-datepicker {
       width: 20px;
       height: 20px;
@@ -1081,28 +1093,11 @@ export const CalendarWrapper = styled(CalendarBase)`
       mask-repeat: no-repeat;
       mask-position: center;
       mask-size: contain;
+      mask-image: url("${datepickerIcon}");
 
       &::before, &::after {
         content: none;
       }
-    }
-
-    &-refresh {
-      mask-image: url("${refreshIcon}");
-    }
-
-    &-datepicker {
-      mask-image: url("${datepickerIcon}");
-    }
-  }
-
-  &.is-fetching-events .fc-icon-refresh {
-    animation: calendar-refresh-spin 0.8s linear infinite;
-  }
-
-  @keyframes calendar-refresh-spin {
-    to {
-      transform: rotate(360deg);
     }
   }
 

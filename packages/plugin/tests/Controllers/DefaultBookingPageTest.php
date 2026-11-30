@@ -87,7 +87,8 @@ class DefaultBookingPageTest extends TestCase
                     $subnav = include __DIR__.'/../../src/subnav.php';
                     if ($canManage) {
                         self::assertSame('Appointments', $subnav['bookings']['label']);
-                        self::assertSame($settings->getBookingDefaultPath(), $subnav['bookings']['url']);
+                        self::assertSame('calendar/bookings', $subnav['bookings']['url']);
+                        self::assertSame('https://example.test/admin/'.$settings->getBookingDefaultPath(), $subnav['bookings']['linkAttributes']['href']);
                     } else {
                         self::assertArrayNotHasKey('bookings', $subnav);
                     }

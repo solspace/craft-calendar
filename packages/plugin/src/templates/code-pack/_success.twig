@@ -1,0 +1,15 @@
+<div class="calendar-demo-success">
+    <span class="calendar-demo-success-icon" data-icon="check" aria-hidden="true"></span>
+    <div class="calendar-demo-success-body">
+        <h2 class="first">{{ "Your demo templates are ready"|t('calendar') }}</h2>
+        <p class="light">{{ "Installed {templates} templates and {assets} assets, and configured {routes} routes."|t('calendar', {
+            templates: codePack.templates.contents.fileCount,
+            assets: codePack.assets.contents.fileCount,
+            routes: codePack.routes.data|length,
+        }) }}</p>
+        <div class="calendar-demo-actions">
+            <a class="btn submit" href="{{ siteUrl ~ prefix ~ '/' }}">{{ "View demos"|t('calendar') }}</a>
+            <a class="btn" href="{{ cpUrl('calendar/settings/demo-templates') }}">{{ "Back to installer"|t('calendar') }}</a>
+        </div>
+    </div>
+</div>

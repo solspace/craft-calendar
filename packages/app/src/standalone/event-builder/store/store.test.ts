@@ -1,5 +1,6 @@
 import { utcDateKey } from "@cal/utils/date";
-import { getRRuleSetFromString } from "@cal/utils/rrule";
+import { getBaseRRule, getRRuleSetFromString } from "@cal/utils/rrule";
+import { Frequency } from "rrule";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildNextRRuleForDateMutation,
@@ -126,6 +127,47 @@ describe("all-day fixed date conversion", () => {
 });
 
 describe("createEventBuilderStore", () => {
+  it("keeps a saved yearly custom rule yearly when updating the start or count", () => {
+    const config = baseConfig();
+    config.event.repeatType = "CUSTOM";
+    config.event.rrule =
+      "DTSTART:20260904T140000\nRRULE:FREQ=YEARLY;BYMONTH=9;BYMONTHDAY=16;COUNT=5";
+
+    const store = createEventBuilderStore(config);
+    expect(store.getState().event.freq).toBe(Frequency.YEARLY);
+    store.dispatch(eventActions.setCount(40));
+
+    expect(store.getState().event.rrule).toContain("FREQ=YEARLY");
+    expect(store.getState().event.rrule).toContain("BYMONTHDAY=16");
+  });
+
+  it("repairs a saved daily rule while preserving extra dates and exclusions until cleared", () => {
+    const config = baseConfig();
+    config.event.start = Date.UTC(2026, 7, 4, 5) / 1000;
+    config.event.end = config.event.start + 3600;
+    config.event.repeatType = "CUSTOM";
+    const exclusions = Array.from({ length: 39 }, (_, index) => `${2028 + index}0916T050000`);
+    config.event.rrule = [
+      "DTSTART:20260804T050000",
+      "RRULE:FREQ=DAILY;INTERVAL=2;COUNT=40;BYMONTH=9;BYMONTHDAY=16",
+      "RDATE:20260924T050000",
+      `EXDATE:${exclusions.join(",")}`,
+    ].join("\n");
+
+    const store = createEventBuilderStore(config);
+    const rule = store.getState().event.rrule!;
+    expect(rule).not.toContain("BYMONTH");
+    expect(getBaseRRule(rule)?.all().map(utcDateKey)).toHaveLength(40);
+    expect(utcDateKey(getBaseRRule(rule)!.all()[39])).toBe("2026-10-21");
+    expect(getRRuleSetFromString(rule)?.exdates()).toHaveLength(39);
+
+    store.dispatch(eventActions.clearExcludedDates());
+    const cleared = store.getState().event.rrule;
+    expect(getRRuleSetFromString(cleared)?.exdates()).toEqual([]);
+    expect(getRRuleSetFromString(cleared)?.rdates().map(utcDateKey)).toEqual(["2026-09-24"]);
+    expect(getBaseRRule(cleared)?.toString()).toBe(getBaseRRule(rule)?.toString());
+  });
+
   it("normalizes empty repeat settings to never", () => {
     const config = baseConfig();
     config.event.repeatType = null as unknown as RepeatType;

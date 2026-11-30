@@ -286,7 +286,7 @@ class EventsApiController extends BaseController
             $settings = $this->getSettingsService()->getSettingsModel();
             $config = $captcha->getClientConfig($settings, 'event');
             $token = $request->getBodyParam('captchaToken', $config ? $request->getBodyParam($config['responseField']) : null);
-            if (!$captcha->verify($settings, $token, $request->getUserIP(), 'event')) {
+            if (!$captcha->verify($settings, $token, $request->getUserIP(), 'event', $request->getUserAgent())) {
                 $event->addError('captchaToken', Calendar::t('Please complete the spam protection check and try again.'));
             }
         }

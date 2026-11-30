@@ -110,8 +110,8 @@ export const QuickCreateRepeatControls = ({
                   }
                 >
                   <option value="NEVER">{translate("Never")}</option>
-                  <option value="ON_DATE">{translate("On a date")}</option>
-                  <option value="AFTER">{translate("After...")}</option>
+                  <option value="AFTER">{translate("After")}</option>
+                  <option value="ON_DATE">{translate("On date")}</option>
                 </select>
               </div>
             </Control>

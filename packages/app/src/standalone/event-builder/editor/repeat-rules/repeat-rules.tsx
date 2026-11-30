@@ -15,22 +15,22 @@ import { Frequency } from "rrule";
 import { CustomRules } from "./custom/custom-rules";
 import { Interval } from "./custom/interval";
 import { DateManager } from "./date-manager";
-import { RepeatRulesWrapper } from "./repeat-rules.styles";
+import { FixedDateSections, RepeatRulesWrapper } from "./repeat-rules.styles";
 import { useRRuleUpdates } from "./use-rrule";
 
 const options: Option<RepeatType>[] = [
   { value: "NEVER", label: "Never" },
-  { value: "DAILY", label: "Every Day" },
-  { value: "WEEKLY", label: "Every Week" },
-  { value: "MONTHLY", label: "Every Month" },
-  { value: "YEARLY", label: "Every Year" },
-  { value: "CUSTOM", label: "Custom..." },
+  { value: "DAILY", label: "Every Day", icon: "day" },
+  { value: "WEEKLY", label: "Every Week", icon: "week" },
+  { value: "MONTHLY", label: "Every Month", icon: "month" },
+  { value: "YEARLY", label: "Every Year", icon: "year" },
+  { value: "CUSTOM", label: "Custom", icon: "custom" },
 ] as const;
 
 const endOptions: Option<RepeatEndType>[] = [
   { value: "NEVER", label: "Never" },
-  { value: "AFTER", label: "After..." },
-  { value: "ON_DATE", label: "On Date..." },
+  { value: "AFTER", label: "After" },
+  { value: "ON_DATE", label: "On date" },
 ];
 
 const freqOptions = (plural: boolean): Option<Frequency>[] => [
@@ -57,6 +57,7 @@ export const RepeatRules: FC = () => {
     removeFixedDate,
     canAddOccurrence,
     canExcludeOccurrence,
+    firstExcludableDate,
   } = useRRuleUpdates();
 
   const pickerStartDate = useMemo(() => utcTimestampToLocalDisplayDate(start), [start]);
@@ -81,6 +82,7 @@ export const RepeatRules: FC = () => {
             <Dropdown
               translateOptions
               label=""
+              ariaLabel="Repeat interval"
               value={freq}
               options={freqOptions(interval > 1)}
               onChange={(value) =>
@@ -131,7 +133,7 @@ export const RepeatRules: FC = () => {
         </Flex>
       )}
 
-      <Flex style={{ margin: "20px 0 0", borderTop: "1px solid var(--gray-200)", width: "100%" }}>
+      <FixedDateSections>
         <DateManager
           title="Additional Dates"
           description="Add dates outside the recurring pattern."
@@ -155,15 +157,16 @@ export const RepeatRules: FC = () => {
             actionClass="icon dashed minus"
             popoverTitle="Excluded Dates"
             dates={excludedDates}
-            openToDate={pickerStartDate}
+            openToDate={firstExcludableDate}
             formatDate={formatDate}
             filterDate={canExcludeOccurrence}
             weekStartDay={weekStartDay}
             onAdd={(value) => addFixedDate("exdate", value)}
             onRemove={(value) => removeFixedDate("exdate", value)}
+            onClear={() => dispatch(eventActions.clearExcludedDates())}
           />
         )}
-      </Flex>
+      </FixedDateSections>
     </RepeatRulesWrapper>
   );
 };

@@ -10,9 +10,9 @@ export const YearCalendarWrapper = styled.div`
   .calendar-year-month {
     min-width: 0;
     padding: 16px 12px 12px;
-    border: 1px solid var(--gray-150);
+    border: 1px solid var(--border-hairline);
     border-radius: var(--radius-lg, 5px);
-    background: white;
+    background: var(--pane-bg);
 
     h3 {
       margin: 0 0 12px;
@@ -30,8 +30,8 @@ export const YearCalendarWrapper = styled.div`
       cursor: pointer;
 
       &:hover {
-        background: #f3f7fc;
-        color: var(--blue-600);
+        background: var(--button-bg--hover);
+        color: var(--link-color);
       }
     }
   }
@@ -68,7 +68,7 @@ export const YearCalendarWrapper = styled.div`
     border: 0;
     border-radius: 5px;
     background: transparent;
-    color: var(--gray-650, #596673);
+    color: var(--text-color);
     font-size: 12px;
     line-height: 18px;
     cursor: pointer;
@@ -79,8 +79,8 @@ export const YearCalendarWrapper = styled.div`
     }
 
     &:hover {
-      background: #f3f7fc;
-      color: var(--blue-600);
+      background: var(--button-bg--hover);
+      color: var(--link-color);
     }
 
     &.is-today .calendar-year-day-number {
@@ -93,7 +93,7 @@ export const YearCalendarWrapper = styled.div`
   }
 
   button:focus-visible {
-    outline: 2px solid var(--blue-500);
+    outline: 2px solid var(--focus-ring-color, var(--link-color));
     outline-offset: 2px;
   }
 
@@ -120,8 +120,8 @@ export const YearCalendarWrapper = styled.div`
     border-radius: 50%;
 
     &.is-cancelled {
-      border: 1px solid #bd861a;
-      background: #fff7df !important;
+      border: 1px solid var(--border-warning-emphasis, var(--fg-warning));
+      background: var(--bg-warning) !important;
     }
   }
 
@@ -216,7 +216,7 @@ export const YearDayPreviewWrapper = styled.div<{ $compact?: boolean }>`
 
     &:hover,
     &:focus-visible {
-      background: #f3f7fc;
+      background: var(--button-bg--hover);
     }
 
     &.is-cancelled strong {
@@ -257,9 +257,10 @@ export const YearDayPreviewWrapper = styled.div<{ $compact?: boolean }>`
 
   .year-preview-cancelled {
     padding: 1px 5px;
+    border: 1px solid var(--border-warning);
     border-radius: 3px;
-    background: #fff7df;
-    color: #8a6111;
+    background: var(--bg-warning);
+    color: var(--fg-warning);
     font-size: 11px;
   }
 `;

@@ -62,6 +62,29 @@ class DateHelper
             : $formatter->asDatetime(self::floatingToLocal($date), Locale::LENGTH_SHORT);
     }
 
+    public static function formatFloatingRange(Carbon $start, Carbon $end, bool $allDay): string
+    {
+        $formatter = \Craft::$app->getFormatter();
+        $localStart = self::floatingToLocal($start);
+        $localEnd = self::floatingToLocal($end);
+        $dateFormat = DateFormatHelper::get(DateFormatHelper::TYPE_DATE, length: 'short');
+        $startDate = $formatter->asDate($localStart, $dateFormat);
+        $sameDay = $start->isSameDay($end);
+        $endDate = $sameDay ? '' : $formatter->asDate($localEnd, $dateFormat);
+
+        if ($allDay) {
+            $range = $sameDay ? $startDate : $startDate.' – '.$endDate;
+
+            return $range.' ('.Calendar::t('all day').')';
+        }
+
+        $timeFormat = DateFormatHelper::get(DateFormatHelper::TYPE_TIME, length: 'short');
+        $startTime = $formatter->asTime($localStart, $timeFormat);
+        $endTime = $formatter->asTime($localEnd, $timeFormat);
+
+        return $startDate.' '.$startTime.' – '.($sameDay ? '' : $endDate.' ').$endTime;
+    }
+
     public static function parseFloatingCarbon(mixed $value): Carbon
     {
         if ($value instanceof \DateTimeInterface) {

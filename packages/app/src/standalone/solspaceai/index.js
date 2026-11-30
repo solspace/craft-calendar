@@ -272,9 +272,6 @@ function renderChart(metrics) {
 }
 
 function renderCards(d, plans) {
-  const color = d.credit_status_color || null;
-  const statusStyle = color ? ` style="color:${esc(color)}"` : "";
-  const dotStyle = color ? ` style="background:${esc(color)}"` : "";
   const latest = latestPurchaseDate(d.payment_history);
   let sinceHtml = "";
   if (d.credit_status === "Active" && latest) {
@@ -288,9 +285,9 @@ function renderCards(d, plans) {
         </div>`;
   }
   html += `<div class="solspaceai-card">
-        <div class="solspaceai-status-row">
-            <span class="solspaceai-status-dot"${dotStyle}></span>
-            <span class="solspaceai-status-value"${statusStyle}>${esc(translateCreditStatus(d.credit_status))}</span>
+        <div class="solspaceai-status-row" data-status="${esc(d.credit_status ?? "")}">
+            <span class="solspaceai-status-dot" aria-hidden="true"></span>
+            <span class="solspaceai-status-value">${esc(translateCreditStatus(d.credit_status))}</span>
         </div>
         ${sinceHtml}
         <div class="solspaceai-card-actions">
