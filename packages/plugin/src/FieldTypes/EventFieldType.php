@@ -3,18 +3,19 @@
 namespace Solspace\Calendar\FieldTypes;
 
 use craft\base\ElementInterface;
-use craft\elements\db\ElementQuery;
+use craft\elements\db\OrderByPlaceholderExpression;
+use craft\elements\ElementCollection;
 use craft\fields\BaseRelationField;
 use craft\helpers\Gql as GqlHelper;
 use craft\services\Gql as GqlService;
 use GraphQL\Type\Definition\Type;
 use Solspace\Calendar\Bundles\GraphQL\Arguments\EventArguments;
+use Solspace\Calendar\Bundles\GraphQL\GqlPermissions;
 use Solspace\Calendar\Bundles\GraphQL\Interfaces\EventInterface;
 use Solspace\Calendar\Bundles\GraphQL\Resolvers\EventResolver;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Db\EventQuery;
 use Solspace\Calendar\Elements\Event;
-use Solspace\Calendar\Resources\Bundles\EventFieldTypeBundle;
 
 class EventFieldType extends BaseRelationField
 {
@@ -45,32 +46,9 @@ class EventFieldType extends BaseRelationField
         return EventQuery::class;
     }
 
-    public function getTableAttributeHtml(mixed $value, ElementInterface $element): string
-    {
-        if (\is_array($value)) {
-            $html = '';
-            foreach ($value as $event) {
-                $html .= parent::getTableAttributeHtml([$event], $element);
-            }
-
-            return $html;
-        }
-
-        return parent::getTableAttributeHtml($value, $element);
-    }
-
     public function getPreviewHtml(mixed $value, ElementInterface $element): string
     {
-        if (\is_array($value)) {
-            $html = '';
-            foreach ($value as $event) {
-                $html .= parent::getPreviewHtml([$event], $element);
-            }
-
-            return $html;
-        }
-
-        return parent::getPreviewHtml($value, $element);
+        return parent::getPreviewHtml(\is_array($value) ? ElementCollection::make($value) : $value, $element);
     }
 
     public function getContentGqlType(): array|Type
@@ -89,24 +67,30 @@ class EventFieldType extends BaseRelationField
         return $gqlType;
     }
 
-    /**
-     * @return ElementQuery|mixed
-     */
+    public function getEagerLoadingGqlConditions(): ?array
+    {
+        $calendarUids = GqlPermissions::allowedEventCalendarUids();
+
+        return match ($calendarUids) {
+            null => [],
+            [] => null,
+            default => ['calendarUid' => $calendarUids],
+        };
+    }
+
     public function normalizeValue(mixed $value, ?ElementInterface $element = null): mixed
     {
-        return parent::normalizeValue($value, $element);
+        $query = parent::normalizeValue($value, $element);
+        if (null === $value && $this->sortable && $query instanceof EventQuery) {
+            // Craft uses its order placeholder to restore the saved order of legacy relations.
+            $query->orderBy(new OrderByPlaceholderExpression());
+        }
+
+        return $query;
     }
 
     public static function elementType(): string
     {
         return Event::class;
-    }
-
-    public function getInputHtml($value, ?ElementInterface $element = null): string
-    {
-        $view = \Craft::$app->getView();
-        $view->registerAssetBundle(EventFieldTypeBundle::class);
-
-        return parent::getInputHtml($value, $element);
     }
 }

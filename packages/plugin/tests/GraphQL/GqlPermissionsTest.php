@@ -6,6 +6,7 @@ use craft\models\GqlSchema;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Bundles\GraphQL\GqlPermissions;
 use Solspace\Calendar\Bundles\GraphQL\Resolvers\CalendarResolver;
+use Solspace\Calendar\FieldTypes\EventFieldType;
 
 /**
  * @internal
@@ -35,8 +36,10 @@ class GqlPermissionsTest extends TestCase
         };
 
         try {
+            $field = new EventFieldType();
             $gql->schema = new GqlSchema(['scope' => ['Calendars.all:read']]);
             self::assertNull(GqlPermissions::allowedCalendarUids());
+            self::assertSame([], $field->getEagerLoadingGqlConditions());
 
             $gql->schema = new GqlSchema(['scope' => ['Calendars.example:read']]);
             self::assertSame(['example'], GqlPermissions::allowedEventCalendarUids());
@@ -46,6 +49,10 @@ class GqlPermissionsTest extends TestCase
             $gql->schema = new GqlSchema(['scope' => ['Events.example:read']]);
             self::assertFalse(CalendarResolver::applyCalendarPermissions([]));
             self::assertSame(['example'], GqlPermissions::allowedEventCalendarUids());
+            self::assertSame(['calendarUid' => ['example']], $field->getEagerLoadingGqlConditions());
+
+            $gql->schema = new GqlSchema(['scope' => []]);
+            self::assertNull($field->getEagerLoadingGqlConditions());
         } finally {
             \Craft::$app = $previousApp;
         }

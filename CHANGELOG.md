@@ -118,6 +118,7 @@
 - Occurrence queries can only be ordered by occurrence columns and field handles.
 
 ### Fixed
+- Fixed Calendar Events field previews, preserved the saved order of legacy relations, and applied GraphQL calendar permissions before paginating related events.
 - Restored date-range filtering on event queries, using rescheduled times and excluding cancelled occurrences.
 - Fixed offset-only pagination when occurrence queries are ordered by title or a custom field.
 - Fixed “Save as a new event” losing edits made just before creating the copy.

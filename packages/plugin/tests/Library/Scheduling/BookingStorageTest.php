@@ -237,7 +237,7 @@ class BookingStorageTest extends TestCase
             $this->service->assertSaveAllowed($booking);
             self::assertSame('2026-10-12T09:00:00+00:00', $booking->startDate->format(\DATE_ATOM));
         }
-        self::assertSame(Booking::REQUESTED, $this->db->createCommand('SELECT bookingStatus FROM calendar_bookings WHERE id=1')->queryScalar());
+        self::assertSame(Booking::REQUESTED, $this->db->createCommand('SELECT [[bookingStatus]] FROM calendar_bookings WHERE id=1')->queryScalar());
         self::assertSame([], $this->queue->jobs);
     }
 
@@ -256,7 +256,7 @@ class BookingStorageTest extends TestCase
         } catch (BookingConflictException $exception) {
             $transaction->rollBack();
         }
-        self::assertNotNull($this->db->createCommand('SELECT dateDeleted FROM elements WHERE id=1')->queryScalar());
+        self::assertNotNull($this->db->createCommand('SELECT [[dateDeleted]] FROM elements WHERE id=1')->queryScalar());
         self::assertSame([], $this->queue->jobs);
         $this->db->createCommand()->update('calendar_bookings', ['bookingStatus' => Booking::CANCELLED], ['id' => 2])->execute();
         $transaction = $this->db->beginTransaction();
@@ -484,7 +484,7 @@ class BookingStorageTest extends TestCase
         });
         sort($results);
         self::assertSame(['conflict', 'saved'], $results);
-        self::assertSame(1, (int) $this->db->createCommand("SELECT COUNT(*) FROM calendar_bookings WHERE bookingStatus='confirmed'")->queryScalar());
+        self::assertSame(1, (int) $this->db->createCommand("SELECT COUNT(*) FROM calendar_bookings WHERE [[bookingStatus]]='confirmed'")->queryScalar());
     }
 
     public function testConcurrentRequestsCannotExceedTheRateLimit(): void
