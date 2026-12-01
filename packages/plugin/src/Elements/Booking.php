@@ -9,6 +9,7 @@ use craft\elements\User;
 use craft\helpers\Db;
 use craft\helpers\UrlHelper;
 use craft\models\FieldLayout;
+use Solspace\Calendar\Bundles\Mcp\BookingPrivacy;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Db\BookingQuery;
 use Solspace\Calendar\Models\CalendarModel;
@@ -109,7 +110,7 @@ class Booking extends Element
 
     public function canView(User $user): bool
     {
-        return Calendar::getInstance()->bookings->can($this->getCalendar(), 'view', $user);
+        return !BookingPrivacy::isMcpRequest() && Calendar::getInstance()->bookings->can($this->getCalendar(), 'view', $user);
     }
 
     public function canSave(User $user): bool
@@ -138,10 +139,17 @@ class Booking extends Element
         return false;
     }
 
+    public function beforeValidate(): bool
+    {
+        $this->updateBookingTitle();
+
+        return parent::beforeValidate();
+    }
+
     public function beforeSave(bool $isNew): bool
     {
         $this->fieldLayoutId = $this->getFieldLayout()?->id;
-        $this->title = mb_substr($this->customerName.' — '.$this->startDate?->format('Y-m-d H:i'), 0, 255);
+        $this->updateBookingTitle();
 
         return parent::beforeSave($isNew);
     }
@@ -154,14 +162,15 @@ class Booking extends Element
         ;
         $request = \Craft::$app->getRequest();
         $isCp = !$request->getIsConsoleRequest() && $request->getIsCpRequest();
-        $user = $isCp ? \Craft::$app->getUser()->getIdentity() : null;
-        if ($isCp && (!$user || !Calendar::getInstance()->bookings->canSaveChanges($this, $previous ?: null, $user))) {
+        $isStaff = $isCp || BookingPrivacy::isMcpRequest();
+        $user = $isStaff ? \Craft::$app->getUser()->getIdentity() : null;
+        if ($isStaff && (!$user || !Calendar::getInstance()->bookings->canSaveChanges($this, $previous ?: null, $user))) {
             throw new ForbiddenHttpException();
         }
         $restoringSpamRequest = $isNew && self::REQUESTED === $this->bookingStatus && $this->restoringSpamRequest;
         Calendar::getInstance()->bookings->assertSaveAllowed($this);
         $source = $user ? 'user' : 'system';
-        if (!$previous && !$request->getIsConsoleRequest() && !$isCp) {
+        if (!$previous && !$request->getIsConsoleRequest() && !$isStaff) {
             $source = self::CONFIRMED === $this->bookingStatus ? 'automatic' : 'customer';
         }
         $this->applyStatusChangeMetadata($previous ?: null, $user, $source, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
@@ -249,5 +258,10 @@ class Booking extends Element
         if (!$request->getIsConsoleRequest() && $request->getIsCpRequest()) {
             Calendar::getInstance()->bookings->assertPermission($this->getCalendar(), $action);
         }
+    }
+
+    private function updateBookingTitle(): void
+    {
+        $this->title = mb_substr($this->customerName.' — '.$this->startDate?->format('Y-m-d H:i'), 0, 255);
     }
 }

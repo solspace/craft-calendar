@@ -12,6 +12,22 @@ Calendar is an effective event management and calendaring plugin. Its user-frien
 
 Calendar 6 requires Craft CMS 5.9.18 or newer and PHP 8.2 or newer.
 
+## Model Context Protocol (MCP)
+
+On Craft CMS 5.12 or later, Calendar registers tools with Craft’s authenticated MCP server. Generate Craft’s OAuth signing keys with `php craft oauth/generate-keys`, enable the server under **Settings → MCP → Authenticated**, and give your client the Authorization Endpoint URL. For local clients, run `php craft mcp/serve --user=<username>`. [Craft MCP setup](https://craftcms.com/docs/5.x/system/mcp)
+
+Use `calendar.sites.list` and `calendar.calendars.list` to discover the sites, event calendars, and scheduling resources your account can access. Calendar’s tools use the connected user’s control panel, plugin, site, and calendar permissions. Saving events requires edit access to every site configured for the calendar.
+
+- Use `calendar.events.field-schema` to discover writable custom fields. Supply values in `fields` when creating or editing an event. Use `calendar.events.get` with `fieldHandles` to read selected visible fields.
+- Create timed or all-day events with `calendar.events.create`. New events start disabled by default. Use `calendar.events.update` to edit titles, custom fields, or the global enabled state, or to reschedule a one-time event.
+- Use `calendar.occurrences.list` for live dates with recurrence and overrides applied. For Calendar Pro, `calendar.events.change-schedule` replaces a repeat rule and previews its impact on edited occurrences. Use `calendar.occurrences.change` to move, cancel, or uncancel one occurrence, or `calendar.events.edit-following` to split a series and edit its later part.
+- On Calendar Pro, use `calendar.bookings.availability` and `calendar.bookings.list` for staff availability and booking metadata. Use `calendar.bookings.create` and `calendar.bookings.change` to make, move, confirm, decline, or cancel a booking. Previews show the audiences whose notification settings match the change. Booking customer data stays out of tool results and Craft’s generic MCP element search.
+- Use `calendar.calendars.create` to create an event calendar or scheduling resource when Project Config changes are allowed. Use `calendar.resources.get-rules` to inspect resource settings and `calendar.resources.change-rules` to replace weekly opening hours or dated exceptions. Administrators can render saved booking emails with sample data using `calendar.bookings.preview-notification`.
+
+For recurring event, booking, and resource-rule changes that offer a preview, first call the tool without a `confirmationToken`. Review the returned changes and repeat the same call with the token to apply them. Tokens expire after ten minutes and can be used once.
+
+Event times use local wall time with a separate timezone. For all-day writes, use the day after the last event day as the end date. Date ranges for listing occurrences and bookings include the last requested day.
+
 ## Development
 
 Install the JavaScript dependencies with pnpm 11 or newer using `pnpm install --frozen-lockfile`. Use `pnpm build` for production assets, `pnpm lint` for JavaScript checks, and `pnpm --filter @cal/app test --run` for the application tests. `pnpm audit` checks the workspace dependencies for known vulnerabilities.

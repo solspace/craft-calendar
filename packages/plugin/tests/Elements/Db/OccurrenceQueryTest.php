@@ -3,8 +3,10 @@
 namespace Solspace\Tests\Unit\Calendar\Elements\Db;
 
 use Carbon\Carbon;
+use craft\db\Query as CraftQuery;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Bundles\Occurrences\RecurrenceId;
+use Solspace\Calendar\Elements\Db\EventQuery;
 use Solspace\Calendar\Elements\Db\OccurrenceQuery;
 use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Models\CalendarModel;
@@ -12,6 +14,7 @@ use Solspace\Calendar\Models\OccurrenceModel;
 use yii\base\InvalidArgumentException;
 use yii\db\Expression;
 use yii\db\Query;
+use yii\db\QueryBuilder;
 
 /**
  * @internal
@@ -20,6 +23,23 @@ use yii\db\Query;
  */
 class OccurrenceQueryTest extends TestCase
 {
+    public function testEventFilterCorrelatesOutsideCraftsDerivedTable(): void
+    {
+        $builder = $this->createMock(QueryBuilder::class);
+        $criteria = (new Query())->where(['elements_sites.siteId' => 3]);
+        $prepared = (new CraftQuery())->from(['subquery' => $criteria]);
+        $eventQuery = $this->getMockBuilder(EventQuery::class)->disableOriginalConstructor()->onlyMethods(['behaviors', 'prepare'])->getMock();
+        $eventQuery->method('behaviors')->willReturn([]);
+        $eventQuery->expects(self::once())->method('prepare')->with($builder)->willReturn($prepared);
+        $query = $this->makeQuery()->eventQuery($eventQuery);
+
+        (new \ReflectionMethod(OccurrenceQuery::class, 'applyEventExistsFilter'))->invoke($query, $builder);
+
+        self::assertSame(['exists', $prepared], $query->where);
+        self::assertSame('[[elements]].[[id]] = {{%calendar_events_occurrences}}.[[eventId]]', $prepared->where);
+        self::assertSame(['elements_sites.siteId' => 3], $criteria->where);
+    }
+
     public function testBuildOccurrenceIdCondition(): void
     {
         $query = $this->makeQuery();

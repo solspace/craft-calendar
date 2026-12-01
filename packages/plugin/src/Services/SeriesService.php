@@ -87,6 +87,18 @@ class SeriesService extends Component
         return $event;
     }
 
+    /** Project the later schedule without creating a draft or splitting the event. */
+    public function previewFollowing(Event $event, mixed $recurrenceId): Event
+    {
+        $splitAt = $this->requireOccurrence($event, $recurrenceId);
+        $later = clone $event;
+        if ($this->hasOccurrencesBefore($event, $splitAt)) {
+            $this->continueFrom($later, $splitAt);
+        }
+
+        return $later;
+    }
+
     /**
      * Ends an event's schedule just before one of its occurrences ("delete this and following"),
      * along with the later occurrences' overrides. At the first occurrence, the event is deleted.

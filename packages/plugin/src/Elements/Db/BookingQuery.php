@@ -4,12 +4,14 @@ namespace Solspace\Calendar\Elements\Db;
 
 use craft\elements\db\ElementQuery;
 use craft\helpers\Db;
+use Solspace\Calendar\Bundles\Mcp\BookingPrivacy;
 use Solspace\Calendar\Calendar;
 
 class BookingQuery extends ElementQuery
 {
     public mixed $calendarId = null;
     public mixed $bookingStatus = null;
+    public bool $forCalendarMcp = false;
 
     public function init(): void
     {
@@ -33,6 +35,9 @@ class BookingQuery extends ElementQuery
 
     protected function beforePrepare(): bool
     {
+        if (!$this->forCalendarMcp && BookingPrivacy::isMcpRequest()) {
+            return false;
+        }
         $this->joinElementTable('calendar_bookings');
         $request = \Craft::$app->getRequest();
         if (!$request->getIsConsoleRequest() && $request->getIsCpRequest()) {

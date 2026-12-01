@@ -23,6 +23,7 @@ use Solspace\Calendar\Transformers\FullCalTransformer;
 use yii\base\InvalidArgumentException;
 use yii\db\ExpressionInterface;
 use yii\db\Query;
+use yii\db\QueryBuilder;
 
 class OccurrenceQuery extends ActiveQuery
 {
@@ -304,7 +305,7 @@ class OccurrenceQuery extends ActiveQuery
         $this->applyOccurrenceIdentityFilters();
         $this->applyRelationAndSearchFilters();
         $this->applyOccurrenceNativeFilters();
-        $this->applyEventExistsFilter();
+        $this->applyEventExistsFilter($builder);
 
         if ($this->startsBefore) {
             $this->andWhere('[[startDate]] < :startsBefore', ['startsBefore' => $this->resolveDate($this->startsBefore)]);
@@ -647,16 +648,16 @@ class OccurrenceQuery extends ActiveQuery
         $this->andWhere(Db::parseParam('[[calendarId]]', $calendarIds));
     }
 
-    private function applyEventExistsFilter(): void
+    private function applyEventExistsFilter(QueryBuilder $builder): void
     {
         if (!$this->shouldLimitByEventQuery()) {
             return;
         }
 
-        $eventQuery = clone $this->getEventQuery();
-        $eventQuery->andWhere(
-            '[[calendar_events]].[[id]] = '.OccurrenceRecord::TABLE.'.[[eventId]]'
-        );
+        // Correlate the outer element query. Craft puts criteria in a derived table that
+        // cannot see the occurrence row on MariaDB.
+        $eventQuery = (clone $this->getEventQuery())->prepare($builder);
+        $eventQuery->andWhere('[[elements]].[[id]] = '.OccurrenceRecord::TABLE.'.[[eventId]]');
 
         $this->andWhere(['exists', $eventQuery]);
     }
