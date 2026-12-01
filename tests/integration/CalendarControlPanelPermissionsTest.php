@@ -104,5 +104,22 @@ final class CalendarControlPanelPermissionsTest extends TestCase
         }
         $save = $request('calendar/api/events/save', 200, $csrf + ['siteId' => $data['siteId'], 'eventId' => $data['ownEvent']]);
         self::assertTrue($save['success']);
+
+        $copy = $request('actions/elements/duplicate', 200, $csrf + [
+            'elementId' => $data['ownEvent'],
+            'siteId' => $data['siteId'],
+            'asUnpublishedDraft' => 1,
+            'calendarCopyEditorValues' => 1,
+            'title' => 'Edited title for the copy',
+            'start' => '2030-05-01 14:00:00',
+            'end' => '2030-05-01 15:00:00',
+        ]);
+        self::assertIsInt($copy['element']['id']);
+        self::assertNotSame($data['ownEvent'], $copy['element']['id']);
+        self::assertSame('Edited title for the copy', $copy['element']['title']);
+        self::assertSame('2030-05-01 14:00:00', (new \DateTimeImmutable($copy['element']['startDate']))->format('Y-m-d H:i:s'));
+        $original = $request('calendar/events/'.$data['ownEvent'].'?'.$site, 200, json: false);
+        self::assertStringContainsString('staff-event', $original);
+        self::assertStringNotContainsString('Edited title for the copy', $original);
     }
 }

@@ -27,6 +27,7 @@ use craft\models\FieldLayout;
 use craft\validators\DateCompareValidator;
 use craft\validators\DateTimeValidator;
 use craft\web\CpScreenResponseBehavior;
+use craft\web\Request;
 use Illuminate\Support\Collection;
 use RRule\RRule;
 use RRule\RRuleInterface;
@@ -100,6 +101,8 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
         'rrule',
     ];
 
+    private const COPY_EDITOR_VALUES_PARAM = 'calendarCopyEditorValues';
+
     public ?int $calendarId = null;
 
     /**
@@ -129,6 +132,8 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
     public ?int $count = null;
 
     private ?int $scheduleShift = null;
+
+    private bool $copiedEditorValues = false;
 
     private ?NestedElementManager $occurrenceOverrideManager = null;
 
@@ -650,6 +655,10 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
 
     public function beforeValidate(): bool
     {
+        if (!$this->id && !$this->copiedEditorValues && $this->duplicateOf instanceof self && $this->getIsUnpublishedDraft()) {
+            $this->copyEditorValuesForDuplicate();
+        }
+
         if ($this->getCalendar()?->getIsScheduling()) {
             $this->addError('calendarId', Calendar::t('Use Bookings to manage booking calendars.'));
 
@@ -720,6 +729,18 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
     public function canSave(User $user): bool
     {
         return PermissionHelper::canEditEvent($this, $user);
+    }
+
+    public function getAltActions(): array
+    {
+        $actions = parent::getAltActions();
+        foreach ($actions as &$action) {
+            if ('elements/duplicate' === ($action['action'] ?? null) && ($action['params']['asUnpublishedDraft'] ?? false)) {
+                $action['params'][self::COPY_EDITOR_VALUES_PARAM] = true;
+            }
+        }
+
+        return $actions;
     }
 
     /**
@@ -1633,6 +1654,29 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
 
         return $destructiveItems;
         */
+    }
+
+    private function copyEditorValuesForDuplicate(): void
+    {
+        $request = \Craft::$app->getRequest();
+        if (!$request instanceof Request || !$request->getIsCpRequest() || !$request->getIsPost()
+            || ['elements', 'duplicate'] !== $request->getActionSegments()
+            || !$request->getBodyParam(self::COPY_EDITOR_VALUES_PARAM)) {
+            return;
+        }
+
+        // Craft authorizes and creates the copy before validating it. Apply the form to that copy.
+        $attributes = ['title', 'postDate', 'expiryDate', ...self::SCHEDULE_PARAMS];
+        $scenario = $this->getScenario();
+        $this->setScenario(self::SCENARIO_LIVE);
+
+        try {
+            $this->setAttributesFromRequest(array_intersect_key($request->getBodyParams(), array_flip($attributes)));
+            $this->setFieldValuesFromRequest('fields');
+            $this->copiedEditorValues = true;
+        } finally {
+            $this->setScenario($scenario);
+        }
     }
 
     private function scheduleDateHtml(?Carbon $date): string

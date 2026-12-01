@@ -118,6 +118,9 @@
 - Occurrence queries can only be ordered by occurrence columns and field handles.
 
 ### Fixed
+- Restored date-range filtering on event queries, using rescheduled times and excluding cancelled occurrences.
+- Fixed offset-only pagination when occurrence queries are ordered by title or a custom field.
+- Fixed “Save as a new event” losing edits made just before creating the copy.
 - Fixed Feed Me imports of all-day and recurring Calendar events, including existing feeds with separate recurrence fields. Invalid import targets and missing match values now produce actionable errors.
 - Feed Me skips ambiguous event matches. When the import strategy deletes or disables missing events, a row error stops the feed before that cleanup runs.
 - Feed Me rejects invalid recurrence dates and preserves the event’s enabled status when a mapped value is blank and there is no default.

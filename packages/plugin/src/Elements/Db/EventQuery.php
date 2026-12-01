@@ -7,6 +7,8 @@ use craft\db\Query;
 use craft\db\Table;
 use craft\elements\db\ElementQuery;
 use craft\helpers\Db;
+use Solspace\Calendar\Bundles\Occurrences\OccurrenceMaterializer;
+use Solspace\Calendar\Bundles\Occurrences\RecurrenceId;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Library\Duration\DurationInterface;
@@ -15,6 +17,7 @@ use Solspace\Calendar\Library\Helpers\DateHelper;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Records\CalendarRecord;
 use Solspace\Calendar\Records\OccurrenceRecord;
+use Solspace\Calendar\Records\OccurrenceWindowRecord;
 use yii\db\Expression;
 
 class EventQuery extends ElementQuery
@@ -85,8 +88,8 @@ class EventQuery extends ElementQuery
     private \DateTime|string|null $endsBeforeOrAt = null;
 
     private \DateTime|string|null $until = null;
-    private \DateTime|string|null $rangeStart = null;
-    private \DateTime|string|null $rangeEnd = null;
+    private ?Carbon $rangeStart = null;
+    private ?Carbon $rangeEnd = null;
     private array|string|null $timezone = null;
 
     private ?bool $allDay = null;
@@ -340,16 +343,18 @@ class EventQuery extends ElementQuery
 
     public function setRangeStart(mixed $rangeStart = null): self
     {
-        $this->rangeStart = $this->parseCarbon($rangeStart);
+        $date = $this->parseCarbon($rangeStart);
+        $this->rangeStart = $date ? DateHelper::parseFloatingCarbon($date) : null;
 
         return $this;
     }
 
     public function setRangeEnd(mixed $rangeEnd = null): self
     {
-        $this->rangeEnd = $this->parseCarbon($rangeEnd);
-        if ('000000' === $this->rangeEnd->format('His')) {
-            $this->rangeEnd->setTime(23, 59, 59);
+        $date = $this->parseCarbon($rangeEnd);
+        $this->rangeEnd = $date ? DateHelper::parseFloatingCarbon($date) : null;
+        if ('000000' === $this->rangeEnd?->format('His')) {
+            $this->rangeEnd->endOfDay();
         }
 
         return $this;
@@ -396,7 +401,6 @@ class EventQuery extends ElementQuery
     {
         $eventsTable = Event::TABLE;
         $eventsAlias = 'calendar_events';
-        // $occurrences = OccurrenceRecord::TABLE;
         $calendar = CalendarRecord::TABLE;
         $users = Table::USERS;
 
@@ -407,16 +411,6 @@ class EventQuery extends ElementQuery
 
             $this->joinedTables = true;
         }
-
-        // TODO: decide if these are even needed, since we have occurrence lookup query
-        // Check if occurrences exist for the event
-        // $occExists = (new Query())
-        //     ->select(new Expression('1'))
-        //     ->from(["occ" => $occurrences])
-        //     ->where("[[occ.eventId]] = [[{$eventsAlias}.id]]")
-        // ;
-        //
-        // $this->subQuery->andWhere(['exists', $occExists]);
 
         $this->query->select([
             "[[{$eventsAlias}.calendarId]]",
@@ -616,6 +610,10 @@ class EventQuery extends ElementQuery
             $this->subQuery->andWhere(Db::parseParam("[[{$eventsAlias}.timezone]]", $this->timezone));
         }
 
+        if ($this->rangeStart || $this->rangeEnd) {
+            $this->applyOccurrenceRange();
+        }
+
         if ($this->allowedCalendarsOnly || (!\Craft::$app->getRequest()->getIsConsoleRequest() && \Craft::$app->getRequest()->getIsCpRequest())) {
             $isAdmin = PermissionHelper::isAdmin();
             $canAccessAll = PermissionHelper::checkPermission(Calendar::PERMISSION_EVENTS_READ)
@@ -633,6 +631,56 @@ class EventQuery extends ElementQuery
         }
 
         return parent::beforePrepare();
+    }
+
+    private function applyOccurrenceRange(): void
+    {
+        if ($this->rangeStart && $this->rangeEnd && $this->rangeStart > $this->rangeEnd) {
+            $this->subQuery->andWhere('0=1');
+
+            return;
+        }
+
+        $occurrences = (new Query())
+            ->select(new Expression('1'))
+            ->from(OccurrenceRecord::TABLE)
+            ->where('[[eventId]] = [[calendar_events.id]]')
+            ->andWhere(['cancelled' => false])
+            ->andFilterWhere(['>=', 'endDate', $this->rangeStart?->format(RecurrenceId::FORMAT)])
+            ->andFilterWhere(['<=', 'startDate', $this->rangeEnd?->format(RecurrenceId::FORMAT)])
+        ;
+
+        $materializer = new OccurrenceMaterializer();
+        $max = $materializer->getMaxGeneratedThrough();
+        $through = $this->rangeEnd ? min($this->rangeEnd, $max) : $max;
+        if (!$this->rangeStart || $this->rangeStart <= $through) {
+            $windows = (new Query())
+                ->select(new Expression('1'))
+                ->from(OccurrenceWindowRecord::TABLE)
+                ->where('[[eventId]] = [[calendar_events.id]]')
+                ->andWhere(['<', 'generatedThrough', $through->format(RecurrenceId::FORMAT)])
+            ;
+
+            // Extend only schedules in scope with no matching occurrence yet, before applying pagination.
+            $candidates = (clone $this)
+                ->setRangeStart()
+                ->setRangeEnd()
+                ->limit(null)
+                ->offset(null)
+                ->orderBy([])
+                ->select(['**' => '**'])
+                ->indexBy(null)
+                ->asArray(false)
+                ->with([])
+                ->andWhere(['exists', $windows])
+                ->andWhere(['not exists', $occurrences])
+            ;
+            foreach ($candidates->each() as $event) {
+                $materializer->extend($event, $through);
+            }
+        }
+
+        $this->subQuery->andWhere(['exists', $occurrences]);
     }
 
     private function hasExplicitTime(string $value): bool

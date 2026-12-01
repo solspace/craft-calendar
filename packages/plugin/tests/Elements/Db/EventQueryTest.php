@@ -3,6 +3,7 @@
 namespace Solspace\Tests\Unit\Calendar\Elements\Db;
 
 use Carbon\Carbon;
+use craft\db\Query;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Elements\Db\EventQuery;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
@@ -22,6 +23,30 @@ class EventQueryTest extends TestCase
         self::assertTrue($accessor->isWritable($query, 'loadOccurrences'));
         $accessor->setValue($query, 'loadOccurrences', true);
         self::assertSame($query, \Craft::configure($query, ['loadOccurrences' => 'next']));
+    }
+
+    public function testDateRangeMatchesNonCancelledOccurrencesByTheirActualDates(): void
+    {
+        $start = Carbon::now('UTC')->addYears(12)->startOfDay();
+        $end = $start->copy()->addDay();
+        $query = $this->makeQuery()
+            ->setRangeStart($start)
+            ->setRangeEnd($end->toDateString())
+        ;
+        $query->subQuery = new Query();
+
+        (new \ReflectionMethod(EventQuery::class, 'applyOccurrenceRange'))->invoke($query);
+
+        [$operator, $occurrences] = $query->subQuery->where;
+        self::assertSame('exists', $operator);
+        self::assertSame([
+            'and',
+            '[[eventId]] = [[calendar_events.id]]',
+            ['cancelled' => false],
+            ['>=', 'endDate', $start->format('Y-m-d H:i:s')],
+            ['<=', 'startDate', $end->endOfDay()->format('Y-m-d H:i:s')],
+        ], $occurrences->where);
+        self::assertSame($query, $query->setRangeEnd(null));
     }
 
     public function testCarbon(): void

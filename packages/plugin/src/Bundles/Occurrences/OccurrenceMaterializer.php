@@ -252,6 +252,11 @@ class OccurrenceMaterializer
         return $rrule->occursAt(RecurrenceId::toCarbon($recurrenceId->format(RecurrenceId::FORMAT)));
     }
 
+    public function getMaxGeneratedThrough(): Carbon
+    {
+        return new Carbon(RecurrenceBudget::MAX_WINDOW, DateHelper::UTC);
+    }
+
     private function materialize(CalendarEvent $element, ?RRuleInterface $rrule, ?Carbon $generatedThrough): void
     {
         if (null === $rrule) {
@@ -293,11 +298,6 @@ class OccurrenceMaterializer
         );
 
         return min($window, $this->getMaxGeneratedThrough());
-    }
-
-    private function getMaxGeneratedThrough(): Carbon
-    {
-        return new Carbon(RecurrenceBudget::MAX_WINDOW, DateHelper::UTC);
     }
 
     private function insertGeneratedOccurrences(

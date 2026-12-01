@@ -473,36 +473,20 @@ class OccurrenceQuery extends ActiveQuery
 
         // The requested order depends on Event custom field values which aren't columns on the occurrences table.
         // Let the DB return every match unordered and unlimited and then sort and cut excess once the real events have been built.
-        $orderBy = $this->orderBy;
-        $limit = $this->limit;
-        $offset = $this->offset;
-        $indexBy = $this->indexBy;
+        $models = (clone $this)->orderBy([])->limit(null)->offset(null)->indexBy(null)->all($db);
+        $this->sortByOrderCriteria($models, $this->orderBy);
 
-        $this->orderBy = null;
-        $this->limit = null;
-        $this->offset = null;
-        $this->indexBy = null;
+        $offset = max(0, (int) $this->offset);
+        $limit = null !== $this->limit && $this->limit >= 0 ? $this->limit : null;
+        $models = \array_slice($models, $offset, $limit);
 
-        $models = parent::all($db);
-
-        $this->orderBy = $orderBy;
-        $this->limit = $limit;
-        $this->offset = $offset;
-        $this->indexBy = $indexBy;
-
-        $this->sortByOrderCriteria($models, $orderBy);
-
-        if (null !== $limit && $limit >= 0) {
-            $models = \array_slice($models, $offset ?: 0, $limit);
-        }
-
-        if (!$indexBy) {
+        if (!$this->indexBy) {
             return $models;
         }
 
         $indexed = [];
         foreach ($models as $model) {
-            $indexed[$model[$indexBy]] = $model;
+            $indexed[$model[$this->indexBy]] = $model;
         }
 
         return $indexed;

@@ -12,6 +12,7 @@ use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\OccurrenceModel;
 use yii\base\InvalidArgumentException;
+use yii\db\Command;
 use yii\db\Expression;
 use yii\db\Query;
 use yii\db\QueryBuilder;
@@ -219,6 +220,25 @@ class OccurrenceQueryTest extends TestCase
         $this->callSortByOrderCriteria($query, $models, ['startDate' => \SORT_ASC, 'eventId' => \SORT_ASC]);
 
         self::assertSame([$modelB, $modelC, $modelA], $models);
+    }
+
+    public function testOffsetWithoutLimitAppliesAfterSortingByTitle(): void
+    {
+        $alpha = $this->makeOccurrenceModel(eventId: 1, calendarId: 1, startDate: '2026-08-01 00:00:00');
+        $alpha->event->title = 'Alpha';
+        $bravo = $this->makeOccurrenceModel(eventId: 2, calendarId: 1, startDate: '2026-07-01 00:00:00');
+        $bravo->event->title = 'Bravo';
+        $command = $this->createMock(Command::class);
+        $command->method('queryAll')->willReturn([['eventId' => 2], ['eventId' => 1]]);
+        $query = $this->getMockBuilder(OccurrenceQuery::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['createCommand', 'populate'])
+            ->getMock()
+        ;
+        $query->method('createCommand')->willReturn($command);
+        $query->method('populate')->willReturn([$bravo, $alpha]);
+
+        self::assertSame([$bravo], $query->orderBy('title')->offset(1)->all());
     }
 
     public function testOrderByReadsStringsLikeYii(): void
