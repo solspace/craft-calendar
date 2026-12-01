@@ -11,7 +11,7 @@
                 labelledBy: config.id ~ '-label',
                 containerAttributes: {aria: {describedby: config.id ~ '-instructions ' ~ unitId}},
             })) }}
-            <span id="{{ unitId }}">{{ unit }}</span>
+            <span id="{{ unitId }}" class="light">{{ unit }}</span>
         </div>
     {% endset %}
     {{ forms.field(config|merge({fieldset: true}), input) }}
