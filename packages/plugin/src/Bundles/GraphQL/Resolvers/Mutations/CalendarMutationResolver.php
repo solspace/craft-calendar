@@ -29,6 +29,16 @@ class CalendarMutationResolver extends MutationResolver
         if (!$isNew && !GqlPermissions::canSaveAllCalendars() && !GqlPermissions::canSaveCalendar($calendar->uid)) {
             throw new UserError('Unable to save Calendar calendars.');
         }
+        if (!$isNew && !GqlPermissions::canWriteEventSites($calendar)) {
+            throw new UserError('The schema must have access to every site configured for this calendar.');
+        }
+
+        foreach (['titleFormat', 'titleTranslationMethod', 'titleTranslationKeyFormat', 'hasTitleField'] as $attribute) {
+            if (\array_key_exists($attribute, $arguments) && ($arguments[$attribute] ?? '') !== ($calendar->{$attribute} ?? '')) {
+                throw new UserError('Only a control panel administrator can change Calendar template settings.');
+            }
+            unset($arguments[$attribute]);
+        }
 
         foreach ($arguments as $name => $value) {
             if (\in_array($name, ['id', 'uid'], true)) {

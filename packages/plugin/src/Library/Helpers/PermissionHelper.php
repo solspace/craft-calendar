@@ -2,6 +2,8 @@
 
 namespace Solspace\Calendar\Library\Helpers;
 
+use craft\db\Query;
+use craft\db\Table;
 use craft\elements\User;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
@@ -216,11 +218,51 @@ class PermissionHelper
                 || self::userHasPermission($user, self::prepareNestedPermission(Calendar::PERMISSION_EVENTS_FOR, $event->getCalendar()->uid))
             : self::canEditCalendar($event->getCalendar());
 
-        if (($user ? $user->admin : self::isAdmin()) || !Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
-            return $canEditCalendar;
+        if (!$canEditCalendar || !self::canWriteEventSites($event->getCalendar(), $event, $user)) {
+            return false;
         }
 
-        return $canEditCalendar && (int) $event->authorId === (int) ($user?->id ?? \Craft::$app->getUser()->getId());
+        if (($user ? $user->admin : self::isAdmin()) || !Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
+            return true;
+        }
+
+        return (int) $event->authorId === (int) ($user?->id ?? \Craft::$app->getUser()->getId());
+    }
+
+    public static function canWriteEventSites(CalendarModel $calendar, ?Event $event = null, ?User $user = null): bool
+    {
+        if (($user ? $user->admin : self::isAdmin()) || !\Craft::$app->getIsMultiSite()) {
+            return true;
+        }
+
+        $sites = \Craft::$app->getSites()->getAllSites(true);
+        $allowedIds = [];
+        foreach ($sites as $site) {
+            $permission = 'editSite:'.$site->uid;
+            if ($user ? $user->can($permission) : \Craft::$app->getUser()->checkPermission($permission)) {
+                $allowedIds[] = $site->id;
+            }
+        }
+
+        return \count($allowedIds) === \count($sites) || !array_diff(self::eventWriteSiteIds($calendar, $event), $allowedIds);
+    }
+
+    /** Include existing variants, even after the calendar's configured sites have changed. */
+    public static function eventWriteSiteIds(CalendarModel $calendar, ?Event $event = null): array
+    {
+        $siteIds = array_keys($calendar->getSiteSettings());
+        if ($event?->siteId) {
+            $siteIds[] = $event->siteId;
+        }
+        if ($event?->id && \Craft::$app->getIsMultiSite()) {
+            $elementIds = array_unique([$event->id, $event->getCanonicalId() ?? $event->id]);
+            $storedSites = (new Query())->select('siteId')->distinct()
+                ->from(Table::ELEMENTS_SITES)->where(['elementId' => $elementIds])->column()
+            ;
+            $siteIds = array_merge($siteIds, array_map('intval', $storedSites));
+        }
+
+        return array_values(array_unique($siteIds));
     }
 
     private static function isConsole(): bool

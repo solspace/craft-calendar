@@ -5,17 +5,20 @@ namespace Solspace\Tests\Unit\Calendar\Controllers;
 use craft\config\GeneralConfig;
 use craft\elements\User;
 use craft\enums\CmsEdition;
+use craft\models\Site;
 use craft\services\UserPermissions;
 use craft\web\Request;
 use craft\web\Response;
 use craft\web\User as UserSession;
 use PHPUnit\Framework\TestCase;
+use Solspace\Calendar\Bundles\ProjectConfig\CalendarProjectConfig;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Controllers\CalendarsController;
 use Solspace\Calendar\Controllers\SettingsController;
 use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Models\CalendarModel;
+use Solspace\Calendar\Models\CalendarSiteSettingsModel;
 use Solspace\Calendar\Models\SettingsModel;
 use Solspace\Calendar\Services\BookingsService;
 use Solspace\Calendar\Services\CalendarsService;
@@ -68,6 +71,7 @@ class CalendarControlPanelPermissionsTest extends TestCase
         $request->method('getIsCpRequest')->willReturnCallback(fn () => $this->cp);
         $request->method('post')->willReturnCallback(fn ($name) => $this->post[$name] ?? null);
         \Craft::$app = new class($request, $session, $this->db) {
+            public bool $multisite = false;
             public CmsEdition $edition = CmsEdition::Pro;
             public string $language = 'en-US';
             public UserPermissions $userPermissions;
@@ -82,6 +86,21 @@ class CalendarControlPanelPermissionsTest extends TestCase
             public function getEdition(): int
             {
                 return $this->edition->value;
+            }
+
+            public function getIsMultiSite(): bool
+            {
+                return $this->multisite;
+            }
+
+            public function getSites(): object
+            {
+                return new class {
+                    public function getAllSites(bool $withDisabled): array
+                    {
+                        return [new Site(['id' => 1, 'uid' => 'primary']), new Site(['id' => 2, 'uid' => 'secondary'])];
+                    }
+                };
             }
 
             public function getDb(): Connection
@@ -293,6 +312,38 @@ class CalendarControlPanelPermissionsTest extends TestCase
             'enable feed requires matching calendar' => ['actionEnableIcsSharing', ['calendar_id' => 2], [$editFirst], 403],
             'disable feed requires matching calendar' => ['actionDisableIcsSharing', ['calendar_id' => 2], [$editFirst], 403],
         ];
+    }
+
+    public function testSharedWritesIncludeExistingDraftAndCanonicalSites(): void
+    {
+        \Craft::$app->multisite = true;
+        $this->grant('editSite:primary', fromGroup: true);
+        $this->events->setSiteSettings([new CalendarSiteSettingsModel(['siteId' => 1])]);
+        $this->db->createCommand('CREATE TABLE elements_sites (elementId INTEGER, siteId INTEGER)')->execute();
+        $event = (new \ReflectionClass(Event::class))->newInstanceWithoutConstructor();
+        $event->id = 20;
+        $event->siteId = 1;
+        $event->setCanonicalId(10);
+
+        self::assertTrue(PermissionHelper::canWriteEventSites($this->events, $event));
+        $this->db->createCommand()->insert('elements_sites', ['elementId' => 10, 'siteId' => 2])->execute();
+        self::assertFalse(PermissionHelper::canWriteEventSites($this->events, $event));
+        $this->grant('editSite:secondary', fromGroup: true);
+        self::assertTrue(PermissionHelper::canWriteEventSites($this->events, $event));
+    }
+
+    public function testProjectConfigOnlyUsesEventLayoutsOutsideOtherCalendars(): void
+    {
+        $this->db->createCommand('CREATE TABLE fieldlayouts (id INTEGER, type TEXT)')->execute();
+        $this->db->createCommand('CREATE TABLE calendar_calendars (id INTEGER, fieldLayoutId INTEGER)')->execute();
+        $this->db->createCommand()->batchInsert('fieldlayouts', ['id', 'type'], [[1, Event::class], [2, User::class]])->execute();
+        $this->db->createCommand()->insert('calendar_calendars', ['id' => 7, 'fieldLayoutId' => 1])->execute();
+        $config = (new \ReflectionClass(CalendarProjectConfig::class))->newInstanceWithoutConstructor();
+        $canUseLayout = new \ReflectionMethod($config, 'canUseFieldLayout');
+        self::assertTrue($canUseLayout->invoke($config, 1, 7));
+        self::assertFalse($canUseLayout->invoke($config, 1, 8));
+        self::assertFalse($canUseLayout->invoke($config, 1, null));
+        self::assertFalse($canUseLayout->invoke($config, 2, 7));
     }
 
     private function grant(string $permission, bool $fromGroup): void

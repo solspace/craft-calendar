@@ -165,8 +165,13 @@ class CalendarGenerationService extends Component
         $layout->uid = StringHelper::UUID();
         $calendar->setFieldLayout($layout);
 
+        $sites = \Craft::$app->getSites();
+        $editableSiteIds = $sites->getEditableSiteIds();
         $siteSettings = [];
-        foreach (\Craft::$app->getSites()->getAllSites() as $site) {
+        foreach ($sites->getAllSites() as $site) {
+            if (!\in_array($site->id, $editableSiteIds, true)) {
+                continue;
+            }
             $settings = new CalendarSiteSettingsModel();
             $settings->uid = StringHelper::UUID();
             $settings->siteId = (int) $site->id;
@@ -217,7 +222,7 @@ class CalendarGenerationService extends Component
             : true;
         $titleLabel = trim((string) ($json['titleLabel'] ?? 'Title')) ?: 'Title';
         $titleFormat = trim((string) ($json['titleFormat'] ?? ''));
-        if (!$hasTitleField && '' === $titleFormat) {
+        if (str_contains(str_replace('{slug}', '', $titleFormat), '{') || (!$hasTitleField && '' === $titleFormat)) {
             $titleFormat = '{slug}';
         }
 

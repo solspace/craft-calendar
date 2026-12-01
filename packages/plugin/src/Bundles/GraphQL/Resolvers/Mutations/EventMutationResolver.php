@@ -24,6 +24,7 @@ class EventMutationResolver extends ElementMutationResolver
         $calendar = $this->resolveMutationCalendar($arguments);
         $event = $this->resolveEvent($arguments, $calendar);
         $isNew = !$event->id;
+        $this->requireWriteSites($calendar, $event);
 
         $isDraftMutation = (bool) $this->getResolutionData('draftMutation');
         $isDraft = $isDraftMutation || !empty($arguments['draftId']);
@@ -38,6 +39,7 @@ class EventMutationResolver extends ElementMutationResolver
 
         if (!$isNew) {
             $currentCalendar = $event->getCalendar();
+            $this->requireWriteSites($currentCalendar, $event);
             if (!GqlPermissions::canSaveAllEvents() && !GqlPermissions::canSaveEventsInCalendar($currentCalendar->uid)) {
                 throw new UserError('Unable to save Calendar events.');
             }
@@ -112,7 +114,14 @@ class EventMutationResolver extends ElementMutationResolver
         }
 
         $calendar = $draft->getCalendar();
-        if (!GqlPermissions::canSaveAllEvents() && !GqlPermissions::canSaveEventsInCalendar($calendar->uid)) {
+        $canonical = $draft->getCanonical();
+        $sourceCalendar = $canonical instanceof Event ? $canonical->getCalendar() : $calendar;
+        $this->requireWriteSites($calendar, $draft);
+        $this->requireWriteSites($sourceCalendar, $draft);
+
+        if (!GqlPermissions::canSaveAllEvents()
+            && (!GqlPermissions::canSaveEventsInCalendar($calendar->uid) || !GqlPermissions::canSaveEventsInCalendar($sourceCalendar->uid))
+        ) {
             throw new UserError('Unable to publish Calendar event drafts.');
         }
 
@@ -200,6 +209,13 @@ class EventMutationResolver extends ElementMutationResolver
         }
 
         throw new UserError('The schema does not have access to this site.');
+    }
+
+    private function requireWriteSites(CalendarModel $calendar, Event $event): void
+    {
+        if (!GqlPermissions::canWriteEventSites($calendar, $event)) {
+            throw new UserError('The schema must have access to every site affected by this event change.');
+        }
     }
 
     private function applyRecurrence(Event $event): void

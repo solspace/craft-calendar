@@ -97,7 +97,8 @@
 
     <hr>
 
-    {% for site in craft.app.sites.getAllSites() %}
+    {% set editableSites = craft.app.sites.getEditableSiteIds() %}
+    {% for site in craft.app.sites.getAllSites()|filter(site => canConfigureTemplates or site.id in editableSites) %}
         {% set siteSettings = calendar.siteSettings[site.id] ?? null %}
         {% if siteSettings %}
             {% for attribute, errors in siteSettings.getErrors() %}
@@ -132,10 +133,12 @@
 
     {{ forms.editableTableField({
         label: "Site Settings"|t('app'),
-        instructions: "Choose the sites where this calendar is available, then set event URL formats, templates, and whether new events are enabled by default."|t('calendar'),
+        instructions: canConfigureTemplates
+            ? "Choose the sites where this calendar is available, then set event URL formats, templates, and whether new events are enabled by default."|t('calendar')
+            : "Choose where this calendar is available and whether new events are enabled by default."|t('calendar'),
         id: 'sites',
         name: 'sites',
-        cols: {
+        cols: ({
             heading: {
                 type: 'heading',
                 heading: "Site"|t('app'),
@@ -163,7 +166,7 @@
                 heading: "Enable Events by Default"|t('calendar'),
                 class: 'thin'
             }
-        },
+        }|filter((column, key) => canConfigureTemplates or key not in ['uriFormat', 'template'])),
         rows: siteRows,
         staticRows: true,
         errors: siteErrors|unique,
@@ -175,6 +178,7 @@
     <hr>
 
 
+    {% if canConfigureTemplates %}
     {{ forms.checkboxField({
         label: "Show Title Field"|t('calendar'),
         instructions: "Let authors enter event titles. Turn this off to generate titles using the Automatic Title Format."|t('calendar'),
@@ -183,9 +187,10 @@
         reverseToggle: '.titleFormat-container, .fld-title-field-icon',
         checked: calendar.hasTitleField
     }) }}
+    {% endif %}
 
     <div {% if not calendar.hasTitleField %}class="titleLabel-container hidden"{% else %}class="titleLabel-container"{% endif %}>
-        {% if craft.app.getIsMultiSite() %}
+        {% if canConfigureTemplates and craft.app.getIsMultiSite() %}
             {{ forms.selectField({
                 label: 'Title Translation Method'|t('app'),
                 instructions: "Choose how event titles are shared or translated across sites."|t('calendar'),
@@ -213,7 +218,7 @@
                     errors: calendar.getErrors('titleTranslationKeyFormat')
                 }) }}
             </div>
-        {% else %}
+        {% elseif canConfigureTemplates %}
             <input type="hidden" name="titleTranslationMethod" value="none">
             <input type="hidden" name="titleTranslationKeyFormat" value="">
         {% endif %}
@@ -229,6 +234,7 @@
         }) }}
     </div>
 
+    {% if canConfigureTemplates %}
     <div {% if calendar.hasTitleField %}class="titleFormat-container hidden"{% else %}class="titleFormat-container"{% endif %}>
         {{ forms.textField({
             label: "Automatic Title Format"|t('calendar'),
@@ -241,6 +247,7 @@
             required: true
         }) }}
     </div>
+    {% endif %}
 
     <hr>
 
@@ -291,12 +298,14 @@
         errors: calendar.getErrors('locationFieldHandle')
     }) }}
 
+    {% if canConfigureTemplates %}
     <div data-calendar-field-layout>
         {% include "_includes/fieldlayoutdesigner" with {
             customizableUi: true,
             fieldLayout: calendar.getFieldLayout()
         } only %}
     </div>
+    {% endif %}
     </div>
 
     <div data-calendar-type="booking" {{ not calendar.isScheduling ? 'hidden' }}>
@@ -346,7 +355,7 @@
         updateSites();
     });
 
-    {% if not calendar.id %}
+    {% if canConfigureTemplates and not calendar.id %}
         {% for site in craft.app.sites.getAllSites() %}
             new Craft.UriFormatGenerator('#name', '#sites tr[data-id="{{ site.handle }}"] textarea[name$="[singleUri]"]');
             new Craft.UriFormatGenerator('#name', '#sites tr[data-id="{{ site.handle }}"] textarea[name$="[uriFormat]"]', { suffix: '/{slug}' });
@@ -358,6 +367,8 @@
 {% css %}
     {% include 'calendar/calendars/_scheduling-css' %}
     {% include 'calendar/_components/_choice-cards-css' %}
+    #sites tbody :is(th:nth-child(2), td:last-child) { padding-block: 0; vertical-align: middle; }
+    #sites tbody :is(th:nth-child(2), td:last-child) .lightswitch { display: block; margin: 0 auto; }
     .modal.fitted.calendar-add-layout-tab { width: 420px; max-width: calc(100vw - 32px); }
     .calendar-add-layout-tab label { display: block; margin-bottom: 6px; font-weight: 600; }
     .calendar-type-picker .choice-instructions { margin-block-start: 0; }

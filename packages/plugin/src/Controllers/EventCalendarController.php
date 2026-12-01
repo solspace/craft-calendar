@@ -131,17 +131,11 @@ class EventCalendarController extends BaseController
             throw new ForbiddenHttpException(Calendar::t('User not authorized to save this event.'));
         }
         $target = $this->resolveEventCalendar($request->getRequiredParam('targetCalendarId'), $siteId);
-        if (!PermissionHelper::canEditCalendar($target)) {
+        if (!PermissionHelper::canEditCalendar($target) || !PermissionHelper::canWriteEventSites($target, $event, $user)) {
             throw new ForbiddenHttpException(Calendar::t('User not authorized to edit events in the destination calendar.'));
         }
         if ($event->calendarId === $target->id) {
             throw new BadRequestHttpException(Calendar::t('The event already belongs to this calendar.'));
-        }
-        foreach ($event->getCalendar()->getSiteSettings() as $settings) {
-            $site = \Craft::$app->getSites()->getSiteById($settings->siteId);
-            if (\Craft::$app->getIsMultiSite() && !$user->can("editSite:{$site->uid}")) {
-                throw new ForbiddenHttpException(Calendar::t('User not authorized to edit content for every site this event uses.'));
-            }
         }
 
         return [$event, $target];

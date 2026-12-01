@@ -335,8 +335,14 @@ class EventsService extends Component
             return false;
         }
 
-        return PermissionHelper::canEditCalendar($calendar)
-            || (!\Craft::$app->getRequest()->getIsCpRequest() && Calendar::getInstance()->calendars->isCalendarPublic($calendar));
+        if (PermissionHelper::canEditCalendar($calendar) && PermissionHelper::canWriteEventSites($calendar)) {
+            return true;
+        }
+
+        return !\Craft::$app->getRequest()->getIsCpRequest()
+            && Calendar::getInstance()->calendars->isCalendarPublic($calendar)
+            && (!\Craft::$app->getIsMultiSite()
+                || !array_diff(PermissionHelper::eventWriteSiteIds($calendar), [\Craft::$app->getSites()->getCurrentSite()->id]));
     }
 
     public function requireEventCreatePermissions(CalendarModel|int $calendar): void

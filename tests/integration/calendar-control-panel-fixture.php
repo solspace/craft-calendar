@@ -45,7 +45,7 @@ $primary = $app->getSites()->getPrimarySite();
 $other = new Site(['groupId' => $primary->groupId, 'handle' => 'restricted', 'name' => 'Restricted site', 'language' => 'en-US']);
 $check($app->getSites()->saveSite($other), $other);
 
-$makeCalendar = static function (string $handle, string $name) use ($plugin, $primary, $other, $check): CalendarModel {
+$makeCalendar = static function (string $handle, string $name, bool $shared = true) use ($plugin, $primary, $other, $check): CalendarModel {
     $calendar = CalendarModel::create();
     $calendar->name = $name;
     $calendar->handle = $handle;
@@ -57,16 +57,17 @@ $makeCalendar = static function (string $handle, string $name) use ($plugin, $pr
     $calendar->setFieldLayout($layout);
     $calendar->setSiteSettings(array_map(
         static fn (Site $site) => new CalendarSiteSettingsModel(['uid' => StringHelper::UUID(), 'siteId' => $site->id, 'enabledByDefault' => true]),
-        [$primary, $other],
+        $shared ? [$primary, $other] : [$primary],
     ));
     $check($plugin->calendars->saveCalendar($calendar), $calendar);
 
     return $calendar;
 };
 
-$managed = $makeCalendar('managed', 'Calendar A');
+$managed = $makeCalendar('managed', 'Calendar A', false);
 $readOnly = $makeCalendar('readOnly', 'Calendar B');
 $hidden = $makeCalendar('hidden', 'Calendar C');
+$shared = $makeCalendar('shared', 'Calendar D');
 $plugin->calendars->clearCaches();
 $group = new UserGroup(['name' => 'Calendar staff', 'handle' => 'calendarStaff']);
 $check($app->getUserGroups()->saveGroup($group), $group);
@@ -81,6 +82,9 @@ if (!$app->getUsers()->assignUserToGroups($staff->id, [$group->id])
     || !$permissions->saveGroupPermissions($group->id, [
         'accessCp', 'accessPlugin-calendar', 'editSite:'.$primary->uid,
         Calendar::PERMISSION_EVENTS_ACCESS, Calendar::PERMISSION_EVENTS_MANAGE_INDIVIDUAL, $manageGrant,
+        Calendar::PERMISSION_EVENTS_MANAGE_INDIVIDUAL.':'.$shared->uid,
+        Calendar::PERMISSION_CALENDARS_ACCESS, Calendar::PERMISSION_EDIT_CALENDARS_INDIVIDUAL,
+        Calendar::PERMISSION_EDIT_CALENDARS_INDIVIDUAL.':'.$managed->uid,
     ])
     || !$permissions->saveUserPermissions($staff->id, [Calendar::PERMISSION_EVENTS_READ_INDIVIDUAL, $readGrant])
     || !$staff->can($manageGrant)
@@ -105,11 +109,12 @@ $fixture = [
     'username' => $staff->username, 'password' => $password, 'userId' => $staff->id,
     'site' => $primary->handle, 'siteId' => $primary->id,
     'otherSite' => $other->handle, 'otherSiteId' => $other->id,
-    'calendarIds' => [$managed->id, $readOnly->id, $hidden->id],
+    'calendarIds' => [$managed->id, $readOnly->id, $hidden->id, $shared->id],
     'ownEvent' => $makeEvent($managed, $staff, 'staff-event'),
     'otherAuthorEvent' => $makeEvent($managed, $admin, 'colleague-event'),
     'readOnlyEvent' => $makeEvent($readOnly, $staff, 'read-only-event'),
     'hiddenEvent' => $makeEvent($hidden, $admin, 'hidden-event'),
+    'sharedEvent' => $makeEvent($shared, $staff, 'shared-event'),
 ];
 $app->getProjectConfig()->regenerateExternalConfig();
 echo json_encode($fixture, \JSON_THROW_ON_ERROR);

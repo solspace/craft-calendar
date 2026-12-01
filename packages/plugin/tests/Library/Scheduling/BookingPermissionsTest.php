@@ -81,6 +81,11 @@ class BookingPermissionsTest extends TestCase
                 return \Craft::Pro;
             }
 
+            public function getIsMultiSite(): bool
+            {
+                return false;
+            }
+
             public function getI18n(): object
             {
                 return new class {

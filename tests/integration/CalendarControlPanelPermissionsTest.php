@@ -62,13 +62,14 @@ final class CalendarControlPanelPermissionsTest extends TestCase
         self::assertStringContainsString('/calendar/events/new/managed', $list);
         self::assertStringNotContainsString('/calendar/events/new/readOnly', $list);
         self::assertStringNotContainsString('/calendar/events/new/hidden', $list);
+        self::assertStringNotContainsString('/calendar/events/new/shared', $list);
 
         $index = $request('actions/element-indexes/get-elements', 200, $csrf + [
             'elementType' => Event::class, 'source' => '*',
             'criteria' => ['siteId' => $data['siteId']],
             'viewState' => ['mode' => 'table', 'static' => false],
         ]);
-        foreach (['staff-event', 'colleague-event', 'read-only-event'] as $title) {
+        foreach (['staff-event', 'colleague-event', 'read-only-event', 'shared-event'] as $title) {
             self::assertStringContainsString($title, $index['html']);
         }
         self::assertStringNotContainsString('hidden-event', $index['html']);
@@ -79,9 +80,9 @@ final class CalendarControlPanelPermissionsTest extends TestCase
         foreach ($feed as $event) {
             $events[(int) $event['id']] = $event;
         }
-        self::assertEqualsCanonicalizing([$data['ownEvent'], $data['otherAuthorEvent'], $data['readOnlyEvent']], array_keys($events));
+        self::assertEqualsCanonicalizing([$data['ownEvent'], $data['otherAuthorEvent'], $data['readOnlyEvent'], $data['sharedEvent']], array_keys($events));
         self::assertTrue($events[$data['ownEvent']]['canEdit']);
-        foreach (['otherAuthorEvent', 'readOnlyEvent'] as $key) {
+        foreach (['otherAuthorEvent', 'readOnlyEvent', 'sharedEvent'] as $key) {
             $event = $events[$data[$key]];
             self::assertFalse($event['canEdit']);
             self::assertFalse($event['editable']);
@@ -90,6 +91,7 @@ final class CalendarControlPanelPermissionsTest extends TestCase
         }
 
         $request('calendar/events/new/readOnly?'.$site, 403, json: false);
+        $request('calendar/events/new/shared?'.$site, 403, json: false);
         $siteFeed = $request('actions/calendar/api/events?'.http_build_query(['siteId' => $data['otherSiteId']] + $range), 200, cp: false);
         self::assertEqualsCanonicalizing(array_keys($events), array_map(static fn (array $event): int => (int) $event['id'], $siteFeed));
         $request('actions/calendar/events-api/save', 403, $csrf + ['siteId' => $data['otherSiteId'], 'eventId' => $data['ownEvent']], cp: false);
@@ -97,13 +99,27 @@ final class CalendarControlPanelPermissionsTest extends TestCase
         $request('calendar/events/new/managed?'.http_build_query(['site' => $data['otherSite']]), 403, json: false);
         $request('calendar/api/events?'.http_build_query(['siteId' => $data['otherSiteId']] + $range), 403);
         $request('calendar/api/events/prepare', 403, $csrf + ['siteId' => $data['otherSiteId'], 'calendarId' => $data['calendarIds'][0]]);
-        foreach (['otherAuthorEvent', 'readOnlyEvent'] as $key) {
+        foreach (['otherAuthorEvent', 'readOnlyEvent', 'sharedEvent'] as $key) {
             $eventParams = $csrf + ['siteId' => $data['siteId'], 'eventId' => $data[$key]];
             $request('calendar/api/events/save', 404, $eventParams);
             $request('calendar/api/events/delete', 404, $eventParams);
         }
         $save = $request('calendar/api/events/save', 200, $csrf + ['siteId' => $data['siteId'], 'eventId' => $data['ownEvent']]);
         self::assertTrue($save['success']);
+
+        $calendarForm = $request('calendar/calendars/managed', 200, json: false);
+        self::assertStringNotContainsString('name="titleFormat"', $calendarForm);
+        self::assertStringNotContainsString('data-calendar-field-layout', $calendarForm);
+        $request('actions/calendar/calendars/save-calendar', 302, $csrf + [
+            'calendarId' => $data['calendarIds'][0],
+            'name' => 'Renamed delegated calendar', 'handle' => 'managed', 'color' => '#881122',
+            'titleLabel' => 'Delegated event title', 'titleFormat' => 'Unapproved title format',
+            'sites' => [$data['site'] => ['enabled' => '1', 'enabledByDefault' => '1']],
+        ], json: false);
+        $calendarForm = $request('calendar/calendars/managed', 200, json: false);
+        self::assertStringContainsString('Renamed delegated calendar', $calendarForm);
+        $save = $request('calendar/api/events/save', 200, $csrf + ['siteId' => $data['siteId'], 'eventId' => $data['ownEvent']]);
+        self::assertSame('staff-event', $save['event']['title']);
 
         $copy = $request('actions/elements/duplicate', 200, $csrf + [
             'elementId' => $data['ownEvent'],

@@ -3,6 +3,9 @@
 namespace Solspace\Calendar\Bundles\GraphQL;
 
 use craft\helpers\Gql;
+use Solspace\Calendar\Elements\Event;
+use Solspace\Calendar\Library\Helpers\PermissionHelper;
+use Solspace\Calendar\Models\CalendarModel;
 
 class GqlPermissions extends Gql
 {
@@ -26,6 +29,11 @@ class GqlPermissions extends Gql
     public static function canQueryEvents(): bool
     {
         return [] !== self::allowedEventCalendarUids();
+    }
+
+    public static function canWriteEventSites(CalendarModel $calendar, ?Event $event = null): bool
+    {
+        return !array_diff(PermissionHelper::eventWriteSiteIds($calendar, $event), array_column(self::getAllowedSites(), 'id'));
     }
 
     /**

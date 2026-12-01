@@ -165,7 +165,7 @@ class CalendarsService extends Component
     /** @return CalendarModel[] */
     public function getEventEditorCalendars(): array
     {
-        return array_filter($this->getAllAllowedCalendars(), PermissionHelper::canEditCalendar(...));
+        return array_filter($this->getAllAllowedCalendars(), static fn (CalendarModel $calendar) => PermissionHelper::canEditCalendar($calendar) && PermissionHelper::canWriteEventSites($calendar));
     }
 
     /**

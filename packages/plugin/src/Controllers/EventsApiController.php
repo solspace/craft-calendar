@@ -97,7 +97,7 @@ class EventsApiController extends BaseController
             if ($calendarId) {
                 $calendar = $this->resolveEventCalendar($calendarId, $siteId);
                 if ((int) $calendar->id !== (int) $event->calendarId) {
-                    if (!PermissionHelper::canEditCalendar($calendar)) {
+                    if (!PermissionHelper::canEditCalendar($calendar) || !PermissionHelper::canWriteEventSites($calendar, $event)) {
                         throw new ForbiddenHttpException(Calendar::t('User is not permitted to create events in this calendar'));
                     }
                     $event->calendarId = $calendar->id;

@@ -153,6 +153,8 @@
 - Fixed resizing a repeating event from its start leaving its excluded and additional dates where they were.
 
 ### Security
+- Reserved event templates and field layouts for Craft administrators, and bound layout updates to the owning calendar.
+- Required write access to every affected site for shared event changes and deletes, including GraphQL saves and publishing.
 - Restricted event feeds to calendars the viewer can read and enforced site edit permissions on front-end event mutations.
 - Capped recurrence work during validation and occurrence generation. Existing schedules above the limit must be simplified before they can be regenerated.
 - Moved ICS sharing to site-scoped signed URLs and removed the sharing credential from GraphQL.

@@ -3,10 +3,9 @@
 namespace Solspace\Calendar\Controllers;
 
 use craft\db\Query;
-use craft\db\Table;
+use craft\fieldlayoutelements\TitleField;
 use craft\helpers\Cp;
 use craft\helpers\DateTimeHelper;
-use craft\helpers\Db;
 use craft\helpers\Queue;
 use craft\helpers\StringHelper as CraftStringHelper;
 use craft\helpers\UrlHelper;
@@ -164,6 +163,9 @@ class CalendarsController extends BaseController
 
         PermissionHelper::requirePermission(Calendar::PERMISSION_CREATE_CALENDARS);
         PermissionHelper::requireCalendarEditPermissions($calendar);
+        if (!PermissionHelper::canWriteEventSites($calendar)) {
+            throw new ForbiddenHttpException();
+        }
         if ($calendar->getIsScheduling()) {
             Calendar::getInstance()->requirePro();
         }
@@ -271,10 +273,11 @@ class CalendarsController extends BaseController
             }
         } else {
             PermissionHelper::requirePermission(Calendar::PERMISSION_CREATE_CALENDARS);
-            $calendar = new CalendarModel(['scheduling' => $this->getSettingsService()->getSettingsModel()->getBookingDefaults()->toArray()]);
+            $calendar = CalendarModel::create($this->getSettingsService()->getSettingsModel()->getBookingDefaults());
             $calendar->uid = CraftStringHelper::UUID();
         }
 
+        $canConfigureTemplates = PermissionHelper::isAdmin();
         $type = (string) $request->getBodyParam('type', $calendar->type);
         if (CalendarModel::TYPE_BOOKING === $type) {
             Calendar::getInstance()->requirePro();
@@ -345,22 +348,38 @@ class CalendarsController extends BaseController
         $calendar->color = preg_replace('/^([a-z0-9]{6})$/i', '#$1', $calendar->color);
         $calendar->descriptionFieldHandle = $request->post('descriptionFieldHandle');
         $calendar->locationFieldHandle = $request->post('locationFieldHandle');
-        $calendar->titleFormat = $request->post('titleFormat');
-        $calendar->titleLabel = $request->post('titleLabel');
+        $calendar->titleLabel = $request->post('titleLabel', $calendar->titleLabel);
         if ($calendar->getIsScheduling() && !$calendar->titleLabel) {
             $calendar->titleLabel = 'Title';
         }
-        $calendar->hasTitleField = $calendar->getIsScheduling() || (bool) $request->post('hasTitleField');
-        $calendar->titleTranslationMethod = $request->post('titleTranslationMethod');
-        $calendar->titleTranslationKeyFormat = $request->post('titleTranslationKeyFormat');
+        if ($canConfigureTemplates) {
+            $calendar->titleFormat = $request->post('titleFormat');
+            $calendar->hasTitleField = (bool) $request->post('hasTitleField');
+            $calendar->titleTranslationMethod = $request->post('titleTranslationMethod');
+            $calendar->titleTranslationKeyFormat = $request->post('titleTranslationKeyFormat');
+        }
+        if ($calendar->getIsScheduling()) {
+            $calendar->hasTitleField = true;
+        }
         $calendar->icsTimezone = $request->post('icsTimezone');
         $calendar->allowRepeatingEvents = !$calendar->getIsScheduling() && (bool) $request->post('allowRepeatingEvents');
 
-        // Set the field layout
-        $fieldLayout = \Craft::$app->getFields()->assembleLayoutFromPost();
-        $fieldLayout->uid = $fieldLayout->id ? Db::uidById(Table::FIELDLAYOUTS, $fieldLayout->id) : CraftStringHelper::UUID();
-        $fieldLayout->type = Event::class;
-        $calendar->setFieldLayout($fieldLayout);
+        $fieldLayout = $calendar->getFieldLayout();
+        if ($canConfigureTemplates) {
+            $replacement = \Craft::$app->getFields()->assembleLayoutFromPost();
+            $replacement->id = $fieldLayout?->id;
+            $replacement->uid = $fieldLayout?->uid ?? CraftStringHelper::UUID();
+            $replacement->type = Event::class;
+            $calendar->setFieldLayout($replacement);
+            $fieldLayout = $replacement;
+        } elseif (!$calendar->id && !$calendar->getIsScheduling()) {
+            $fieldLayout = new FieldLayout(['type' => Event::class, 'uid' => CraftStringHelper::UUID()]);
+            $tab = new FieldLayoutTab(['name' => Calendar::t('Content'), 'uid' => CraftStringHelper::UUID()]);
+            $tab->setLayout($fieldLayout);
+            $tab->setElements([new TitleField(['uid' => CraftStringHelper::UUID()])]);
+            $fieldLayout->setTabs([$tab]);
+            $calendar->setFieldLayout($fieldLayout);
+        }
 
         if ($fieldLayout) {
             $fieldHandles = [];
@@ -386,31 +405,41 @@ class CalendarsController extends BaseController
         $previousSiteSettings = $this->getCalendarSitesService()->getSiteSettingsForCalendar($calendar);
         $newSiteSettings = [];
         $hasUriFormatChanges = false;
-        foreach (\Craft::$app->getSites()->getAllSites() as $site) {
+        foreach (\Craft::$app->getSites()->getAllSites($canConfigureTemplates ? null : true) as $site) {
+            $existingSettings = $previousSiteSettings[$site->id] ?? null;
             $postedSettings = $request->getBodyParam('sites.'.$site->handle);
+            if (!$canConfigureTemplates && \Craft::$app->getIsMultiSite()
+                && (null === $postedSettings || !\Craft::$app->getUser()->checkPermission('editSite:'.$site->uid))
+            ) {
+                if ($existingSettings) {
+                    $newSiteSettings[] = $existingSettings;
+                }
+
+                continue;
+            }
+            $postedSettings ??= [];
 
             // Skip disabled sites if this is a multi-site install
             if (empty($postedSettings['enabled']) && \Craft::$app->getIsMultiSite()) {
                 continue;
             }
 
-            if (isset($previousSiteSettings[$site->id])) {
-                $siteSettings = $previousSiteSettings[$site->id];
+            if ($existingSettings) {
+                $siteSettings = $existingSettings;
             } else {
                 $siteSettings = new CalendarSiteSettingsModel();
                 $siteSettings->uid = CraftStringHelper::UUID();
                 $siteSettings->calendarId = $calendar->id;
                 $siteSettings->siteId = $site->id;
             }
-            if (!empty($postedSettings['uriFormat']) && !empty($previousSiteSettings[$site->id]) && !empty($previousSiteSettings[$site->id]['uriFormat']) && $postedSettings['uriFormat'] !== $previousSiteSettings[$site->id]['uriFormat']) {
-                $hasUriFormatChanges = true;
+            if ($canConfigureTemplates) {
+                $uriFormat = ($postedSettings['uriFormat'] ?? '') ?: null;
+                $hasUriFormatChanges = $hasUriFormatChanges || $uriFormat !== $siteSettings->uriFormat;
+                $siteSettings->hasUrls = null !== $uriFormat;
+                $siteSettings->uriFormat = $uriFormat;
+                $siteSettings->template = $siteSettings->hasUrls ? ($postedSettings['template'] ?? null) : null;
             }
-
-            $siteSettings->hasUrls = !empty($postedSettings['uriFormat']);
-            $siteSettings->enabledByDefault = (bool) $postedSettings['enabledByDefault'];
-
-            $siteSettings->uriFormat = $siteSettings->hasUrls ? $postedSettings['uriFormat'] : null;
-            $siteSettings->template = $siteSettings->hasUrls ? $postedSettings['template'] : null;
+            $siteSettings->enabledByDefault = (bool) ($postedSettings['enabledByDefault'] ?? false);
 
             $newSiteSettings[] = $siteSettings;
         }
@@ -541,6 +570,9 @@ class CalendarsController extends BaseController
 
         PermissionHelper::requirePermission(Calendar::PERMISSION_DELETE_CALENDARS);
         PermissionHelper::requireCalendarEditPermissions($calendar);
+        if (!PermissionHelper::canWriteEventSites($calendar)) {
+            throw new ForbiddenHttpException();
+        }
         if ($calendar->getIsScheduling()) {
             Calendar::getInstance()->requirePro();
         }
@@ -682,6 +714,7 @@ class CalendarsController extends BaseController
                 'title' => $title,
                 'calendar' => $calendar,
                 'canCreateCalendars' => PermissionHelper::checkPermission(Calendar::PERMISSION_CREATE_CALENDARS),
+                'canConfigureTemplates' => PermissionHelper::isAdmin(),
                 'calendarTypeLocked' => $calendarTypeLocked,
                 'scheduling' => $scheduling,
                 'schedulingDates' => $schedulingDates,

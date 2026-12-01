@@ -127,17 +127,15 @@ class CalendarProjectConfig implements BundleInterface
 
     private function handleFieldLayout($calendarId = null, ?array $data = null)
     {
+        $currentLayoutId = $calendarId ? (new Query())
+            ->select('fieldLayoutId')
+            ->from(CalendarRecord::TABLE)
+            ->where(['id' => $calendarId])
+            ->scalar() : null;
         $uid = $data['uid'] ?? null;
-        if (!$uid && $calendarId) {
-            $id = (new Query())
-                ->select('fieldLayoutId')
-                ->from(CalendarRecord::TABLE)
-                ->where(['id' => $calendarId])
-                ->scalar()
-            ;
-
-            if ($id) {
-                \Craft::$app->fields->deleteLayoutById($id);
+        if (!$uid) {
+            if ($currentLayoutId && $this->canUseFieldLayout((int) $currentLayoutId, $calendarId)) {
+                \Craft::$app->fields->deleteLayoutById($currentLayoutId);
             }
 
             return null;
@@ -146,6 +144,9 @@ class CalendarProjectConfig implements BundleInterface
         if (!empty($data['tabs'])) {
             $layout = FieldLayout::createFromConfig($data);
             $layout->id = Db::idByUid(Table::FIELDLAYOUTS, $uid);
+            if ($layout->id && !$this->canUseFieldLayout($layout->id, $calendarId)) {
+                throw new InvalidConfigException('The event field layout belongs to another calendar or element type.');
+            }
             $layout->uid = $uid;
             $layout->type = Event::class;
 
@@ -153,6 +154,20 @@ class CalendarProjectConfig implements BundleInterface
 
             return $layout->id;
         }
+    }
+
+    private function canUseFieldLayout(int $layoutId, ?int $calendarId): bool
+    {
+        $isEventLayout = (new Query())->from(Table::FIELDLAYOUTS)
+            ->where(['id' => $layoutId, 'type' => Event::class])
+            ->exists()
+        ;
+        $otherCalendars = (new Query())->from(CalendarRecord::TABLE)->where(['fieldLayoutId' => $layoutId]);
+        if ($calendarId) {
+            $otherCalendars->andWhere(['<>', 'id', $calendarId]);
+        }
+
+        return $isEventLayout && !$otherCalendars->exists();
     }
 
     private function changeSiteSettings($calendarId, array $siteSettings): void
