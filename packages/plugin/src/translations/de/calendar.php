@@ -1550,4 +1550,7 @@ return [
     'Checkbox' => 'Kontrollkästchen',
     'Visible checkbox (v2)' => 'Sichtbares Kontrollkästchen (v2)',
     'Visitors tick a box. Google may also ask them to solve a puzzle.' => 'Besucher aktivieren ein Kontrollkästchen. Google kann sie zusätzlich bitten, eine Aufgabe zu lösen.',
+    'Default Event Duration (Minutes)' => 'Standarddauer für Ereignisse (Minuten)',
+    'Time Picker Interval (Minutes)' => 'Intervall der Zeitauswahl (Minuten)',
+    'Late-Night Event Cutoff (Hours)' => 'Grenze für nächtliche Ereignisse (Stunden)',
 ];

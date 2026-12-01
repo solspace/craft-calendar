@@ -1523,4 +1523,7 @@ return [
     'Checkbox' => 'Izvēles rūtiņa',
     'Visible checkbox (v2)' => 'Redzama izvēles rūtiņa (v2)',
     'Visitors tick a box. Google may also ask them to solve a puzzle.' => 'Apmeklētāji atzīmē izvēles rūtiņu. Google var arī lūgt atrisināt mīklu.',
+    'Default Event Duration (Minutes)' => 'Noklusējuma pasākuma ilgums (minūtes)',
+    'Time Picker Interval (Minutes)' => 'Laika atlasītāja intervāls (minūtes)',
+    'Late-Night Event Cutoff (Hours)' => 'Vēlo pasākumu robeža (stundas)',
 ];

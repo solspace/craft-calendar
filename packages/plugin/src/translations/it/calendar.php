@@ -1550,4 +1550,7 @@ return [
     'Checkbox' => 'Casella di controllo',
     'Visible checkbox (v2)' => 'Casella di controllo visibile (v2)',
     'Visitors tick a box. Google may also ask them to solve a puzzle.' => 'I visitatori selezionano una casella. Google potrebbe anche chiedere di risolvere un enigma.',
+    'Default Event Duration (Minutes)' => 'Durata predefinita degli eventi (minuti)',
+    'Time Picker Interval (Minutes)' => 'Intervallo del selettore di ora (minuti)',
+    'Late-Night Event Cutoff (Hours)' => 'Soglia degli eventi notturni (ore)',
 ];

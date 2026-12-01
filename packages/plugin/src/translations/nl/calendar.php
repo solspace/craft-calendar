@@ -1550,4 +1550,7 @@ return [
     'Checkbox' => 'Selectievakje',
     'Visible checkbox (v2)' => 'Zichtbaar selectievakje (v2)',
     'Visitors tick a box. Google may also ask them to solve a puzzle.' => 'Bezoekers vinken een vakje aan. Google kan ze ook vragen een puzzel op te lossen.',
+    'Default Event Duration (Minutes)' => 'Standaardduur van evenementen (minuten)',
+    'Time Picker Interval (Minutes)' => 'Interval van de tijdkiezer (minuten)',
+    'Late-Night Event Cutoff (Hours)' => 'Grens voor nachtelijke evenementen (uren)',
 ];

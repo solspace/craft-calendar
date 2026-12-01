@@ -1550,4 +1550,7 @@ return [
     'Checkbox' => 'Case à cocher',
     'Visible checkbox (v2)' => 'Case à cocher visible (v2)',
     'Visitors tick a box. Google may also ask them to solve a puzzle.' => 'Les visiteurs cochent une case. Google peut aussi leur demander de résoudre une énigme.',
+    'Default Event Duration (Minutes)' => 'Durée par défaut des événements (minutes)',
+    'Time Picker Interval (Minutes)' => 'Intervalle du sélecteur d\'heure (minutes)',
+    'Late-Night Event Cutoff (Hours)' => 'Seuil des événements nocturnes (heures)',
 ];

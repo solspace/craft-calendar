@@ -1552,4 +1552,7 @@ return [
     'Checkbox' => 'Checkbox',
     'Visible checkbox (v2)' => 'Visible checkbox (v2)',
     'Visitors tick a box. Google may also ask them to solve a puzzle.' => 'Visitors tick a box. Google may also ask them to solve a puzzle.',
+    'Default Event Duration (Minutes)' => 'Default Event Duration (Minutes)',
+    'Time Picker Interval (Minutes)' => 'Time Picker Interval (Minutes)',
+    'Late-Night Event Cutoff (Hours)' => 'Late-Night Event Cutoff (Hours)',
 ];
