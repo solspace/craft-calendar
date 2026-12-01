@@ -49,8 +49,8 @@
         }, 'minutes'|t('app')) }}
 
         {{ forms.lightswitchField({
-            label: 'All-Day Events By Default'|t('calendar'),
-            instructions: "Create new events with All Day enabled by default. You can change this for each event."|t('calendar'),
+            label: 'Default to All-Day Events'|t('calendar'),
+            instructions: "Start new events with All Day turned on. You can change it for each event."|t('calendar'),
             id: 'allDay',
             name: 'settings[allDay]',
             on: settings.allDay,
@@ -58,8 +58,8 @@
         }) }}
 
         {{ _self.unitButtonField({
-            label: "Late-Night Event Cutoff"|t('calendar'),
-            instructions: "Show events that cross midnight on the previous day if they end by this cutoff."|t('calendar'),
+            label: "Overnight Display Cutoff"|t('calendar'),
+            instructions: "Keep overnight events on the day they started if they end by the selected time after midnight."|t('calendar'),
             id: 'overlapThreshold',
             name: 'settings[overlapThreshold]',
             options: settings.overlapThresholds|map((label, value) => {label: label ~ '', value: value}),
@@ -69,7 +69,7 @@
 
         {{ forms.lightswitchField({
             label: "Show Overlap Warnings"|t('calendar'),
-            instructions: "Warn when enabled, non-cancelled events overlap within the same calendar and site. Warnings do not prevent saving."|t('calendar'),
+            instructions: "Warn when active events overlap on the same calendar and site. Users can still save."|t('calendar'),
             id: 'showOverlapWarnings',
             name: 'settings[showOverlapWarnings]',
             on: settings.showOverlapWarnings,
@@ -77,8 +77,8 @@
         }) }}
 
         {{ forms.lightswitchField({
-            label: "Restrict Editing to Own Events"|t('calendar'),
-            instructions: "Limit non-admin users to editing or deleting events they authored. Calendar permissions still apply."|t('calendar'),
+            label: "Limit Changes to Own Events"|t('calendar'),
+            instructions: "Non-admins can edit or delete only events they created. Calendar permissions still apply."|t('calendar'),
             id: 'authoredEventEditOnly',
             name: 'settings[authoredEventEditOnly]',
             on: settings.authoredEventEditOnly,

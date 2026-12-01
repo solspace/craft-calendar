@@ -18,8 +18,8 @@
 
         {{ forms.checkboxGroupField({
             first: true,
-            label: "Visible Calendar Tabs"|t('calendar'),
-            instructions: "Choose the views available on the Events page. Select at least one."|t('calendar'),
+            label: "Available Event Views"|t('calendar'),
+            instructions: "Choose which views appear as tabs on the Events page. Select at least one."|t('calendar'),
             id: 'enabledCalendarViews',
             name: 'settings[enabledCalendarViews]',
             options: calendarTabs,
@@ -37,8 +37,8 @@
             agenda: 'See upcoming events in a list.'|t('calendar'),
         } %}
         {% include 'calendar/_components/_choice-cards' with {
-            label: "Default Calendar Tab"|t('calendar'),
-            instructions: "Choose which enabled tab opens on the Events page. Links to a hidden tab open this tab instead."|t('calendar'),
+            label: "Default Event View"|t('calendar'),
+            instructions: "Choose which view opens on the Events page. Links to hidden views open this view."|t('calendar'),
             id: 'defaultCalendarView',
             name: 'settings[defaultCalendarView]',
             value: settings.getDefaultCalendarView(),
