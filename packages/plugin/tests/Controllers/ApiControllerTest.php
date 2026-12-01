@@ -8,6 +8,7 @@ use Solspace\Calendar\Bundles\Occurrences\OccurrenceList;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceProvider;
 use Solspace\Calendar\Controllers\ApiController;
 use Solspace\Calendar\Elements\Db\OccurrenceQuery;
+use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\CalendarSiteSettingsModel;
 use Solspace\Calendar\Models\SettingsModel;
@@ -63,20 +64,20 @@ class ApiControllerTest extends TestCase
 
         try {
             foreach ([
-                [true, true, [], null],
-                [true, false, [], false],
-                [true, false, ['cancelled' => 'true'], false],
-                [true, true, ['cancelled' => 'false'], false],
-                [false, false, [], null],
-                [false, false, ['cancelled' => 'true'], true],
-            ] as [$cpRequest, $showCancelled, $requestedCriteria, $expectedCancelled]) {
-                \Craft::$app = new class($cpRequest, $requestedCriteria) {
+                [true, true, [], null, '*', [1]],
+                [true, false, [], false, [1, 2], [1]],
+                [true, false, ['cancelled' => 'true'], false, null, [1]],
+                [true, true, ['cancelled' => 'false'], false, null, [1]],
+                [false, false, [], null, [2], []],
+                [false, false, ['cancelled' => 'true', 'status' => null, 'siteId' => 2], true, [1, 2], [1]],
+            ] as [$cpRequest, $showCancelled, $requestedCriteria, $expectedCancelled, $requestedCalendars, $expectedCalendars]) {
+                \Craft::$app = new class($cpRequest, $requestedCriteria, $requestedCalendars) {
                     public object $request;
 
-                    public function __construct(bool $cpRequest, array $criteria)
+                    public function __construct(bool $cpRequest, array $criteria, array|string|null $calendars)
                     {
-                        $this->request = new class($cpRequest, $criteria) {
-                            public function __construct(private bool $cpRequest, private array $criteria) {}
+                        $this->request = new class($cpRequest, $criteria, $calendars) {
+                            public function __construct(private bool $cpRequest, private array $criteria, private array|string|null $calendars) {}
 
                             public function getQueryParam(string $name): mixed
                             {
@@ -87,7 +88,8 @@ class ApiControllerTest extends TestCase
                             {
                                 return match ($name) {
                                     'criteria' => $this->criteria,
-                                    'siteId' => 1,
+                                    'calendars' => $this->calendars,
+                                    'siteId' => 2,
                                     default => $default,
                                 };
                             }
@@ -99,21 +101,29 @@ class ApiControllerTest extends TestCase
                         };
                     }
 
-                    public function getIsMultiSite(): bool
+                    public function getSites(): object
                     {
-                        return false;
+                        return new class {
+                            public function getCurrentSite(): object
+                            {
+                                return (object) ['id' => 1];
+                            }
+                        };
                     }
                 };
 
                 $settings = $this->getMockBuilder(SettingsService::class)->onlyMethods(['getSettingsModel'])->getMock();
-                $settings->method('getSettingsModel')->willReturn(new SettingsModel(['showCancelledEvents' => $showCancelled]));
+                $settings->method('getSettingsModel')->willReturn(new SettingsModel(['showCancelledEvents' => $showCancelled, 'showDisabledEvents' => true]));
                 $calendars = $this->createMock(CalendarsService::class);
-                $calendars->method('getAllAllowedCalendarTitles')->willReturn([1 => 'Calendar']);
+                $calendars->expects(self::once())->method('getAllAllowedCalendarTitles')->with($cpRequest ? 2 : 1, true)->willReturn([1 => 'Calendar']);
                 $query = $this->getMockBuilder(OccurrenceQuery::class)->disableOriginalConstructor()->getMock();
                 $provider = $this->createMock(OccurrenceProvider::class);
-                $provider->expects(self::once())->method('createQuery')->willReturnCallback(
-                    static function (array $criteria) use ($expectedCancelled, $query): OccurrenceQuery {
+                $provider->expects($expectedCalendars ? self::once() : self::never())->method('createQuery')->willReturnCallback(
+                    static function (array $criteria) use ($expectedCancelled, $expectedCalendars, $cpRequest, $query): OccurrenceQuery {
                         self::assertSame($expectedCancelled, $criteria['cancelled'] ?? null);
+                        self::assertSame($expectedCalendars, $criteria['calendarId']);
+                        self::assertSame($cpRequest ? 2 : 1, $criteria['siteId']);
+                        self::assertSame($cpRequest ? null : Event::STATUS_LIVE, $criteria['status']);
 
                         return $query;
                     },
@@ -121,11 +131,13 @@ class ApiControllerTest extends TestCase
                 $provider->method('getOccurrences')->willReturn(new OccurrenceList());
                 $controller = $this->getMockBuilder(ApiController::class)
                     ->disableOriginalConstructor()
-                    ->onlyMethods(['getSettingsService', 'getCalendarService', 'asJson'])
+                    ->onlyMethods(['getSettingsService', 'getCalendarService', 'asJson', 'requireLogin', 'resolveEventSiteId'])
                     ->getMock()
                 ;
                 $controller->method('getSettingsService')->willReturn($settings);
                 $controller->method('getCalendarService')->willReturn($calendars);
+                $controller->expects($cpRequest ? self::never() : self::once())->method('requireLogin');
+                $controller->expects($cpRequest ? self::once() : self::never())->method('resolveEventSiteId')->with(2)->willReturn(2);
                 $controller->expects(self::once())->method('asJson')->with([])->willReturn($this->createMock(Response::class));
                 (new \ReflectionProperty(ApiController::class, 'occurrenceProvider'))->setValue($controller, $provider);
                 $controller->actionEvents();

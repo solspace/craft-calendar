@@ -205,12 +205,15 @@ class CalendarsService extends Component
     /**
      * Returns an array of calendar titles indexed by calendar ID.
      */
-    public function getAllAllowedCalendarTitles(?int $siteId = null): array
+    public function getAllAllowedCalendarTitles(?int $siteId = null, bool $requireEventAccess = false): array
     {
         $titleArray = [];
         $calendars = $this->getAllAllowedCalendars();
 
         foreach ($calendars as $calendar) {
+            if ($requireEventAccess && !PermissionHelper::canAccessEvents($calendar)) {
+                continue;
+            }
             if ($siteId && !$calendar->getSiteSettingsForSite($siteId)) {
                 continue;
             }

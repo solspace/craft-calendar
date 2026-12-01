@@ -9,6 +9,8 @@ use RRule\RRuleInterface;
 use Solspace\Calendar\Elements\Event as CalendarEvent;
 use Solspace\Calendar\Elements\OccurrenceOverride;
 use Solspace\Calendar\Library\Helpers\DateHelper;
+use Solspace\Calendar\Library\RRule\RecurrenceBudget;
+use Solspace\Calendar\Library\RRule\RecurrenceLimitException;
 use Solspace\Calendar\Records\OccurrenceOverrideRecord;
 use Solspace\Calendar\Records\OccurrenceRecord;
 use Solspace\Calendar\Records\OccurrenceWindowRecord;
@@ -24,7 +26,6 @@ class OccurrenceMaterializer
 {
     private const BATCH_INSERT_SIZE = 500;
     private const DEFAULT_WINDOW = '+2 years';
-    private const MAX_WINDOW = '+10 years';
     private const LOCK_TIMEOUT = 15;
 
     public function __construct(
@@ -37,9 +38,15 @@ class OccurrenceMaterializer
     public function regenerate(CalendarEvent $element, ?Carbon $generatedThrough = null): void
     {
         $generatedThrough = self::latest($generatedThrough, $this->getGeneratedThrough((int) $element->id));
+        $rrule = $element->getRRuleObject();
+        if ($rrule) {
+            RecurrenceBudget::check($rrule, $this->getMaxGeneratedThrough());
+        }
 
-        $this->delete($element);
-        $this->materialize($element, $generatedThrough);
+        \Craft::$app->getDb()->transaction(function () use ($element, $rrule, $generatedThrough): void {
+            $this->delete($element);
+            $this->materialize($element, $rrule, $generatedThrough);
+        });
     }
 
     /**
@@ -59,7 +66,7 @@ class OccurrenceMaterializer
         $eventId = (int) $element->id;
         $generatedThrough = min($generatedThrough, $this->getMaxGeneratedThrough());
 
-        if (!$element->getRRuleObject()?->isInfinite() || !$this->acquireLock($eventId)) {
+        if (!$this->acquireLock($eventId)) {
             return;
         }
 
@@ -82,6 +89,8 @@ class OccurrenceMaterializer
                 return;
             }
 
+            RecurrenceBudget::check($rrule, $generatedThrough);
+
             // So that a request cut short doesn't leave rows past the window behind
             $transaction = \Craft::$app->getDb()->beginTransaction();
 
@@ -99,6 +108,9 @@ class OccurrenceMaterializer
 
                 throw $exception;
             }
+        } catch (RecurrenceLimitException) {
+            // A legacy schedule can still be read from its previously generated rows.
+            \Craft::warning('Calendar could not extend an event because its recurrence exceeds the work limit.', __METHOD__);
         } finally {
             $this->releaseLock($eventId);
         }
@@ -240,9 +252,8 @@ class OccurrenceMaterializer
         return $rrule->occursAt(RecurrenceId::toCarbon($recurrenceId->format(RecurrenceId::FORMAT)));
     }
 
-    private function materialize(CalendarEvent $element, ?Carbon $generatedThrough): void
+    private function materialize(CalendarEvent $element, ?RRuleInterface $rrule, ?Carbon $generatedThrough): void
     {
-        $rrule = $element->getRRuleObject();
         if (null === $rrule) {
             $this->insertOccurrences($element, [DateHelper::parseFloatingCarbon($element->startDate)]);
 
@@ -286,7 +297,7 @@ class OccurrenceMaterializer
 
     private function getMaxGeneratedThrough(): Carbon
     {
-        return new Carbon(self::MAX_WINDOW, DateHelper::UTC);
+        return new Carbon(RecurrenceBudget::MAX_WINDOW, DateHelper::UTC);
     }
 
     private function insertGeneratedOccurrences(
@@ -364,15 +375,18 @@ class OccurrenceMaterializer
         ?Carbon $generatedThrough = null,
         ?Carbon $startsAfter = null,
     ): iterable {
+        $count = 0;
         foreach ($rrule as $occurrence) {
             $occurrence = DateHelper::parseFloatingCarbon($occurrence);
 
-            if ($startsAfter && $occurrence <= $startsAfter) {
-                continue;
-            }
-
             if ($generatedThrough && $occurrence > $generatedThrough) {
                 break;
+            }
+            if (++$count > RecurrenceBudget::MAX_OCCURRENCES) {
+                throw new RecurrenceLimitException(RecurrenceBudget::ERROR);
+            }
+            if ($startsAfter && $occurrence <= $startsAfter) {
+                continue;
             }
 
             yield $occurrence;

@@ -40,7 +40,7 @@ class BaseController extends Controller
         return Calendar::getInstance()->settings;
     }
 
-    protected function resolveEventSiteId(mixed $siteId): int
+    protected function resolveEventSiteId(mixed $siteId, bool $requireEditable = false): int
     {
         if (!$siteId) {
             $siteId = \Craft::$app->sites->currentSite->id;
@@ -61,10 +61,20 @@ class BaseController extends Controller
             ));
         }
 
-        if (\Craft::$app->getRequest()->getIsCpRequest()
+        if (($requireEditable || \Craft::$app->getRequest()->getIsCpRequest())
             && \Craft::$app->getIsMultiSite()
             && !\in_array($siteId, \Craft::$app->getSites()->getEditableSiteIds(), true)
         ) {
+            throw new ForbiddenHttpException(Calendar::t('User not authorized to edit content for this site.'));
+        }
+
+        return $siteId;
+    }
+
+    protected function resolveEventSubmissionSiteId(mixed $siteId): int
+    {
+        $siteId = $this->resolveEventSiteId($siteId);
+        if (!\Craft::$app->getRequest()->getIsCpRequest() && $siteId !== \Craft::$app->getSites()->getCurrentSite()->id) {
             throw new ForbiddenHttpException(Calendar::t('User not authorized to edit content for this site.'));
         }
 

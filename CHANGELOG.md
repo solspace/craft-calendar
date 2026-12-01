@@ -4,7 +4,7 @@
 
 ### Upgrading from Calendar 5 on Craft 5
 
-- Calendar 6 requires Craft 5.9.18 or later and PHP 8.2 or later. Apply any pending Craft Project Config changes before upgrading Calendar. Back up the database and keep a copy of the Calendar 5 Composer files and Project Config.
+- Calendar 6 requires Craft 5.12.3 or later and PHP 8.2 or later. Apply any pending Craft Project Config changes before upgrading Calendar. Back up the database and keep a copy of the Calendar 5 Composer files and Project Config.
 - Update the Calendar Composer package and run `php craft up` on a development or staging copy. Craft migrates event schedules, calendar field layouts, existing permissions, and the default calendar view. Commit the updated Composer files and Project Config, then deploy them and run `php craft up` on each environment.
 - For GraphQL integrations that used `events(loadOccurrences: …)` to list individual dates, use the `occurrences` query. The legacy argument is still accepted, and `events` returns the event records.
 - Query `eventSeries` for the events in a split series. Existing custom fields named `series` keep their original name on the calendar's GraphQL event type.
@@ -61,7 +61,7 @@
 
 ### Changed
 - Simplified the Feed Me mapping screen for Calendar events. It shows supported match fields, explains date and status defaults, and keeps separately mapped recurrence settings under Advanced recurrence.
-- Raised the minimum Craft CMS version to 5.9.18, matching the APIs and mailer exception handling used by Calendar 6. PHP 8.2 remains required.
+- Raised the minimum Craft CMS version to 5.12.3 so Composer can install the patched Twig, Symfony, and WebAuthn dependencies. PHP 8.2 remains required.
 - Collapsed Booking Calendar Details by default on the Diagnostics page, matching Event Calendar Details.
 - Clarified global, calendar-specific, and full-access booking permissions with native help notes in Craft's permission settings.
 - Aligned alternate time slots in booking request reviews into an equal-width, responsive grid with consistent spacing and centered time labels.
@@ -147,6 +147,9 @@
 - Fixed resizing a repeating event from its start leaving its excluded and additional dates where they were.
 
 ### Security
+- Restricted event feeds to calendars the viewer can read and enforced site edit permissions on front-end event mutations.
+- Capped recurrence work during validation and occurrence generation. Existing schedules above the limit must be simplified before they can be regenerated.
+- Moved ICS sharing to site-scoped signed URLs and removed the sharing credential from GraphQL.
 - Fixed a SQL injection vulnerability in GraphQL calendar ordering.
 - Updated Vite, Vitest, React Router, and vulnerable transitive JavaScript dependencies.
 

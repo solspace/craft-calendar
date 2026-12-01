@@ -136,6 +136,10 @@ class OccurrencesController extends BaseController
 
         $changed = clone $this->requireEvent();
         $changed->setScheduleFromRequest(\Craft::$app->getRequest()->getBodyParams());
+        $changed->validateRecurrence();
+        if ($changed->hasErrors()) {
+            return $this->asFailure(implode(' ', $changed->getFirstErrors()));
+        }
 
         return $this->asJson($this->getOccurrencesService()->previewSchedule($changed));
     }

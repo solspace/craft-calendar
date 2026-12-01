@@ -580,6 +580,11 @@ class BookingStorageTest extends TestCase
                     {
                         return true;
                     }
+
+                    public function getParams(): array
+                    {
+                        return [];
+                    }
                 };
             }
 

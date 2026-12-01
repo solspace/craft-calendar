@@ -30,7 +30,7 @@ class EventsApiController extends BaseController
     private const SCOPE_FOLLOWING = 'following';
     private const SCOPE_SERIES = 'series';
 
-    public array|bool|int $allowAnonymous = true;
+    protected array|bool|int $allowAnonymous = ['save'];
 
     public function actionAttributes(): Response
     {
@@ -78,7 +78,12 @@ class EventsApiController extends BaseController
             $this->requirePermission('accessCp');
         }
         $eventId = (int) $request->getBodyParam('eventId');
-        $siteId = $this->resolveEventSiteId($request->getBodyParam('siteId'));
+        if ($eventId) {
+            $this->requireLogin();
+        }
+        $siteId = $eventId
+            ? $this->resolveEventSiteId($request->getBodyParam('siteId'), requireEditable: true)
+            : $this->resolveEventSubmissionSiteId($request->getBodyParam('siteId'));
         $calendarId = $request->getBodyParam('calendarId');
 
         if ($eventId) {
@@ -92,13 +97,18 @@ class EventsApiController extends BaseController
             if ($calendarId) {
                 $calendar = $this->resolveEventCalendar($calendarId, $siteId);
                 if ((int) $calendar->id !== (int) $event->calendarId) {
-                    $this->getEventsService()->requireEventCreatePermissions($calendar);
+                    if (!PermissionHelper::canEditCalendar($calendar)) {
+                        throw new ForbiddenHttpException(Calendar::t('User is not permitted to create events in this calendar'));
+                    }
                     $event->calendarId = $calendar->id;
                 }
             }
         } else {
             $calendar = $this->resolveEventCalendar($calendarId, $siteId);
             $this->getEventsService()->requireEventCreatePermissions($calendar);
+            if (!$request->getIsCpRequest() && !$this->getCalendarService()->isCalendarPublic($calendar)) {
+                $this->resolveEventSiteId($siteId, requireEditable: true);
+            }
 
             $event = Event::create($siteId, $calendar->id);
             $event->setScenario(Element::SCENARIO_LIVE);
@@ -403,13 +413,14 @@ class EventsApiController extends BaseController
      */
     private function findEditableEvent(): Event|Response
     {
+        $this->requireLogin();
         $request = \Craft::$app->request;
         $eventId = (int) ($request->getBodyParam('eventId') ?? $request->getBodyParam('id'));
         if (!$eventId) {
             return $this->asFailure(Calendar::t('Event ID is required'));
         }
 
-        $siteId = $this->resolveEventSiteId($request->getBodyParam('siteId'));
+        $siteId = $this->resolveEventSiteId($request->getBodyParam('siteId'), requireEditable: true);
         $event = $this->getEventsService()->getEventById($eventId, $siteId, true);
         if (!$event) {
             return $this->asFailure(Calendar::t('Event could not be found'));

@@ -6,6 +6,8 @@ use craft\db\Query;
 use craft\elements\User;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\helpers\Db;
+use craft\mcp\Settings as McpSettings;
+use craft\services\Mcp;
 use craft\services\UserPermissions;
 use craft\web\Request;
 use PHPUnit\Framework\TestCase;
@@ -51,12 +53,18 @@ class BookingPermissionsTest extends TestCase
         $request = $this->createMock(Request::class);
         $request->method('getIsCpRequest')->willReturn(true);
         $request->method('getIsConsoleRequest')->willReturn(false);
-        \Craft::$app = new class($this->db, $this->user, $request) {
+        $mcp = null;
+        if (class_exists(Mcp::class)) {
+            $mcp = $this->createMock(Mcp::class);
+            $mcp->method('getSettings')->willReturn(new McpSettings());
+        }
+        \Craft::$app = new class($this->db, $this->user, $request, $mcp) {
             public array $loadedModules = [];
             public string $language = 'en-US';
             public object $userPermissions;
+            public mixed $controller = null;
 
-            public function __construct(public Connection $db, private User $user, public Request $request)
+            public function __construct(public Connection $db, private User $user, public Request $request, private ?Mcp $mcp)
             {
                 $this->userPermissions = new class {
                     public array $permissions = [];
@@ -91,6 +99,11 @@ class BookingPermissionsTest extends TestCase
             public function getRequest(): Request
             {
                 return $this->request;
+            }
+
+            public function get(string $id): ?Mcp
+            {
+                return 'mcp' === $id ? $this->mcp : null;
             }
 
             public function getUser(): object

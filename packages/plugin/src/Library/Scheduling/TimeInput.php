@@ -44,7 +44,9 @@ class TimeInput
         $formatter->setLenient(false);
         $position = 0;
         $timestamp = $formatter->parse($time, $position);
+        // PHP 8.2 and 8.3 report the ICU offset in UTF-16 code units.
+        $length = \PHP_VERSION_ID < 80400 ? \strlen(mb_convert_encoding($time, 'UTF-16LE', 'UTF-8')) / 2 : \strlen($time);
 
-        return false !== $timestamp && $position === \strlen($time) ? gmdate('H:i', (int) $timestamp) : '';
+        return false !== $timestamp && $position === $length ? gmdate('H:i', (int) $timestamp) : '';
     }
 }

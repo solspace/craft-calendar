@@ -11,7 +11,7 @@
   ],
   "require": {
     "php": "^8.2",
-    "craftcms/cms": "^5.9.18",
+    "craftcms/cms": "^5.12.3",
     "rlanvin/php-rrule": "^2.0",
     "symfony/property-access": "^6.4|^7.0",
     "symfony/finder": "^6.4|^7.0",
@@ -23,6 +23,13 @@
     "phpunit/phpunit": "^9.6",
     "friendsofphp/php-cs-fixer": "^3.52",
     "brainmaestro/composer-git-hooks": "^3.0"
+  },
+  "conflict": {
+    "symfony/http-client": "<6.4.51 || >=7.0,<7.4.24 || >=8.0,<8.1.12",
+    "symfony/mailer": ">=7.3,<7.4.24 || >=8.0,<8.1.12",
+    "symfony/serializer": "<6.4.51 || >=7.0,<7.4.24 || >=8.0,<8.1.12",
+    "twig/twig": "<3.31.1",
+    "web-auth/webauthn-lib": "<5.3.13"
   },
   "autoload": {
     "psr-4": {

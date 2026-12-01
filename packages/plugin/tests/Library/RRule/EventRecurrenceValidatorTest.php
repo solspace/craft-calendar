@@ -4,6 +4,7 @@ namespace Solspace\Tests\Unit\Calendar\Library\RRule;
 
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Library\RRule\EventRecurrenceValidator;
+use Solspace\Calendar\Library\RRule\RecurrenceBudget;
 
 /**
  * @internal
@@ -82,6 +83,51 @@ class EventRecurrenceValidatorTest extends TestCase
         $errors = $this->validator->validate('DAILY', 'NEVER', null);
 
         self::assertArrayHasKey('rrule', $errors);
+    }
+
+    public function testAcceptsFiniteIntradayRecurrenceWithinBudget(): void
+    {
+        self::assertSame([], $this->validator->validate(
+            'CUSTOM',
+            'AFTER',
+            "DTSTART:20260713T090000\nRRULE:FREQ=HOURLY;COUNT=24",
+        ));
+    }
+
+    /** @dataProvider oversizedRecurrences */
+    public function testRejectsRecurrenceWorkAboveBudget(string $repeatEndType, string $rule): void
+    {
+        $errors = $this->validator->validate('CUSTOM', $repeatEndType, $rule);
+
+        self::assertSame([RecurrenceBudget::ERROR], $errors['rrule'] ?? null);
+    }
+
+    public static function oversizedRecurrences(): iterable
+    {
+        yield 'finite count' => [
+            'AFTER',
+            "DTSTART:20260713T090000\nRRULE:FREQ=DAILY;COUNT=10001",
+        ];
+
+        yield 'combined rules' => [
+            'AFTER',
+            "DTSTART:20260713T090000\nRRULE:FREQ=DAILY;COUNT=6000\nRRULE:FREQ=DAILY;COUNT=5000;BYHOUR=10",
+        ];
+
+        yield 'finite date range' => [
+            'ON_DATE',
+            "DTSTART:20260101T090000\nRRULE:FREQ=DAILY;UNTIL=20650101T090000",
+        ];
+
+        yield 'unbounded intraday schedule' => [
+            'NEVER',
+            "DTSTART:20260713T090000\nRRULE:FREQ=HOURLY",
+        ];
+
+        yield 'dense selectors' => [
+            'AFTER',
+            "DTSTART:20260713T090000\nRRULE:FREQ=DAILY;COUNT=40;BYHOUR=9,10,11,12,13;BYMINUTE=0,10,20,30,40,50",
+        ];
     }
 
     public function testRejectsRepeatingRuleWithoutStartDate(): void

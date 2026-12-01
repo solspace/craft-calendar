@@ -10,7 +10,7 @@ Calendar is an effective event management and calendaring plugin. Its user-frien
 
 ## Requirements
 
-Calendar 6 requires Craft CMS 5.9.18 or newer and PHP 8.2 or newer.
+Calendar 6 requires Craft CMS 5.12.3 or newer and PHP 8.2 or newer.
 
 ## Model Context Protocol (MCP)
 

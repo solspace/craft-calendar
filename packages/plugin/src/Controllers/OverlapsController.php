@@ -60,6 +60,10 @@ class OverlapsController extends BaseController
 
         try {
             $event->setScheduleFromRequest($request->getBodyParams());
+            $event->validateRecurrence();
+            if ($event->hasErrors()) {
+                return $this->asFailure(implode(' ', $event->getFirstErrors()));
+            }
             $event->startDate = DateHelper::parseFloatingCarbon($request->getRequiredBodyParam('start'));
             $event->endDate = DateHelper::parseFloatingCarbon($request->getRequiredBodyParam('end'));
             if (!$event->startDate || !$event->endDate || $event->endDate < $event->startDate || (!$event->allDay && $event->endDate == $event->startDate) || $event->startDate->diffInDays($event->endDate, true) > Event::SPAN_LIMIT_DAYS) {

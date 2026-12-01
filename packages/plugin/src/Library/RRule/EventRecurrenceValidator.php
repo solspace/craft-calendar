@@ -32,7 +32,11 @@ final class EventRecurrenceValidator
             }
 
             try {
-                $rules = RRuleParser::parse($rrule)->getRRules();
+                $recurrence = RRuleParser::parse($rrule);
+                RecurrenceBudget::check($recurrence);
+                $rules = $recurrence->getRRules();
+            } catch (RecurrenceLimitException $exception) {
+                $errors['rrule'][] = $exception->getMessage();
             } catch (\Throwable) {
                 $errors['rrule'][] = 'Recurrence rule is invalid.';
             }

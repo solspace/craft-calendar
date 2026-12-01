@@ -575,10 +575,6 @@ class OccurrenceQuery extends ActiveQuery
             $events = $eventQuery->id($eventIds)->all();
 
             foreach ($events as $event) {
-                if (!$event->isInfinite()) {
-                    continue;
-                }
-
                 $materializer->extend($event, $rangeEnd);
             }
         }

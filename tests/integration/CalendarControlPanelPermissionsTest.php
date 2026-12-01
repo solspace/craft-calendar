@@ -21,6 +21,7 @@ final class CalendarControlPanelPermissionsTest extends TestCase
         }
         self::assertContains(parse_url($baseUrl, \PHP_URL_HOST), ['127.0.0.1', 'localhost', '::1']);
         $data = json_decode(file_get_contents($fixture), true, flags: \JSON_THROW_ON_ERROR);
+        $siteUrl = preg_replace('~/[^/]+$~', '', rtrim($baseUrl, '/'));
 
         $http = curl_init();
         curl_setopt_array($http, [
@@ -29,8 +30,8 @@ final class CalendarControlPanelPermissionsTest extends TestCase
             \CURLOPT_TIMEOUT => 20,
             \CURLOPT_USERAGENT => 'Calendar control panel integration test',
         ]);
-        $request = static function (string $path, int $expectedStatus, ?array $post = null, bool $json = true) use ($http, $baseUrl): mixed {
-            curl_setopt($http, \CURLOPT_URL, rtrim($baseUrl, '/').'/'.$path);
+        $request = static function (string $path, int $expectedStatus, ?array $post = null, bool $json = true, bool $cp = true) use ($http, $baseUrl, $siteUrl): mixed {
+            curl_setopt($http, \CURLOPT_URL, rtrim($cp ? $baseUrl : $siteUrl, '/').'/'.$path);
             curl_setopt($http, \CURLOPT_HTTPHEADER, $json ? ['Accept: application/json'] : ['Accept: text/html']);
             if (null === $post) {
                 curl_setopt($http, \CURLOPT_HTTPGET, true);
@@ -89,6 +90,10 @@ final class CalendarControlPanelPermissionsTest extends TestCase
         }
 
         $request('calendar/events/new/readOnly?'.$site, 403, json: false);
+        $siteFeed = $request('actions/calendar/api/events?'.http_build_query(['siteId' => $data['otherSiteId']] + $range), 200, cp: false);
+        self::assertEqualsCanonicalizing(array_keys($events), array_map(static fn (array $event): int => (int) $event['id'], $siteFeed));
+        $request('actions/calendar/events-api/save', 403, $csrf + ['siteId' => $data['otherSiteId'], 'eventId' => $data['ownEvent']], cp: false);
+        $request('actions/calendar/events-api/delete', 403, $csrf + ['siteId' => $data['otherSiteId'], 'eventId' => $data['ownEvent']], cp: false);
         $request('calendar/events/new/managed?'.http_build_query(['site' => $data['otherSite']]), 403, json: false);
         $request('calendar/api/events?'.http_build_query(['siteId' => $data['otherSiteId']] + $range), 403);
         $request('calendar/api/events/prepare', 403, $csrf + ['siteId' => $data['otherSiteId'], 'calendarId' => $data['calendarIds'][0]]);

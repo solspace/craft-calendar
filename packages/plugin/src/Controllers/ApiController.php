@@ -57,6 +57,10 @@ class ApiController extends BaseController
     public function actionEvents(): Response
     {
         $request = \Craft::$app->request;
+        $isCp = $request->getIsCpRequest();
+        if (!$isCp) {
+            $this->requireLogin();
+        }
 
         $rangeStart = $request->getQueryParam('start');
         if ($rangeStart) {
@@ -92,24 +96,23 @@ class ApiController extends BaseController
             $criteria['calendarId'] = -1;
         }
 
-        if (\Craft::$app->getIsMultiSite()) {
-            $siteId = $request->getIsCpRequest() ? $this->resolveEventSiteId($siteId) : $siteId;
-            $criteria['siteId'] = $siteId ?: \Craft::$app->sites->currentSite->id;
-        }
-
-        // Check settings if disabled events should be shown
-        if ($this->getSettingsService()->showDisabledEvents()) {
-            $criteria['status'] = null;
-        }
-
-        if ($request->getIsCpRequest()) {
+        $siteId = $isCp ? $this->resolveEventSiteId($siteId) : \Craft::$app->getSites()->getCurrentSite()->id;
+        $criteria['siteId'] = $siteId;
+        $criteria['status'] = Event::STATUS_LIVE;
+        if ($isCp) {
+            if ($this->getSettingsService()->showDisabledEvents()) {
+                $criteria['status'] = null;
+            }
             if (!$this->getSettingsService()->showCancelledEvents()) {
                 $criteria['cancelled'] = false;
             }
+        }
 
-            $allowed = array_keys($this->getCalendarService()->getAllAllowedCalendarTitles($siteId ?: \Craft::$app->sites->currentSite->id));
-            $requested = $criteria['calendarId'] ?? $allowed;
-            $criteria['calendarId'] = array_values(array_intersect($allowed, (array) $requested)) ?: -1;
+        $allowed = array_keys($this->getCalendarService()->getAllAllowedCalendarTitles($siteId, requireEventAccess: true));
+        $requested = $criteria['calendarId'] ?? $allowed;
+        $criteria['calendarId'] = array_values(array_intersect($allowed, (array) $requested));
+        if (!$criteria['calendarId']) {
+            return $this->asJson([]);
         }
 
         $query = $this->occurrenceProvider->createQuery($criteria);
@@ -118,8 +121,8 @@ class ApiController extends BaseController
         $transformer = new FullCalTransformer();
 
         $data = $transformer->fromList($occurrences);
-        if ($this->getSettingsService()->showOverlapWarnings() && $request->getIsCpRequest()) {
-            $conflicts = (new OverlapService())->forFeed($occurrences->getOccurrences(), $this->resolveEventSiteId($siteId));
+        if ($isCp && $this->getSettingsService()->showOverlapWarnings()) {
+            $conflicts = (new OverlapService())->forFeed($occurrences->getOccurrences(), $siteId);
             foreach ($data as &$item) {
                 $item['overlaps'] = $conflicts[$item['id']] ?? ['count' => 0, 'events' => []];
             }
@@ -136,8 +139,6 @@ class ApiController extends BaseController
 
     public function actionPrepareEvent(): Response
     {
-        $this->requirePostRequest();
-
         return $this->createEvent(asDraft: true);
     }
 

@@ -16,6 +16,10 @@ final class RRuleParser
 {
     public static function parse(string $rrule): RRuleInterface
     {
+        if (\strlen($rrule) > 65536) {
+            throw new RecurrenceLimitException(RecurrenceBudget::ERROR);
+        }
+
         $timezone = date_default_timezone_get();
         date_default_timezone_set('UTC');
 
