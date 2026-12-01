@@ -162,7 +162,6 @@ class EventsControllerTest extends TestCase
     {
         $method = new \ReflectionMethod(EventsController::class, 'saveElements');
         if (\PHP_VERSION_ID < 80100) {
-            $method->setAccessible(true);
         }
 
         return $method->invoke($controller, $query);

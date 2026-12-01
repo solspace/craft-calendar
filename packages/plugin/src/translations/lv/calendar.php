@@ -2,6 +2,8 @@
 
 // Keep these message keys in sync across the supported control-panel languages.
 return [
+    'Content' => 'Saturs',
+    'Choose where this calendar is available and whether new events are enabled by default.' => 'Izvēlieties, kur šis kalendārs ir pieejams un vai jaunie notikumi pēc noklusējuma ir iespējoti.',
     'New booking submitted' => 'Iesniegta jauna rezervācija',
     'Booking declined' => 'Rezervācija noraidīta',
     'Booking cancelled' => 'Rezervācija atcelta',

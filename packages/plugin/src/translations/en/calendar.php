@@ -2,6 +2,8 @@
 
 // Keep these message keys in sync across the supported control-panel languages.
 return [
+    'Content' => 'Content',
+    'Choose where this calendar is available and whether new events are enabled by default.' => 'Choose where this calendar is available and whether new events are enabled by default.',
     'New booking submitted' => 'New booking submitted',
     'Booking declined' => 'Booking declined',
     'Booking cancelled' => 'Booking cancelled',

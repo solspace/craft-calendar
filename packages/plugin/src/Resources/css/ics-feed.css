@@ -9,6 +9,6 @@
   overflow-wrap: anywhere;
 }
 
-.calendar-ics-link-modal [role="status"]:not(:empty) {
+.calendar-ics-link-modal [role=status]:not(:empty) {
   margin-top: 8px;
 }

@@ -256,7 +256,6 @@ class BookingDefaultsTest extends TestCase
     {
         $controller = (new \ReflectionClass(SettingsController::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(SettingsController::class, 'normalizeBookingDefaults');
-        $method->setAccessible(true);
 
         return $method->invoke($controller, $data);
     }

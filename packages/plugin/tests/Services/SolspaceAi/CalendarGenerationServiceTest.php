@@ -17,7 +17,6 @@ class CalendarGenerationServiceTest extends TestCase
     {
         $service = new CalendarGenerationService();
         $method = new \ReflectionMethod($service, 'normalizeGeneratedCalendar');
-        $method->setAccessible(true);
 
         $result = $method->invoke(
             $service,
@@ -47,7 +46,6 @@ class CalendarGenerationServiceTest extends TestCase
     {
         $service = new CalendarGenerationService();
         $method = new \ReflectionMethod($service, 'normalizeGeneratedCalendar');
-        $method->setAccessible(true);
 
         $result = $method->invoke($service, ['handle' => 'x'], []);
 
@@ -58,7 +56,6 @@ class CalendarGenerationServiceTest extends TestCase
     {
         $service = new CalendarGenerationService();
         $method = new \ReflectionMethod($service, 'extractJsonObject');
-        $method->setAccessible(true);
 
         $decoded = $method->invoke(
             $service,

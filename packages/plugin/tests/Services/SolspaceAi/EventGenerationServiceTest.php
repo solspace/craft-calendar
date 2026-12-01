@@ -38,7 +38,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'normalizeGeneratedRrule');
-        $method->setAccessible(true);
 
         $start = DateHelper::parseFloatingCarbon('2026-10-13T09:00:00');
         $rrule = $method->invoke($service, Event::REPEAT_WEEKLY, '', $start, false);
@@ -50,7 +49,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'normalizeAllDayRange');
-        $method->setAccessible(true);
 
         $start = DateHelper::parseFloatingCarbon('2026-10-17T00:00:00');
         $end = DateHelper::parseFloatingCarbon('2026-10-17T23:59:59');
@@ -64,7 +62,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'inferRepeatEndFromRrule');
-        $method->setAccessible(true);
 
         [$after, $afterUntil] = $method->invoke($service, 'FREQ=WEEKLY;BYDAY=FR;COUNT=8');
         self::assertSame(Event::REPEAT_END_AFTER, $after);
@@ -85,7 +82,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'attachFixedDatesToRrule');
-        $method->setAccessible(true);
 
         $start = DateHelper::parseFloatingCarbon('2026-10-13T09:00:00');
         $result = $method->invoke(
@@ -106,7 +102,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'normalizeOccurrenceEdits');
-        $method->setAccessible(true);
 
         $result = $method->invoke($service, [
             [
@@ -134,7 +129,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'extractFixedDateValues');
-        $method->setAccessible(true);
 
         [$rdates, $exdates] = $method->invoke(
             $service,
@@ -149,7 +143,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'normalizeCurrentEvent');
-        $method->setAccessible(true);
 
         $normalized = $method->invoke($service, [
             'title' => 'Team Standup',
@@ -170,7 +163,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'preserveRepeatBounds');
-        $method->setAccessible(true);
 
         $result = $method->invoke(
             $service,
@@ -185,7 +177,6 @@ class EventGenerationServiceTest extends TestCase
     {
         $service = new EventGenerationService();
         $method = new \ReflectionMethod($service, 'preserveRepeatBounds');
-        $method->setAccessible(true);
 
         $result = $method->invoke(
             $service,
