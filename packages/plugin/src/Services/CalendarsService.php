@@ -163,6 +163,12 @@ class CalendarsService extends Component
         return $eventsOnly ? array_filter($this->allowedCalendarCache, static fn ($calendar) => !$calendar->getIsScheduling()) : $this->allowedCalendarCache;
     }
 
+    /** @return CalendarModel[] */
+    public function getEventEditorCalendars(): array
+    {
+        return array_filter($this->getAllAllowedCalendars(), PermissionHelper::canEditCalendar(...));
+    }
+
     /**
      * Returns an array of calendar titles indexed by calendar ID.
      */

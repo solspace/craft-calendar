@@ -1559,4 +1559,10 @@ return [
     'Default Event Duration (Minutes)' => 'Default Event Duration (Minutes)',
     'Time Picker Interval (Minutes)' => 'Time Picker Interval (Minutes)',
     'Late-Night Event Cutoff (Hours)' => 'Late-Night Event Cutoff (Hours)',
+    'View the calendar configuration list. Choose the actions below to grant changes.' => 'View the calendar configuration list. Choose the actions below to grant changes.',
+    'Duplicating a calendar also requires permission to manage that calendar.' => 'Duplicating a calendar also requires permission to manage that calendar.',
+    'Deleting a calendar also requires permission to manage that calendar.' => 'Deleting a calendar also requires permission to manage that calendar.',
+    'Edit every calendar and manage its ICS sharing. Leave this unchecked to limit management to selected calendars.' => 'Edit every calendar and manage its ICS sharing. Leave this unchecked to limit management to selected calendars.',
+    'Edit settings and manage ICS sharing for the selected calendars.' => 'Edit settings and manage ICS sharing for the selected calendars.',
+    'View Event' => 'View Event',
 ];

@@ -336,7 +336,7 @@ class EventsService extends Component
         }
 
         return PermissionHelper::canEditCalendar($calendar)
-            || Calendar::getInstance()->calendars->isCalendarPublic($calendar);
+            || (!\Craft::$app->getRequest()->getIsCpRequest() && Calendar::getInstance()->calendars->isCalendarPublic($calendar));
     }
 
     public function requireEventCreatePermissions(CalendarModel|int $calendar): void

@@ -1530,4 +1530,10 @@ return [
     'Default Event Duration (Minutes)' => 'Noklusējuma pasākuma ilgums (minūtes)',
     'Time Picker Interval (Minutes)' => 'Laika atlasītāja intervāls (minūtes)',
     'Late-Night Event Cutoff (Hours)' => 'Vēlo pasākumu robeža (stundas)',
+    'View the calendar configuration list. Choose the actions below to grant changes.' => 'Skatīt kalendāru konfigurācijas sarakstu. Atlasiet tālāk norādītās darbības, lai atļautu izmaiņas.',
+    'Duplicating a calendar also requires permission to manage that calendar.' => 'Lai dublētu kalendāru, nepieciešama arī atļauja to pārvaldīt.',
+    'Deleting a calendar also requires permission to manage that calendar.' => 'Lai dzēstu kalendāru, nepieciešama arī atļauja to pārvaldīt.',
+    'Edit every calendar and manage its ICS sharing. Leave this unchecked to limit management to selected calendars.' => 'Rediģēt visus kalendārus un pārvaldīt to ICS kopīgošanu. Neatzīmējiet šo izvēles rūtiņu, lai pārvaldība attiektos tikai uz atlasītajiem kalendāriem.',
+    'Edit settings and manage ICS sharing for the selected calendars.' => 'Rediģēt iestatījumus un pārvaldīt ICS kopīgošanu atlasītajiem kalendāriem.',
+    'View Event' => 'Skatīt pasākumu',
 ];

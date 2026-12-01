@@ -160,6 +160,15 @@ class BookingPermissionsTest extends TestCase
                     self::assertArrayHasKey(Calendar::BOOKING_PERMISSIONS[$action].':first', $resources[Calendar::PERMISSION_BOOKINGS_VIEW.':first']['nested']);
                 }
             }
+            $calendarConfiguration = $permissions[Calendar::PERMISSION_CALENDARS_ACCESS]['nested'];
+            self::assertArrayHasKey(Calendar::PERMISSION_CALENDARS_CREATE, $calendarConfiguration);
+            self::assertArrayHasKey(Calendar::PERMISSION_CALENDARS_DELETE, $calendarConfiguration);
+            self::assertArrayHasKey(Calendar::PERMISSION_CALENDARS_MANAGE, $calendarConfiguration);
+            self::assertSame([
+                Calendar::PERMISSION_CALENDARS_MANAGE_INDIVIDUAL.':first',
+                Calendar::PERMISSION_CALENDARS_MANAGE_INDIVIDUAL.':second',
+                Calendar::PERMISSION_CALENDARS_MANAGE_INDIVIDUAL.':event',
+            ], array_keys($calendarConfiguration[Calendar::PERMISSION_CALENDARS_MANAGE_INDIVIDUAL]['nested']));
             $events = $permissions[Calendar::PERMISSION_EVENTS]['nested'][Calendar::PERMISSION_EVENTS_READ_INDIVIDUAL]['nested'];
             self::assertSame([Calendar::PERMISSION_EVENTS_READ_INDIVIDUAL.':event'], array_keys($events));
         } finally {

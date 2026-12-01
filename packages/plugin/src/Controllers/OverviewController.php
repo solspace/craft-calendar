@@ -11,6 +11,7 @@ use Solspace\Calendar\Library\Helpers\DateHelper;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Library\Helpers\SitesHelper;
 use Solspace\Calendar\Resources\Bundles\OverviewBundle;
+use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
 class OverviewController extends BaseController
@@ -26,6 +27,10 @@ class OverviewController extends BaseController
 
     public function actionIndex(?string $year = null, ?string $month = null, ?string $day = null): Response
     {
+        if (!PermissionHelper::canAccessEvents()) {
+            throw new ForbiddenHttpException(Calendar::t('User is not permitted to perform this action'));
+        }
+
         $site = SitesHelper::getCurrentCpSite();
         $sites = SitesHelper::getEditableSites();
 
@@ -60,8 +65,6 @@ class OverviewController extends BaseController
 
         $language = str_replace('_', '-', strtolower(\Craft::$app->language));
 
-        $user = \Craft::$app->getUser()->getIdentity();
-
         $selectableSiteIds = [];
         foreach ($sites as $editableSite) {
             if (\in_array($editableSite->id, $enabledSiteIds)) {
@@ -87,14 +90,17 @@ class OverviewController extends BaseController
                 $calendarColors[$calendar->id] = $calendar->color;
                 $calendarHandles[$calendar->id] = $calendar->handle;
                 $calendarAllowRepeating[$calendar->id] = Calendar::getInstance()->isPro() && (bool) $calendar->allowRepeatingEvents;
-                $quickCreateFields[$calendar->id] = $calendar->getQuickCreateFieldHandles();
-                $quickCreateRequiredFields[$calendar->id] = $calendar->getQuickCreateRequiredFields();
             }
+        }
+        $creatableCalendars = array_intersect_key($this->getCalendarService()->getEventEditorCalendars(), $calendarOptions);
+        foreach ($creatableCalendars as $calendar) {
+            $quickCreateFields[$calendar->id] = $calendar->getQuickCreateFieldHandles();
+            $quickCreateRequiredFields[$calendar->id] = $calendar->getQuickCreateRequiredFields();
         }
 
         $actionIcons = ['clone-dashed', 'pencil', 'calendar-pen', 'ban', 'rotate-left', 'trash'];
         $configuration = [
-            'calendars' => $calendarOptions,
+            'calendars' => array_intersect_key($calendarOptions, $creatableCalendars),
             'calendarColors' => $calendarColors,
             'calendarHandles' => $calendarHandles,
             'calendarAllowRepeating' => $calendarAllowRepeating,
@@ -111,12 +117,7 @@ class OverviewController extends BaseController
             'defaultCalendarView' => $this->getSettingsService()->getSettingsModel()->getDefaultCalendarView(),
             'enabledCalendarViews' => $this->getSettingsService()->getSettingsModel()->getEnabledCalendarViews(),
             'currentSiteId' => $selectedSiteId,
-            'canEditEvents' => $user
-                && (
-                    PermissionHelper::checkPermission(Calendar::PERMISSION_EVENTS_FOR_ALL)
-                    || PermissionHelper::checkPermission(Calendar::PERMISSION_EVENTS_FOR, true)
-                )
-                && !empty($calendarOptions),
+            'canEditEvents' => [] !== $creatableCalendars,
             'isMultiSite' => \Craft::$app->getIsMultiSite(),
             'isQuickCreateEnabled' => $this->getSettingsService()->isQuickCreateEnabled(),
             'isDragAndDropEnabled' => $this->getSettingsService()->isDragAndDropEnabled(),
@@ -136,6 +137,7 @@ class OverviewController extends BaseController
             'isCraft5' => $this->isCraft5,
             'crumbs' => $crumbs,
             'configuration' => $configuration,
+            'creatableCalendars' => $creatableCalendars,
         ]);
     }
 }

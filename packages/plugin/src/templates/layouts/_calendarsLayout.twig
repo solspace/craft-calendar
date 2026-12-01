@@ -14,7 +14,7 @@
 
 {% block actionButton %}
     <div class="calendar-calendars-actions">
-        {% if currentUser.can("calendar-createCalendars") %}
+        {% if canCreateCalendars %}
             <span data-ai-create-root></span>
             <script type="application/json" data-calendars-ai-config>{{ {
                 isSolspaceAiConnected: isSolspaceAiConnected ?? false,

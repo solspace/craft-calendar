@@ -1557,4 +1557,10 @@ return [
     'Default Event Duration (Minutes)' => 'Durata predefinita degli eventi (minuti)',
     'Time Picker Interval (Minutes)' => 'Intervallo del selettore di ora (minuti)',
     'Late-Night Event Cutoff (Hours)' => 'Soglia degli eventi notturni (ore)',
+    'View the calendar configuration list. Choose the actions below to grant changes.' => 'Visualizza l’elenco delle configurazioni dei calendari. Seleziona le azioni qui sotto per consentire le modifiche.',
+    'Duplicating a calendar also requires permission to manage that calendar.' => 'Per duplicare un calendario è necessaria anche l’autorizzazione a gestirlo.',
+    'Deleting a calendar also requires permission to manage that calendar.' => 'Per eliminare un calendario è necessaria anche l’autorizzazione a gestirlo.',
+    'Edit every calendar and manage its ICS sharing. Leave this unchecked to limit management to selected calendars.' => 'Modifica tutti i calendari e gestisci la condivisione ICS. Lascia questa casella deselezionata per limitare la gestione ai calendari selezionati.',
+    'Edit settings and manage ICS sharing for the selected calendars.' => 'Modifica le impostazioni e gestisci la condivisione ICS per i calendari selezionati.',
+    'View Event' => 'Visualizza evento',
 ];

@@ -220,7 +220,7 @@ class PermissionHelper
             return $canEditCalendar;
         }
 
-        return $canEditCalendar && (int) $event->authorId === (int) ($user?->id ?? \Craft::$app->getUser()->id);
+        return $canEditCalendar && (int) $event->authorId === (int) ($user?->id ?? \Craft::$app->getUser()->getId());
     }
 
     private static function isConsole(): bool

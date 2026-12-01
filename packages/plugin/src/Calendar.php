@@ -559,20 +559,23 @@ class Calendar extends Plugin
                         ]],
                         self::PERMISSION_CALENDARS => [
                             'label' => self::t('Access Calendars'),
+                            'info' => self::t('View the calendar configuration list. Choose the actions below to grant changes.'),
                             'nested' => [
                                 self::PERMISSION_CREATE_CALENDARS => [
                                     'label' => self::t('Create New Calendars'),
+                                    'info' => self::t('Duplicating a calendar also requires permission to manage that calendar.'),
                                 ],
                                 self::PERMISSION_DELETE_CALENDARS => [
                                     'label' => self::t('Delete Calendars'),
+                                    'info' => self::t('Deleting a calendar also requires permission to manage that calendar.'),
                                 ],
                                 self::PERMISSION_EDIT_CALENDARS => [
                                     'label' => self::t('Manage All Calendars'),
-                                    'info' => self::t("If you'd like to give users access to manage all calendars, check off this checkbox. It will also override any selections in the 'Manage Calendars Individually' settings."),
+                                    'info' => self::t('Edit every calendar and manage its ICS sharing. Leave this unchecked to limit management to selected calendars.'),
                                 ],
                                 self::PERMISSION_EDIT_CALENDARS_INDIVIDUAL => [
                                     'label' => self::t('Manage Calendars Individually'),
-                                    'info' => self::t("If you'd like to give users access to manage only some calendars, check off the ones here. These selections will be overridden by the 'Manage All Calendars' checkbox."),
+                                    'info' => self::t('Edit settings and manage ICS sharing for the selected calendars.'),
                                     'nested' => $calendarPermissions,
                                 ],
                             ],

@@ -93,6 +93,7 @@ class ApiController extends BaseController
         }
 
         if (\Craft::$app->getIsMultiSite()) {
+            $siteId = $request->getIsCpRequest() ? $this->resolveEventSiteId($siteId) : $siteId;
             $criteria['siteId'] = $siteId ?: \Craft::$app->sites->currentSite->id;
         }
 

@@ -30,6 +30,7 @@ use yii\base\InvalidConfigException;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\HttpException;
+use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 class CalendarsController extends BaseController
@@ -79,6 +80,7 @@ class CalendarsController extends BaseController
             $sort = 'name-asc';
         }
         $calendars = $this->sortCalendars($calendars, $sort);
+        $manageableCalendars = array_filter($calendars, PermissionHelper::canManageCalendar(...));
 
         $crumbs = [
             [
@@ -98,6 +100,9 @@ class CalendarsController extends BaseController
                 'isCraft5' => $this->isCraft5,
                 'crumbs' => $crumbs,
                 'calendars' => $calendars,
+                'manageableCalendars' => $manageableCalendars,
+                'canCreateCalendars' => PermissionHelper::checkPermission(Calendar::PERMISSION_CREATE_CALENDARS),
+                'canDeleteCalendars' => PermissionHelper::checkPermission(Calendar::PERMISSION_DELETE_CALENDARS),
                 'calendarType' => $calendarType,
                 'sort' => $sort,
                 'isSolspaceAiConnected' => $plugin->isPro() && $plugin->solspaceAi->isConnected(),
@@ -159,6 +164,9 @@ class CalendarsController extends BaseController
 
         PermissionHelper::requirePermission(Calendar::PERMISSION_CREATE_CALENDARS);
         PermissionHelper::requireCalendarEditPermissions($calendar);
+        if ($calendar->getIsScheduling()) {
+            Calendar::getInstance()->requirePro();
+        }
 
         $data = $calendar->toArray();
         unset($data['id'], $data['uid'], $data['icsHash']);
@@ -248,22 +256,21 @@ class CalendarsController extends BaseController
         $request = \Craft::$app->request;
 
         $postedCalendarId = $request->post('calendarId');
-        if ($postedCalendarId) {
-            $postedCalendar = $this->getCalendarService()->getCalendarById($postedCalendarId);
-            if ($postedCalendar) {
-                PermissionHelper::requireCalendarEditPermissions($postedCalendar);
-                if ($postedCalendar->getIsScheduling()) {
-                    Calendar::getInstance()->requirePro();
-                }
-            } else {
-                PermissionHelper::requirePermission(Calendar::PERMISSION_EDIT_CALENDARS);
+        if (null !== $postedCalendarId && '' !== $postedCalendarId) {
+            $postedCalendarId = filter_var($postedCalendarId, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (false === $postedCalendarId) {
+                throw new BadRequestHttpException(Calendar::t('Calendar ID is invalid'));
+            }
+            $calendar = $this->getCalendarService()->getCalendarById($postedCalendarId);
+            if (!$calendar) {
+                throw new NotFoundHttpException(Calendar::t('Calendar with ID "{id}" could not be found', ['id' => $postedCalendarId]));
+            }
+            PermissionHelper::requireCalendarEditPermissions($calendar);
+            if ($calendar->getIsScheduling()) {
+                Calendar::getInstance()->requirePro();
             }
         } else {
             PermissionHelper::requirePermission(Calendar::PERMISSION_CREATE_CALENDARS);
-        }
-
-        $calendar = $postedCalendar ?? $this->getCalendarService()->getCalendarById($postedCalendarId);
-        if (!$calendar) {
             $calendar = new CalendarModel(['scheduling' => $this->getSettingsService()->getSettingsModel()->getBookingDefaults()->toArray()]);
             $calendar->uid = CraftStringHelper::UUID();
         }
@@ -666,6 +673,7 @@ class CalendarsController extends BaseController
                 'crumbs' => $crumbs,
                 'title' => $title,
                 'calendar' => $calendar,
+                'canCreateCalendars' => PermissionHelper::checkPermission(Calendar::PERMISSION_CREATE_CALENDARS),
                 'calendarTypeLocked' => $calendarTypeLocked,
                 'scheduling' => $scheduling,
                 'schedulingDates' => $schedulingDates,

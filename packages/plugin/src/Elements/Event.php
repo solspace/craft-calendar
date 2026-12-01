@@ -193,7 +193,7 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
 
     public function canCreateDrafts(User $user): bool
     {
-        return true;
+        return PermissionHelper::canEditEvent($this, $user);
     }
 
     public static function tableName(): string
@@ -1323,7 +1323,10 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
 
     protected function cpEditUrl(): ?string
     {
-        if (!$this->isEditable()) {
+        $canOpen = \Craft::$app->getRequest()->getIsCpRequest()
+            ? \Craft::$app->getElements()->canView($this)
+            : $this->isEditable();
+        if (!$canOpen) {
             return null;
         }
 

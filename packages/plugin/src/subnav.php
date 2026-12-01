@@ -9,18 +9,16 @@ $plugin = Calendar::getInstance();
 $settings = $plugin->settings->getSettingsModel();
 $isPro = $plugin->isPro();
 
-if ($settings->isCpFeatureEnabled('events', $isPro)) {
+if ($settings->isCpFeatureEnabled('events', $isPro) && PermissionHelper::canAccessEvents()) {
     $subnav['overview'] = [
         'label' => Calendar::t('Events'),
         'url' => 'calendar/overview',
     ];
 
-    if (PermissionHelper::canAccessEvents()) {
-        $subnav['events'] = [
-            'label' => Calendar::t('Event List'),
-            'url' => 'calendar/events',
-        ];
-    }
+    $subnav['events'] = [
+        'label' => Calendar::t('Event List'),
+        'url' => 'calendar/events',
+    ];
 }
 
 if ($settings->isCpFeatureEnabled('bookings', $isPro) && $plugin->bookings->getManageableCalendars()) {

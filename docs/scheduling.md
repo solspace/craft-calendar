@@ -220,6 +220,10 @@ Read-only staff can open booking details and see available times, with creation,
 
 Event-calendar permissions remain separate: **Access Events** opens the area, while **Read All Events**, **Read Events by Calendar**, or the corresponding Manage grant determines which calendars are readable. Public guest-access settings do not grant control-panel read access. Native element permission checks use the supplied user, and control-panel event queries respect the same calendar scope.
 
+**Limit Changes to Own Events** restricts non-admins to changing events they authored. Staff can still view events by other authors on the calendars and sites they can access.
+
+**Access Calendars** lets staff see the calendar configuration list. **Manage All Calendars** or **Manage Calendars Individually** lets them edit settings and manage ICS sharing for the calendars in scope. Duplicating a calendar also requires **Create New Calendars**. Deleting a calendar also requires **Delete Calendars**. The Calendars area requires `allowAdminChanges`. Give staff **Manage Events by Calendar** or **Manage All Events** to create events from the Events List or calendar view.
+
 ## Validation before release
 
 Exercise fresh install and upgrade, project-config apply/rebuild, creating both types of calendar, permission restrictions, guest booking on a secondary site, approval and cancellation, mail delivery, drag rescheduling, and simultaneous confirmations against both MySQL and PostgreSQL. Verify the live CP at narrow widths and the public form on mobile. Paid bookings, ticket inventory, recurring bookings, and Freeform integration are future work.

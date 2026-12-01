@@ -98,7 +98,11 @@ describe("event popup actions", () => {
         start: new Date("2026-10-13T14:00:00Z"),
         end: new Date("2026-10-13T17:00:00Z"),
         allDay: false,
-        extendedProps: { calendarName: "Another Calendar", rrule: "FREQ=DAILY;COUNT=20" },
+        extendedProps: {
+          calendarName: "Another Calendar",
+          rrule: "FREQ=DAILY;COUNT=20",
+          canEdit: true,
+        },
       },
       el: container,
       view: { calendar: { refetchEvents: vi.fn() } },
@@ -187,6 +191,16 @@ describe("event popup actions", () => {
     expect(document.body.querySelector(".occurrence-status.is-cancelled")?.textContent).toBe(
       "This occurrence is cancelled.",
     );
+  });
+
+  it("offers only a view link for a read-only event", async () => {
+    fcEvent.event.extendedProps.canEdit = false;
+    await show();
+
+    const link = document.body.querySelector<HTMLAnchorElement>("a.btn");
+    expect(link?.textContent).toBe("View Event");
+    expect(link?.getAttribute("href")).toBe(fcEvent.event.url);
+    expect(document.body.querySelector('[aria-label="More actions"]')).toBeNull();
   });
 
   it("keeps Edit visible and routes occurrence actions from the native menu", async () => {

@@ -22,11 +22,13 @@
                             <span class="shortcut">⌘S</span>
                         </a>
                     </li>
-                    <li>
-                        <a class="formsubmit" data-redirect="{{ 'calendar/calendars/new#'|hash }}">
-                            {{ "Save and add another"|t('calendar') }}
-                        </a>
-                    </li>
+                    {% if canCreateCalendars %}
+                        <li>
+                            <a class="formsubmit" data-redirect="{{ 'calendar/calendars/new#'|hash }}">
+                                {{ "Save and add another"|t('calendar') }}
+                            </a>
+                        </li>
+                    {% endif %}
                 </ul>
             </div>
         </div>

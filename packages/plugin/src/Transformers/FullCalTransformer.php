@@ -9,6 +9,7 @@ use Solspace\Calendar\Bundles\Occurrences\RecurrenceId;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Library\Helpers\DateHelper;
+use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Models\OccurrenceContent;
 use Solspace\Calendar\Models\OccurrenceModel;
 
@@ -44,7 +45,7 @@ class FullCalTransformer
             'borderColor' => $calendar->getDarkerColor(),
             'textColor' => $calendar->getContrastColor(),
 
-            'editable' => Calendar::getInstance()->settings->isDragAndDropEnabled(),
+            ...$this->getEditingAttributes($element),
             'rrule' => $element->getRRuleRFCString(),
             'readableRepeatRule' => $this->getReadableRepeatRule($element),
         ];
@@ -92,7 +93,7 @@ class FullCalTransformer
             'borderColor' => $model->calendar->getDarkerColor(),
             'textColor' => $model->calendar->getContrastColor(),
 
-            'editable' => Calendar::getInstance()->settings->isDragAndDropEnabled(),
+            ...$this->getEditingAttributes($model->event),
             'rrule' => $model->event->getRRuleRFCString(),
             'readableRepeatRule' => $this->getReadableRepeatRule($model->event),
         ];
@@ -101,6 +102,18 @@ class FullCalTransformer
     public function fromArray(array $data): array
     {
         return $data;
+    }
+
+    private function getEditingAttributes(Event $event): array
+    {
+        if (!\Craft::$app->getRequest()->getIsCpRequest()) {
+            return ['editable' => Calendar::getInstance()->settings->isDragAndDropEnabled()];
+        }
+
+        // Leave editable events subject to the calendar's global drag-and-drop state.
+        return PermissionHelper::canEditEvent($event)
+            ? ['canEdit' => true]
+            : ['canEdit' => false, 'editable' => false];
     }
 
     private function getReadableRepeatRule(Event $event): ?string

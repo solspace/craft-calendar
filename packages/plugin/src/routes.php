@@ -19,7 +19,7 @@ return [
     'calendar/calendars' => 'calendar/calendars/calendars-index',
     'calendar/calendars/new' => 'calendar/calendars/create-calendar',
     'calendar/calendars/duplicate' => 'calendar/calendars/duplicate',
-    'calendar/calendars/delete' => 'calendar/calendars/delete-calendar',
+    'calendar/calendars/delete' => 'calendar/calendars/delete',
     'calendar/calendars/<handle:[\w\-]+>' => 'calendar/calendars/edit-calendar',
 
     // Events

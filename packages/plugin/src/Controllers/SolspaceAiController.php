@@ -170,7 +170,7 @@ class SolspaceAiController extends BaseController
         $currentEvent = \is_array($currentEvent) ? $currentEvent : null;
 
         $calendars = [];
-        foreach ($this->getCalendarService()->getAllAllowedCalendars() as $calendar) {
+        foreach ($this->getCalendarService()->getEventEditorCalendars() as $calendar) {
             $calendars[] = [
                 'id' => (int) $calendar->id,
                 'handle' => (string) $calendar->handle,

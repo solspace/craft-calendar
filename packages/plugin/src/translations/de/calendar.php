@@ -1557,4 +1557,10 @@ return [
     'Default Event Duration (Minutes)' => 'Standarddauer für Ereignisse (Minuten)',
     'Time Picker Interval (Minutes)' => 'Intervall der Zeitauswahl (Minuten)',
     'Late-Night Event Cutoff (Hours)' => 'Grenze für nächtliche Ereignisse (Stunden)',
+    'View the calendar configuration list. Choose the actions below to grant changes.' => 'Zeigt die Liste der Kalenderkonfigurationen an. Wählen Sie unten die Aktionen aus, die Änderungen erlauben.',
+    'Duplicating a calendar also requires permission to manage that calendar.' => 'Zum Duplizieren eines Kalenders ist auch die Berechtigung zur Verwaltung dieses Kalenders erforderlich.',
+    'Deleting a calendar also requires permission to manage that calendar.' => 'Zum Löschen eines Kalenders ist auch die Berechtigung zur Verwaltung dieses Kalenders erforderlich.',
+    'Edit every calendar and manage its ICS sharing. Leave this unchecked to limit management to selected calendars.' => 'Alle Kalender bearbeiten und ihre ICS-Freigaben verwalten. Lassen Sie dieses Kästchen deaktiviert, um die Verwaltung auf ausgewählte Kalender zu beschränken.',
+    'Edit settings and manage ICS sharing for the selected calendars.' => 'Einstellungen bearbeiten und ICS-Freigaben für die ausgewählten Kalender verwalten.',
+    'View Event' => 'Ereignis anzeigen',
 ];

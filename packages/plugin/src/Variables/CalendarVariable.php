@@ -286,6 +286,11 @@ class CalendarVariable
         return $calendarService->getAllAllowedCalendars();
     }
 
+    public function eventEditorCalendars(): array
+    {
+        return Calendar::getInstance()->calendars->getEventEditorCalendars();
+    }
+
     public function month(?array $attributes = null): EventMonth
     {
         return $this->viewService->getMonth($attributes);

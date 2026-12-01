@@ -4,7 +4,7 @@
 {% block actionButton %}
 
     <div class="buttons">
-        {% set calendars = craft.calendar.allowedCalendars %}
+        {% set calendars = creatableCalendars ?? craft.calendar.eventEditorCalendars %}
         {% if calendars|length %}
             {% if calendars|length > 1 %}
                 <div class="btn submit menubtn add icon">{{ "New Event"|t('calendar') }}</div>

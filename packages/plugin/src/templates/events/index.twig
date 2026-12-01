@@ -2,7 +2,6 @@
 
 {% set title = "Event List"|t('calendar') %}
 {% set selectedSubnavItem = 'events' %}
-{% set calendars = calendars ?? craft.calendar.allowedCalendars %}
 
 {% do view.registerTranslations('calendar', [
     'New Event',
@@ -22,20 +21,20 @@
 ]) %}
 
 {% block actionButton %}
-	<div class="calendar-events-actions">
-		<span data-ai-create-root></span>
-		<script type="application/json" data-events-ai-config>{{ {
-			isSolspaceAiConnected: isSolspaceAiConnected ?? false,
-			defaultCalendarHandle: calendars|length ? calendars|first.handle : null,
-			calendars: eventsAiCalendars ?? [],
-		}|json_encode|raw }}</script>
-		<div class="buttons">
-			{% if calendars|length %}
-				{% if calendars|length > 1 %}
+	{% if creatableCalendars %}
+		<div class="calendar-events-actions">
+			<span data-ai-create-root></span>
+			<script type="application/json" data-events-ai-config>{{ {
+				isSolspaceAiConnected: isSolspaceAiConnected ?? false,
+				defaultCalendarHandle: creatableCalendars|first.handle,
+				calendars: eventsAiCalendars ?? [],
+			}|json_encode|raw }}</script>
+			<div class="buttons">
+				{% if creatableCalendars|length > 1 %}
 					<div class="btn submit menubtn add icon">{{ "New Event"|t('calendar') }}</div>
 					<div class="menu">
 						<ul>
-							{% for calendar in calendars %}
+							{% for calendar in creatableCalendars %}
 								<li>
 									<a href="{{ url('calendar/events/new/' ~ calendar.handle) }}">
 										<span class="color-indicator" style="background-color: {{ calendar.color }};"></span>
@@ -46,13 +45,13 @@
 						</ul>
 					</div>
 				{% else %}
-					<a class="btn submit add icon" href="{{ url('calendar/events/new/' ~ (calendars|first).handle|default) }}">
+					<a class="btn submit add icon" href="{{ url('calendar/events/new/' ~ (creatableCalendars|first).handle) }}">
 						{{ "New Event"|t('calendar') }}
 					</a>
 				{% endif %}
-			{% endif %}
+			</div>
 		</div>
-	</div>
+	{% endif %}
 {% endblock %}
 
 {% css %}

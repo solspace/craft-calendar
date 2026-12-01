@@ -48,6 +48,7 @@ export const PopoverViewEvent: FC<Props> = ({ fcEvent }) => {
   });
 
   const event = fcEvent.event;
+  const canEdit = event.extendedProps.canEdit === true;
   const { end, allDay } = event;
 
   const calendarName = event.extendedProps.calendarName;
@@ -309,16 +310,16 @@ export const PopoverViewEvent: FC<Props> = ({ fcEvent }) => {
       <PopoverActions>
         <a
           href={event.url}
-          className={clsx("btn submit", isBusy && "disabled")}
+          className={clsx("btn", canEdit && "submit", isBusy && "disabled")}
           aria-disabled={isBusy}
           onClick={(click) => {
             if (isBusy) click.preventDefault();
           }}
         >
-          {translate("Edit Event")}
+          {translate(canEdit ? "Edit Event" : "View Event")}
         </a>
 
-        <PopoverEventMenu actions={menuActions} disabled={isBusy} />
+        {canEdit && <PopoverEventMenu actions={menuActions} disabled={isBusy} />}
       </PopoverActions>
     </PopoverWrapper>
   );

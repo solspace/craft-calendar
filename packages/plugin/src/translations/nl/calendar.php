@@ -1557,4 +1557,10 @@ return [
     'Default Event Duration (Minutes)' => 'Standaardduur van evenementen (minuten)',
     'Time Picker Interval (Minutes)' => 'Interval van de tijdkiezer (minuten)',
     'Late-Night Event Cutoff (Hours)' => 'Grens voor nachtelijke evenementen (uren)',
+    'View the calendar configuration list. Choose the actions below to grant changes.' => 'Bekijk de lijst met kalenderconfiguraties. Selecteer hieronder de acties om wijzigingen toe te staan.',
+    'Duplicating a calendar also requires permission to manage that calendar.' => 'Voor het dupliceren van een kalender is ook toestemming nodig om die kalender te beheren.',
+    'Deleting a calendar also requires permission to manage that calendar.' => 'Voor het verwijderen van een kalender is ook toestemming nodig om die kalender te beheren.',
+    'Edit every calendar and manage its ICS sharing. Leave this unchecked to limit management to selected calendars.' => 'Bewerk alle kalenders en beheer het delen via ICS. Laat dit vakje uitgeschakeld om het beheer te beperken tot geselecteerde kalenders.',
+    'Edit settings and manage ICS sharing for the selected calendars.' => 'Bewerk de instellingen en beheer het delen via ICS voor de geselecteerde kalenders.',
+    'View Event' => 'Gebeurtenis bekijken',
 ];

@@ -11,6 +11,7 @@ use Solspace\Calendar\Services\EventsService;
 use Solspace\Calendar\Services\ExceptionsService;
 use Solspace\Calendar\Services\SettingsService;
 use yii\web\BadRequestHttpException;
+use yii\web\ForbiddenHttpException;
 
 class BaseController extends Controller
 {
@@ -42,7 +43,7 @@ class BaseController extends Controller
     protected function resolveEventSiteId(mixed $siteId): int
     {
         if (!$siteId) {
-            return \Craft::$app->sites->currentSite->id;
+            $siteId = \Craft::$app->sites->currentSite->id;
         }
 
         $siteId = filter_var($siteId, \FILTER_VALIDATE_INT, [
@@ -60,13 +61,23 @@ class BaseController extends Controller
             ));
         }
 
+        if (\Craft::$app->getRequest()->getIsCpRequest()
+            && \Craft::$app->getIsMultiSite()
+            && !\in_array($siteId, \Craft::$app->getSites()->getEditableSiteIds(), true)
+        ) {
+            throw new ForbiddenHttpException(Calendar::t('User not authorized to edit content for this site.'));
+        }
+
         return $siteId;
     }
 
     protected function resolveEventCalendar(mixed $calendarId, int $siteId): CalendarModel
     {
         if (!$calendarId) {
-            foreach ($this->getCalendarService()->getAllAllowedCalendars() as $calendar) {
+            $calendars = \Craft::$app->getRequest()->getIsCpRequest()
+                ? $this->getCalendarService()->getEventEditorCalendars()
+                : $this->getCalendarService()->getAllAllowedCalendars();
+            foreach ($calendars as $calendar) {
                 if ($calendar->getSiteSettingsForSite($siteId)) {
                     return $calendar;
                 }

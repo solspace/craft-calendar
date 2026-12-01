@@ -3,7 +3,6 @@
 namespace Solspace\Calendar\Controllers;
 
 use craft\base\Element;
-use craft\elements\User;
 use craft\errors\SiteNotFoundException;
 use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
@@ -12,6 +11,7 @@ use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Resources\Bundles\EventIndexBundle;
 use yii\base\Exception;
 use yii\base\InvalidConfigException;
+use yii\web\ForbiddenHttpException;
 use yii\web\HttpException;
 use yii\web\Response;
 use yii\web\ServerErrorHttpException;
@@ -25,7 +25,9 @@ class EventsController extends BaseController
 
     public function actionEventsIndex(): Response
     {
-        $this->requireEventPermission();
+        if (!PermissionHelper::canAccessEvents()) {
+            throw new ForbiddenHttpException(Calendar::t('User is not permitted to perform this action'));
+        }
 
         \Craft::$app->view->registerAssetBundle(EventIndexBundle::class);
 
@@ -44,14 +46,14 @@ class EventsController extends BaseController
         ];
 
         $plugin = Calendar::getInstance();
-        $calendars = $plugin->calendars->getAllAllowedCalendars();
+        $creatableCalendars = $plugin->calendars->getEventEditorCalendars();
 
         return $this->renderTemplate(
             'calendar/events',
             [
                 'isCraft5' => $isCraft5,
                 'crumbs' => $crumbs,
-                'calendars' => $calendars,
+                'creatableCalendars' => $creatableCalendars,
                 'elementType' => Event::class,
                 'isSolspaceAiConnected' => $plugin->isPro() && $plugin->solspaceAi->isConnected(),
                 'eventsAiCalendars' => array_values(array_map(
@@ -59,7 +61,7 @@ class EventsController extends BaseController
                         'id' => (int) $calendar->id,
                         'handle' => (string) $calendar->handle,
                     ],
-                    $calendars
+                    $creatableCalendars
                 )),
             ]
         );
@@ -73,6 +75,7 @@ class EventsController extends BaseController
      */
     public function actionCreateEvent(?string $handle = null): Response
     {
+        $this->requireCpRequest();
         $request = \Craft::$app->getRequest();
         $siteId = (int) $request->getParam('siteId');
         $siteHandle = (string) $request->getParam('site');
@@ -83,6 +86,7 @@ class EventsController extends BaseController
         }
 
         $site ??= \Craft::$app->sites->currentSite;
+        $this->resolveEventSiteId($site->id);
 
         if ($handle) {
             $calendar = $this->getCalendarService()->getCalendarByHandle($handle);
@@ -92,17 +96,12 @@ class EventsController extends BaseController
                     Calendar::t('Calendar with a handle "{handle}" could not be found', ['handle' => $handle])
                 );
             }
+            $calendar = $this->resolveEventCalendar($calendar->id, $site->id);
         } else {
-            $calendar = $this->getCalendarService()->getCalendarById(
-                $this->getCalendarService()->getFirstCalendarId()
-            );
+            $calendar = $this->resolveEventCalendar(null, $site->id);
         }
 
-        if (!$calendar) {
-            throw new HttpException(404, Calendar::t('No calendars are available.'));
-        }
-
-        PermissionHelper::requireCalendarEditPermissions($calendar);
+        $this->getEventsService()->requireEventCreatePermissions($calendar);
 
         $event = Event::create($site->id, $calendar->id);
         $event->setScenario(Element::SCENARIO_ESSENTIALS);
@@ -119,17 +118,5 @@ class EventsController extends BaseController
         $editUrl = $event->getCpEditUrl();
 
         return $this->redirect(UrlHelper::urlWithParams($editUrl, ['fresh' => 1]));
-    }
-
-    /**
-     * Triggers a 404 if there are no event edit permissions for the current user.
-     */
-    private function requireEventPermission(): void
-    {
-        $hasPermission = PermissionHelper::canAccessEvents();
-
-        if (!$hasPermission) {
-            PermissionHelper::requirePermission('trigger-calendar-event-access-denied');
-        }
     }
 }

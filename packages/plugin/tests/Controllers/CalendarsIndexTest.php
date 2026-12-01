@@ -142,12 +142,6 @@ class CalendarsIndexTest extends TestCase
         $twig->addFunction(new TwigFunction('iconSvg', static fn ($icon) => '<svg data-icon="'.$icon.'"></svg>', ['is_safe' => ['html']]));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => $path));
         $twig->addFunction(new TwigFunction('url', static fn ($path) => $path));
-        $user = new class {
-            public function can($permission): bool
-            {
-                return true;
-            }
-        };
         $calendar = new class {
             public int $id = 7;
             public string $name = 'Room';
@@ -157,6 +151,7 @@ class CalendarsIndexTest extends TestCase
             public bool $isScheduling = false;
             public ?string $description = null;
             public ?string $icsHash = null;
+            public string $icsUrl = 'https://example.test/feed.ics';
 
             public function typeOptions(): array
             {
@@ -165,7 +160,15 @@ class CalendarsIndexTest extends TestCase
         };
         foreach ([true, false] as $pro) {
             foreach (['name-asc', 'type-desc', 'handle-asc', 'description-desc'] as $sort) {
-                $output = $twig->render('index', ['craft' => ['calendar' => ['pro' => $pro]], 'currentUser' => $user, 'calendars' => [$calendar], 'calendarType' => 'booking', 'sort' => $sort]);
+                $output = $twig->render('index', [
+                    'craft' => ['calendar' => ['pro' => $pro]],
+                    'calendars' => [$calendar],
+                    'manageableCalendars' => [7 => $calendar],
+                    'canCreateCalendars' => true,
+                    'canDeleteCalendars' => true,
+                    'calendarType' => 'booking',
+                    'sort' => $sort,
+                ]);
                 $dom = new \DOMDocument();
                 @$dom->loadHTML($output);
                 $xpath = new \DOMXPath($dom);
@@ -182,6 +185,31 @@ class CalendarsIndexTest extends TestCase
                 self::assertSame('asc' === $direction ? 'ascending' : 'descending', $ordered->getAttribute('aria-sort'));
                 self::assertSame($field.('asc' === $direction ? '-desc' : '-asc'), $xpath->query('button', $ordered)->item(0)->getAttribute('data-calendar-sort'));
             }
+        }
+
+        $calendar->icsHash = 'shared';
+        foreach ([
+            [false, false, false], [false, true, true],
+            [true, false, false], [true, false, true], [true, true, false], [true, true, true],
+        ] as [$manage, $create, $delete]) {
+            $output = $twig->render('index', [
+                'craft' => ['calendar' => ['pro' => true]],
+                'calendars' => [$calendar],
+                'manageableCalendars' => $manage ? [7 => $calendar] : [],
+                'canCreateCalendars' => $create,
+                'canDeleteCalendars' => $delete,
+                'calendarType' => 'all',
+                'sort' => 'name-asc',
+            ]);
+            $dom = new \DOMDocument();
+            @$dom->loadHTML($output);
+            $xpath = new \DOMXPath($dom);
+            self::assertSame((int) $manage, $xpath->query('//a[@href="calendar/calendars/room"]')->length);
+            self::assertSame((int) $manage, $xpath->query('//*[@data-ics-copy="https://example.test/feed.ics"]')->length);
+            self::assertSame((int) $manage, $xpath->query('//*[@data-ics-action="disable"]')->length);
+            self::assertSame((int) $create, $xpath->query('//a[@href="calendar/calendars/new"]')->length);
+            self::assertSame((int) ($manage && $create), $xpath->query('//a[@class="clone icon"]')->length);
+            self::assertSame((int) ($manage && $delete), $xpath->query('//a[@class="delete icon"]')->length);
         }
     }
 }

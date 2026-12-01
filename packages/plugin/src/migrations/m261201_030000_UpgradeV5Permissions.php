@@ -23,16 +23,18 @@ class m261201_030000_UpgradeV5Permissions extends Migration
 
         $projectConfig = \Craft::$app->getProjectConfig();
         foreach ($projectConfig->get(ProjectConfig::PATH_USER_GROUPS) ?? [] as $uid => $group) {
-            $changed = false;
+            $oldPermissions = $group['permissions'] ?? [];
             $groupPermissions = [];
 
-            foreach ($group['permissions'] ?? [] as $permission) {
+            foreach ($oldPermissions as $permission) {
                 $newPermission = $permissions[strtolower($permission)] ?? $permission;
                 $groupPermissions[$newPermission] = true;
-                $changed = $changed || $newPermission !== $permission;
+                foreach ($this->getPermissionParents($newPermission) as $parent) {
+                    $groupPermissions[$parent] = true;
+                }
             }
 
-            if ($changed) {
+            if (array_keys($groupPermissions) !== $oldPermissions) {
                 $projectConfig->set(ProjectConfig::PATH_USER_GROUPS.'.'.$uid.'.permissions', array_keys($groupPermissions));
             }
         }
@@ -59,7 +61,14 @@ class m261201_030000_UpgradeV5Permissions extends Migration
             return;
         }
 
-        $newPermissionId = $this->ensurePermissionId($newPermission);
+        foreach ([$newPermission, ...$this->getPermissionParents($newPermission)] as $permission) {
+            $this->assignUserPermission($userIds, $permission);
+        }
+    }
+
+    private function assignUserPermission(array $userIds, string $permission): void
+    {
+        $newPermissionId = $this->ensurePermissionId($permission);
         $assignedUserIds = (new Query())
             ->select(['userId'])
             ->from(Table::USERPERMISSIONS_USERS)
@@ -75,6 +84,29 @@ class m261201_030000_UpgradeV5Permissions extends Migration
         if ($insert) {
             $this->batchInsert(Table::USERPERMISSIONS_USERS, ['permissionId', 'userId'], $insert);
         }
+    }
+
+    private function getPermissionParents(string $permission): array
+    {
+        $parts = explode(':', strtolower($permission), 2);
+        if (!isset($parts[1])) {
+            return [];
+        }
+
+        $parents = match ($parts[0]) {
+            strtolower(Calendar::PERMISSION_CALENDARS_MANAGE_INDIVIDUAL) => [
+                Calendar::PERMISSION_CALENDARS_ACCESS, Calendar::PERMISSION_CALENDARS_MANAGE_INDIVIDUAL,
+            ],
+            strtolower(Calendar::PERMISSION_EVENTS_READ_INDIVIDUAL) => [
+                Calendar::PERMISSION_EVENTS_ACCESS, Calendar::PERMISSION_EVENTS_READ_INDIVIDUAL,
+            ],
+            strtolower(Calendar::PERMISSION_EVENTS_MANAGE_INDIVIDUAL) => [
+                Calendar::PERMISSION_EVENTS_ACCESS, Calendar::PERMISSION_EVENTS_MANAGE_INDIVIDUAL,
+            ],
+            default => [],
+        };
+
+        return array_map('strtolower', $parents);
     }
 
     private function ensurePermissionId(string $permission): int

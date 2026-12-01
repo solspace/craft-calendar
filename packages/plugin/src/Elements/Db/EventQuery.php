@@ -630,10 +630,6 @@ class EventQuery extends ElementQuery
                 )));
                 $this->subQuery->andWhere(Db::parseParam($calendar.'.[[uid]]', $allowedUids));
             }
-
-            if (!PermissionHelper::isAdmin() && Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
-                $this->subQuery->andWhere(["[[{$eventsAlias}.authorId]]" => \Craft::$app->user->id]);
-            }
         }
 
         return parent::beforePrepare();

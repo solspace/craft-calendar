@@ -39,6 +39,7 @@ class SettingsController extends BaseController
         $settings = $this->getSettingsService()->getSettingsModel();
         $isPro = Calendar::getInstance()->isPro();
         $defaultView = $settings->getCpDefaultView($isPro);
+        $allowAdminChanges = \Craft::$app->getConfig()->getGeneral()->allowAdminChanges;
 
         // Preserve the CP's selected site (if any) across the redirect.
         $siteParams = [];
@@ -54,11 +55,11 @@ class SettingsController extends BaseController
             return $this->redirect(UrlHelper::cpUrl('calendar/events', $siteParams));
         }
 
-        if (Calendar::VIEW_CALENDARS === $defaultView && PermissionHelper::canAccessCalendars()) {
+        if (Calendar::VIEW_CALENDARS === $defaultView && $allowAdminChanges && PermissionHelper::canAccessCalendars()) {
             return $this->redirect(UrlHelper::cpUrl('calendar/calendars', $siteParams));
         }
 
-        if ($settings->isCpFeatureEnabled('events', $isPro)) {
+        if ($settings->isCpFeatureEnabled('events', $isPro) && PermissionHelper::canAccessEvents()) {
             return $this->redirect(UrlHelper::cpUrl('calendar/overview', $siteParams));
         }
 
@@ -66,7 +67,6 @@ class SettingsController extends BaseController
             return $this->redirect(UrlHelper::cpUrl($settings->getBookingDefaultPath(), $siteParams));
         }
 
-        $allowAdminChanges = \Craft::$app->getConfig()->getGeneral()->allowAdminChanges;
         if ($allowAdminChanges && PermissionHelper::canAccessCalendars()) {
             return $this->redirect(UrlHelper::cpUrl('calendar/calendars', $siteParams));
         }
