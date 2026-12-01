@@ -2,11 +2,14 @@
 
 namespace Solspace\Tests\Unit\Calendar\Controllers;
 
+use craft\models\Site;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceList;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceProvider;
 use Solspace\Calendar\Controllers\ApiController;
 use Solspace\Calendar\Elements\Db\OccurrenceQuery;
+use Solspace\Calendar\Models\CalendarModel;
+use Solspace\Calendar\Models\CalendarSiteSettingsModel;
 use Solspace\Calendar\Models\SettingsModel;
 use Solspace\Calendar\Services\CalendarsService;
 use Solspace\Calendar\Services\SettingsService;
@@ -19,6 +22,41 @@ use yii\web\Response;
  */
 class ApiControllerTest extends TestCase
 {
+    public function testIcsTokensAreSpecificToTheirSiteAndCurrentSharingSecret(): void
+    {
+        $previousApp = \Craft::$app;
+        \Craft::$app = new class {
+            public function getConfig(): object
+            {
+                return new class {
+                    public function getGeneral(): object
+                    {
+                        return (object) ['securityKey' => 'test-site-security-key'];
+                    }
+                };
+            }
+        };
+
+        try {
+            $calendar = new CalendarModel(['uid' => 'cf53038a-fe15-4b3b-90f4-9f648d5d7c90', 'icsHash' => 'legacy-secret']);
+            $calendar->setSiteSettings([new CalendarSiteSettingsModel(['siteId' => 1]), new CalendarSiteSettingsModel(['siteId' => 2])]);
+            $firstSite = new Site(['id' => 1, 'uid' => 'first-site']);
+            $secondSite = new Site(['id' => 2, 'uid' => 'second-site']);
+            $firstToken = $calendar->getIcsToken($firstSite);
+            self::assertMatchesRegularExpression('/^[a-f0-9-]{36}\.[a-f0-9]{64}$/D', $firstToken);
+            self::assertSame($firstToken, $calendar->getIcsToken($firstSite));
+            self::assertNotSame($firstToken, $calendar->getIcsToken($secondSite));
+            self::assertNull($calendar->getIcsToken(new Site(['id' => 3, 'uid' => 'unsupported-site'])));
+
+            $calendar->regenerateIcsHash();
+            self::assertNotSame($firstToken, $calendar->getIcsToken($firstSite));
+            $calendar->icsHash = null;
+            self::assertNull($calendar->getIcsToken($firstSite));
+        } finally {
+            \Craft::$app = $previousApp;
+        }
+    }
+
     public function testCancelledVisibilityAppliesToControlPanelFeedsOnly(): void
     {
         $previousApp = \Craft::$app;

@@ -19,10 +19,10 @@ return [
     'demo/event/(?P<id>\d+)' => 'demo/event',
     'demo/event/(?P<id>\d+)/(?P<slug>[^\/]+)' => 'demo/event',
     'demo/events/(?P<year>\d{4})/(?P<month>\d{2})/(?P<day>\d{2})' => 'demo/events',
-    'demo/export/event/(?P<id>\d+)' => 'demo/export',
+    'demo/export/event/<id:\d+>' => ['template' => 'demo/export'],
     'demo/edit/event/(?P<id>\d+)' => 'demo/edit',
     'demo/edit/event/new' => 'demo/edit',
-    'demo/export/calendar/(?P<id>\d+)' => 'demo/export',
+    'demo/export/calendar/<id:\d+>' => ['template' => 'demo/export'],
     'demo/fullcalendar/(?P<slug>[^\/]+)/(?P<year>\d{4})/(?P<month>\d{2})/(?P<day>\d{2})' => 'demo/fullcalendar',
     'demo/resources/event.json' => 'demo/resources/event.json',
 ];

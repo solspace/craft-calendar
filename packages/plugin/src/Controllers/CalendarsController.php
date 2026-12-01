@@ -445,7 +445,7 @@ class CalendarsController extends BaseController
 
     /**
      * Enables the ICS hash for a given calendar
-     * Returns the "ics_hash" via ajax response.
+     * Returns the subscription URL via ajax response.
      *
      * @throws \Throwable
      * @throws BadRequestHttpException
@@ -453,6 +453,7 @@ class CalendarsController extends BaseController
      */
     public function actionEnableIcsSharing(): Response
     {
+        $this->requireCpRequest();
         Calendar::getInstance()->requirePro();
 
         $this->requirePostRequest();
@@ -471,14 +472,20 @@ class CalendarsController extends BaseController
             return $this->asFailure(Calendar::t('ICS feeds are available for Events calendars.'));
         }
 
-        if (null === $calendar->icsHash) {
+        $newShare = null === $calendar->icsHash;
+        if ($newShare) {
             $calendar->regenerateIcsHash();
-            if (!$this->getCalendarService()->saveCalendar($calendar)) {
-                return $this->asFailure(Calendar::t('Couldn’t update the ICS feed.'));
-            }
         }
 
-        return $this->asJson(['ics_hash' => $calendar->icsHash, 'feedUrl' => $calendar->getIcsUrl()]);
+        $feedUrl = $calendar->getIcsUrl();
+        if (null === $feedUrl) {
+            throw new ForbiddenHttpException();
+        }
+        if ($newShare && !$this->getCalendarService()->saveCalendar($calendar)) {
+            return $this->asFailure(Calendar::t('Couldn’t update the ICS feed.'));
+        }
+
+        return $this->asJson(['feedUrl' => $feedUrl]);
     }
 
     /**
@@ -491,6 +498,7 @@ class CalendarsController extends BaseController
      */
     public function actionDisableIcsSharing(): Response
     {
+        $this->requireCpRequest();
         Calendar::getInstance()->requirePro();
 
         $this->requirePostRequest();

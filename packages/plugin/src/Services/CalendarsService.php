@@ -48,7 +48,6 @@ class CalendarsService extends Component
         'titleTranslationKeyFormat',
         'descriptionFieldHandle',
         'locationFieldHandle',
-        'icsHash',
         'icsTimezone',
         'allowRepeatingEvents',
         'dateCreated',

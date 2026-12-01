@@ -6,6 +6,8 @@ use Solspace\Calendar\Elements\Db\EventQuery;
 
 abstract class AbstractExportCalendar implements ExportCalendarInterface
 {
+    public const MIME_TYPE = 'text/calendar; charset=utf-8';
+
     private ?EventQuery $eventQuery = null;
 
     private ?array $options = null;
@@ -24,23 +26,24 @@ abstract class AbstractExportCalendar implements ExportCalendarInterface
     {
         $exportString = $this->prepareStringForExport();
 
-        header('Content-Type: text/calendar; charset=utf-8');
-        header('Expires: 0');
-        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-        header('Pragma: public');
-        header('Content-Length: '.\strlen($exportString));
+        $response = \Craft::$app->getResponse();
+        $response->setNoCacheHeaders();
+        $filename = time().'.ics';
 
+        if ($shouldExit) {
+            \Craft::$app->end(0, $response->sendContentAsFile($exportString, $filename, [
+                'mimeType' => self::MIME_TYPE,
+                'inline' => !$asFileUpload,
+            ]));
+        }
+
+        $headers = $response->getHeaders();
+        $headers->set('Content-Type', self::MIME_TYPE);
         if ($asFileUpload) {
-            header('Content-Description: File Transfer');
-            header('Content-Disposition: attachment; filename="'.time().'.ics"');
-            header('Content-Transfer-Encoding: binary');
+            $headers->set('Content-Disposition', 'attachment; filename="'.$filename.'"');
         }
 
         echo $exportString;
-
-        if ($shouldExit) {
-            exit;
-        }
     }
 
     /**

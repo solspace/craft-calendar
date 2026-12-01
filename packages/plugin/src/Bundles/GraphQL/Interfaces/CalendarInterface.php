@@ -95,11 +95,6 @@ class CalendarInterface extends AbstractInterface
                 'type' => Type::string(),
                 'description' => "The calendar's location field handle",
             ],
-            'icsHash' => [
-                'name' => 'icsHash',
-                'type' => Type::string(),
-                'description' => "The calendar's ICS hash",
-            ],
             'icsTimezone' => [
                 'name' => 'icsTimezone',
                 'type' => Type::string(),

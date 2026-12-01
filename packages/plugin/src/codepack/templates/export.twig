@@ -1,22 +1,15 @@
-{% set segment1 = craft.app.request.segment(2) %}
-{% set segment2 = craft.app.request.segment(3) %}
-{% set segment3 = craft.app.request.segment(4) %}
+{%- set type = craft.app.request.segment(3) -%}
+{%- set id = craft.app.request.segment(4) -%}
+{%- if not (id matches '/^[1-9][0-9]*$/D') -%}
+    {%- exit 404 -%}
+{%- endif -%}
 
-{%- if segment2 == "event" -%}
-    {% set options = {
-        id: segment3
-    } %}
-{%- elseif segment2 == "calendar" -%}
-    {% set options = {
-        calendarId: segment3
-    } %}
-{% endif %}
+{%- if type == 'event' -%}
+    {%- set options = {id: id} -%}
+{%- elseif type == 'calendar' -%}
+    {%- set options = {calendarId: id} -%}
+{%- else -%}
+    {%- exit 404 -%}
+{%- endif -%}
 
-{%- set events = craft.calendar.events(options|merge({
-    rangeStart: "1 year ago",
-    rangeEnd: "5 years"
-})) -%}
-
-{% header "Content-Type: application/octet-stream" %}
-{% header "Content-Transfer-Encoding: binary" %}
-{{- craft.calendar.export(events) -}}
+{{- craft.calendar.export(craft.calendar.events(options)) -}}

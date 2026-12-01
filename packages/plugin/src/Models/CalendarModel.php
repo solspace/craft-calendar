@@ -7,8 +7,10 @@ use craft\base\Model;
 use craft\behaviors\FieldLayoutBehavior;
 use craft\fields\PlainText;
 use craft\helpers\ArrayHelper;
+use craft\helpers\Cp;
 use craft\helpers\UrlHelper;
 use craft\models\FieldLayout;
+use craft\models\Site;
 use craft\validators\HandleValidator;
 use craft\validators\UniqueValidator;
 use Solspace\Calendar\Calendar;
@@ -134,7 +136,7 @@ class CalendarModel extends Model implements \JsonSerializable
      */
     public function regenerateIcsHash(): string
     {
-        $hash = uniqid(sha1($this->id), true);
+        $hash = bin2hex(random_bytes(32));
 
         $this->icsHash = $hash;
 
@@ -164,15 +166,71 @@ class CalendarModel extends Model implements \JsonSerializable
 
     public function getIcsUrl(): ?string
     {
-        if (null === $this->icsHash) {
+        if (!$this->icsHash || $this->getIsScheduling()) {
             return null;
         }
 
-        $cpTrigger = \Craft::$app->config->general->cpTrigger;
+        $request = \Craft::$app->getRequest();
+        $sites = \Craft::$app->getSites();
+        $isCp = $request->getIsCpRequest();
+        $site = ($isCp && \Craft::$app->getIsMultiSite() ? Cp::requestedSite() : null) ?? $sites->getCurrentSite();
+        if ($isCp && \Craft::$app->getIsMultiSite()) {
+            $editableSiteIds = $sites->getEditableSiteIds();
+            if (!\in_array($site->id, $editableSiteIds, true) || !$this->getSiteSettingsForSite($site->id)) {
+                foreach ($sites->getAllSites(false) as $candidate) {
+                    if (\in_array($candidate->id, $editableSiteIds, true) && $this->getSiteSettingsForSite($candidate->id)) {
+                        $site = $candidate;
 
-        $url = UrlHelper::actionUrl('calendar/api/ics', ['hash' => $this->icsHash.'.ics']);
+                        break;
+                    }
+                }
+                if (!\in_array($site->id, $editableSiteIds, true)) {
+                    return null;
+                }
+            }
+        }
 
-        return str_replace($cpTrigger.'/', '', $url);
+        $token = $this->getIcsToken($site);
+        if (null === $token) {
+            return null;
+        }
+
+        $params = ['hash' => $token.'.ics'];
+        if (\Craft::$app->getIsMultiSite()) {
+            $params['site'] = $site->handle;
+        }
+
+        $action = 'calendar/api/ics';
+        $config = \Craft::$app->getConfig()->getGeneral();
+        $url = UrlHelper::actionUrl($action, $params);
+        $baseUrl = UrlHelper::stripQueryString($url);
+        $path = $config->actionTrigger.'/'.$action;
+        if ($config->pathParam && !$config->usePathInfo) {
+            $params = [$config->pathParam => $path] + $params;
+        } elseif ($config->cpTrigger && ($config->headlessMode || $request->getIsCpRequest())) {
+            $cpPath = '/'.$config->cpTrigger.'/'.$path;
+            if (str_ends_with($baseUrl, $cpPath)) {
+                $baseUrl = substr($baseUrl, 0, -\strlen($cpPath)).'/'.$path;
+            }
+        }
+
+        return UrlHelper::urlWithParams($baseUrl, $params);
+    }
+
+    public function getIcsToken(Site $site): ?string
+    {
+        if (!$this->uid || !$this->icsHash || $this->getIsScheduling() || !$this->getSiteSettingsForSite($site->id)) {
+            return null;
+        }
+
+        $key = \Craft::$app->getConfig()->getGeneral()->securityKey;
+        if ('' === $key) {
+            return null;
+        }
+
+        $signature = hash_hmac('sha256', "calendar-ics\0{$this->uid}\0{$site->uid}\0{$this->icsHash}", $key);
+
+        return $this->uid.'.'.$signature;
     }
 
     public function getIcsTimezone(): string

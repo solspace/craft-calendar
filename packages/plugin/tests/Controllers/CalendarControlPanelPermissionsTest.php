@@ -261,7 +261,7 @@ class CalendarControlPanelPermissionsTest extends TestCase
             $this->grant($grant, fromGroup: true);
         }
         $controller = $this->getMockBuilder(CalendarsController::class)->disableOriginalConstructor()
-            ->onlyMethods(['requirePostRequest'])->getMock()
+            ->onlyMethods(['requirePostRequest', 'requireCpRequest'])->getMock()
         ;
 
         $this->expectException(HttpException::class);

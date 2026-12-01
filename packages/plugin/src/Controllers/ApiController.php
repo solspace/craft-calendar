@@ -141,41 +141,47 @@ class ApiController extends BaseController
         return $this->createEvent(asDraft: true);
     }
 
-    public function actionIcs(): void
+    public function actionIcs(): Response
     {
         Calendar::getInstance()->requirePro();
 
-        $site = \Craft::$app->request->get('site', null);
-        $icsHash = \Craft::$app->request->get('hash', '');
-        $icsHash = str_replace('.ics', '', $icsHash);
+        $this->response->setNoCacheHeaders();
+        $hash = $this->request->getQueryParam('hash');
+        $siteHandle = $this->request->getQueryParam('site');
+        if (!\is_string($hash) || (null !== $siteHandle && !\is_string($siteHandle))) {
+            throw new NotFoundHttpException(Calendar::t('Page does not exist'));
+        }
 
-        $calendar = Calendar::getInstance()->calendars->getCalendarByIcsHash($icsHash);
-        if (!$calendar) {
+        $hash = str_ends_with($hash, '.ics') ? substr($hash, 0, -4) : $hash;
+        if (!preg_match('/^([a-f0-9-]{36})\.[a-f0-9]{64}$/Di', $hash, $matches)) {
+            throw new NotFoundHttpException(Calendar::t('Page does not exist'));
+        }
+
+        $sites = \Craft::$app->getSites();
+        $site = null === $siteHandle ? $sites->getCurrentSite() : $sites->getSiteByHandle($siteHandle);
+        $calendar = $this->getCalendarService()->getCalendarByUid($matches[1]);
+        $expected = $site && $calendar ? $calendar->getIcsToken($site) : null;
+        if (null === $expected || !hash_equals($expected, $hash)) {
             throw new NotFoundHttpException(Calendar::t('Page does not exist'));
         }
 
         $eventQuery = Event::find()
             ->setCalendarId($calendar->id)
-            ->site($site)
+            ->siteId($site->id)
+            ->status(Event::STATUS_LIVE)
         ;
 
-        $exporter = new ExportCalendarToIcs($eventQuery);
-        $exportString = $exporter->output();
-
-        header('Content-type: text/calendar; charset=utf-8');
-        header('Expires: 0');
-        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-        header('Pragma: public');
-        header('Content-Length: '.\strlen($exportString));
-        header('Content-Disposition: attachment; filename="'.$calendar->handle.'-'.time().'.ics"');
-
-        echo $exportString;
-
-        exit;
+        return $this->response->sendContentAsFile(
+            (new ExportCalendarToIcs($eventQuery))->output(),
+            $calendar->handle.'.ics',
+            ['mimeType' => ExportCalendarToIcs::MIME_TYPE],
+        );
     }
 
     private function createEvent(bool $asDraft = false): Response
     {
+        $this->requireCpRequest();
+        $this->requirePostRequest();
         $request = \Craft::$app->getRequest();
 
         $scenario = $asDraft ? Element::SCENARIO_ESSENTIALS : match ($request->headers->get('X-Scenario')) {

@@ -8,6 +8,7 @@
 - Update the Calendar Composer package and run `php craft up` on a development or staging copy. Craft migrates event schedules, calendar field layouts, existing permissions, and the default calendar view. Commit the updated Composer files and Project Config, then deploy them and run `php craft up` on each environment.
 - For GraphQL integrations that used `events(loadOccurrences: …)` to list individual dates, use the `occurrences` query. The legacy argument is still accepted, and `events` returns the event records.
 - Query `eventSeries` for the events in a split series. Existing custom fields named `series` keep their original name on the calendar's GraphQL event type.
+- Copy new ICS subscription URLs from Calendar after upgrading. Previous URLs expire, and each new URL is scoped to one site. Remove `icsHash` from GraphQL queries.
 - To roll back to Calendar 5, restore the database, Composer files, and Project Config together.
 
 ### Added
