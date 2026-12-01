@@ -8,25 +8,28 @@
     <div class="calendar-choice-cards{{ compact|default(false) ? ' is-compact' }}" role="{{ multiple ? 'group' : 'radiogroup' }}" aria-labelledby="{{ id }}-label" aria-describedby="{{ id }}-instructions">
         {% for choice in options %}
             {% set choiceId = id ~ '-' ~ loop.index %}
+            {% set hasHelp = choice.instructions is defined or choice.descriptor is defined or (choice.recommended ?? false) %}
             <label class="calendar-choice-card"{% if choice.feature is defined %} data-feature="{{ choice.feature }}"{% endif %}>
                 {% set checked = multiple ? choice.value in values : choice.value == value %}
-                <input type="{{ multiple ? 'checkbox' : 'radio' }}" name="{{ multiple ? name ~ '[]' : name }}" value="{{ choice.value }}"{{ checked ? ' checked' }}
-                       aria-labelledby="{{ choiceId }}-title" aria-describedby="{{ choiceId }}-help">
+                <input type="{{ multiple ? 'checkbox' : 'radio' }}" name="{{ multiple ? name ~ '[]' : name }}" value="{{ choice.value }}"{{ checked ? ' checked' }}{{ (choice.disabled ?? false) ? ' disabled' }}
+                       aria-labelledby="{{ choiceId }}-title"{% if hasHelp %} aria-describedby="{{ choiceId }}-help"{% endif %}>
                 <span class="choice-heading">
                     <span class="choice-icon" aria-hidden="true">
                         {{ iconSvg(choice.icon) }}
                     </span>
                     <span id="{{ choiceId }}-title">{{ choice.label }}</span>
                 </span>
-                <span id="{{ choiceId }}-help">
+                {% if hasHelp %}<span id="{{ choiceId }}-help">
                     {% if choice.descriptor is defined %}
                         <span class="choice-descriptor">{{ choice.descriptor }}</span>
                     {% endif %}
                     {% if choice.recommended ?? false %}
                         <span class="calendar-score-recommended">{{ 'Recommended'|t('calendar') }}</span>
                     {% endif %}
-                    <span class="choice-instructions">{{ choice.instructions }}</span>
-                </span>
+                    {% if choice.instructions is defined %}
+                        <span class="choice-instructions">{{ choice.instructions }}</span>
+                    {% endif %}
+                </span>{% endif %}
             </label>
         {% endfor %}
     </div>

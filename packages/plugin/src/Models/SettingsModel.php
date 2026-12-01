@@ -140,8 +140,10 @@ class SettingsModel extends Model
     ];
 
     private static array $eventDurations = [
+        15 => 15,
         30 => 30,
         60 => 60,
+        90 => 90,
         120 => 120,
     ];
 

@@ -12,7 +12,7 @@
         {{ csrfInput() }}
 
 
-        {{ forms.selectField({
+        {{ forms.buttonGroupField({
             first: true,
             label: "Default Event Duration (Minutes)"|t('calendar'),
             instructions: "New timed events end this many minutes after their start time by default."|t('calendar'),
@@ -23,9 +23,10 @@
             errors: settings.getErrors('eventDuration')
         }) }}
 
-        {{ forms.selectField({
+        {{ forms.buttonGroupField({
             label: "Time Picker Interval (Minutes)"|t('calendar'),
             instructions: "Set the number of minutes between options in the Start Time and End Time pickers."|t('calendar'),
+            id: 'timeInterval',
             name: 'settings[timeInterval]',
             options: settings.timeIntervals,
             value: settings.timeInterval,
@@ -41,12 +42,12 @@
             errors: settings.getErrors('allDay')
         }) }}
 
-        {{ forms.selectField({
+        {{ forms.buttonGroupField({
             label: "Late-Night Event Cutoff (Hours)"|t('calendar'),
             instructions: "Keep events that cross midnight on the previous day when they end within this many hours after midnight. For example, 5 means 5:00 AM. Event dates are unchanged."|t('calendar'),
             id: 'overlapThreshold',
             name: 'settings[overlapThreshold]',
-            options: settings.overlapThresholds,
+            options: settings.overlapThresholds|map((label, value) => {label: label ~ '', value: value}),
             value: settings.overlapThreshold,
             errors: settings.getErrors('overlapThreshold')
         }) }}

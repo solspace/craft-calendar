@@ -27,15 +27,23 @@
             errors: settings.getErrors('enabledCalendarViews'),
         }) }}
 
-        {{ forms.selectField({
+        {% set enabledViews = settings.getEnabledCalendarViews() %}
+        {% set tabIcons = {day: 'calendar-day', week: 'calendar-week', month: 'calendar-days', year: 'calendar', agenda: 'list-ul'} %}
+        {% include 'calendar/_components/_choice-cards' with {
             label: "Default Calendar Tab"|t('calendar'),
             instructions: "Choose which enabled tab opens on the Events page. Links to a hidden tab open this tab instead."|t('calendar'),
             id: 'defaultCalendarView',
             name: 'settings[defaultCalendarView]',
-            value: settings.defaultCalendarView,
-            options: calendarTabs,
+            value: settings.getDefaultCalendarView(),
+            compact: true,
+            options: calendarTabs|map((label, tab) => {
+                value: tab,
+                label: label,
+                icon: tabIcons[tab],
+                disabled: tab not in enabledViews,
+            }),
             errors: settings.getErrors('defaultCalendarView'),
-        }) }}
+        } only %}
 
         {{ forms.lightswitchField({
             label: "Show Disabled Events"|t('calendar'),
@@ -78,14 +86,18 @@
 {% js %}
     (() => {
         const tabs = document.getElementById('enabledCalendarViews');
-        const defaultTab = document.getElementById('defaultCalendarView');
+        const defaultTabs = [...document.querySelectorAll('#defaultCalendarView-field input[type="radio"]')];
         const updateDefaultTab = () => {
-            const enabled = Array.from(tabs.querySelectorAll('input[type="checkbox"]:checked'), input => input.value);
-            for (const option of defaultTab.options) {
-                option.disabled = !enabled.includes(option.value);
+            const enabled = new Set(Array.from(tabs.querySelectorAll('input[type="checkbox"]:checked'), input => input.value));
+            for (const option of defaultTabs) {
+                option.disabled = !enabled.has(option.value);
             }
-            if (enabled.length && !enabled.includes(defaultTab.value)) {
-                defaultTab.value = enabled.includes('month') ? 'month' : enabled[0];
+            const available = defaultTabs.filter(option => !option.disabled);
+            const selected = available.find(option => option.checked)
+                ?? available.find(option => option.value === 'month')
+                ?? available[0];
+            if (selected) {
+                selected.checked = true;
             }
         };
         tabs.addEventListener('change', updateDefaultTab);
