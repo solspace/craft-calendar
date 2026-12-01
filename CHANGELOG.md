@@ -2,164 +2,49 @@
 
 ## 6.0.0 - Unreleased
 
-### Upgrading from Calendar 5 on Craft 5
-
-- Calendar 6 requires Craft 5.12.3 or later and PHP 8.2 or later. Apply any pending Craft Project Config changes before upgrading Calendar. Back up the database and keep a copy of the Calendar 5 Composer files and Project Config.
-- Update the Calendar Composer package and run `php craft up` on a development or staging copy. Craft migrates event schedules, calendar field layouts, existing permissions, and the default calendar view. Commit the updated Composer files and Project Config, then deploy them and run `php craft up` on each environment.
-- For GraphQL integrations that used `events(loadOccurrences: …)` to list individual dates, use the `occurrences` query. The legacy argument is still accepted, and `events` returns the event records.
-- Query `eventSeries` for the events in a split series. Existing custom fields named `series` keep their original name on the calendar's GraphQL event type.
-- Copy new ICS subscription URLs from Calendar after upgrading. Previous URLs expire, and each new URL is scoped to one site. Remove `icsHash` from GraphQL queries.
-- To roll back to Calendar 5, restore the database, Composer files, and Project Config together.
+> [!IMPORTANT]
+> **Upgrading from Calendar 5?** Calendar 6 requires Craft 5.12.3 or later and PHP 8.2 or later. Before you upgrade, back up your database, Composer files, and Project Config. The upgrade migrates event schedules, field layouts, and permissions.
+>
+> If you use GraphQL, switch from `events(loadOccurrences: …)` to `occurrences` for individual dates, use `eventSeries` for split series, and remove `icsHash` from your queries.
+>
+> Existing ICS subscription links expire when you upgrade. Copy the new site-specific links from Calendar and replace them wherever you use them.
+>
+> Follow the Calendar 6 upgrade guide for the full instructions.
 
 ### Added
-- Added six Craft dashboard widgets for Calendar Pro bookings: Booking Requests, Today’s Bookings, Upcoming Bookings, Availability at a Glance, Recent Booking Activity, and Booking Overview.
-- Added an optional availability meter to Booking Overview showing how much staff-bookable time remains this week.
-- Added authenticated MCP tools on Craft 5.12 and later for calendar setup, event and custom-field authoring, recurring schedule edits, occurrence changes, booking operations, resource rules, and notification previews. Booking customer details stay out of MCP results, including Craft’s generic search.
-- Added separate booking view, create, details-edit, reschedule, status, delete, and restore permissions globally and per scheduling calendar, enforced throughout the control panel and native element lifecycle while retaining existing full-access grants.
-- Added independent Admin and Requester email switches and triggers for booking submission, confirmation, decline, cancellation, return to Requested, rescheduling, and restoration.
-- Added an optional pending booking request count to the main Calendar navigation item, respecting staff access and updating after request moderation.
-- Added a display-timezone picker to the booking Schedule, offering manageable resource timezones and the staff timezone, with automatic defaults and selections preserved through filtering and navigation.
-- Added singular and plural booking resource labels under Settings → Bookings, replacing Calendar/Calendars in booking filters, table headings, editor/review forms, and Schedule layout choices.
-- Added a Requests moderation queue as the first Bookings submenu item, with a pending count, automatic filters, availability warnings, native review slideouts, alternate times, and Undo/Redo. Requests can also be the default Bookings subpage.
-- Added a checked-by-default Include booked time slots option to the control-panel booking editor, showing occupied slots as disabled and allowing staff to hide them.
-- Added booking configuration, status counts, per-calendar availability checks, and notification/CAPTCHA details to Diagnostics and its support report.
-- Added a Bookings settings page for the booking label, default subpage, and default Schedule layout.
-- Added a setting for the default booking Schedule layout, with Combined selected for fresh installs and By Calendar available.
-- Added amber warnings for unavailable booking requests in the list and schedule, with links to the editor and automatic updates after status changes.
-- Added per-audience From Email, From Name, Reply-To Email, CC, and BCC settings for booking notifications.
-- Added a setting to open either the Bookings list or Schedule from the Bookings navigation item.
-- Added an All Calendars checkbox picker to the Bookings list, with multiple calendar selections preserved through sorting and pagination.
-- Added separate Admin and Requester booking notification templates with editable Twig subjects, HTML email bodies, and sample previews.
-- Added an All Calendars checkbox picker to booking schedules, with separate resource columns and availability shading in Day and Week views.
-- Added an All, Events, and Scheduling type filter to the Calendars list, defaulting to All.
-- Added a Bookings Label setting to customize the booking list title, navigation, breadcrumbs, and Default Page option.
-- Added a native Set status menu for selected bookings, with per-booking availability checks and failure reporting.
-- Added Booking Defaults settings for the initial rules, approval, staff notification email, and weekly opening hours of new scheduling calendars.
-- Added booking checkboxes with page selection, bulk Move to Trash and Restore actions, and a compact Craft-style view dropdown with icons.
-- Added optional Cloudflare Turnstile, hCaptcha, and reCAPTCHA v2 spam protection for public booking forms, with environment-variable keys and server-side verification.
-- Added booking deletion through Craft’s element lifecycle, a Trash view with restoration, and availability checks when restoring bookings.
-- Added separate Booking Time, Submitted, and Last Updated columns to the Bookings list, with sorting for each timestamp.
-- Added a sort dropdown and clickable column headings to the Bookings list, with sorting preserved through filters and pagination.
-- Added a public booking demo in Bootstrap and Tailwind, with light/dark themes, a resource chooser, and a reusable `bookingForm()` helper with framework and theme options.
-- Added automatically saved booking status dropdowns to the Bookings list.
-- Added Undo and Redo controls to the booking schedule for saved drag moves.
-- Added booking creation from available times in the schedule, with availability checks and a native Craft sidebar for booking navigation.
-- Added the linked user and timestamp of the latest booking status change, with separate labels for customer requests and automatic confirmations.
-- Added Scheduling calendars with weekly availability, holiday exceptions, booking rules, guest requests, and a dedicated Bookings area with approval and schedule views.
-- Added repeating event presets to quick creation in the control panel calendar, with weekday repeats, end dates or occurrence limits, and a summary. Repeat settings carry through to the full event editor.
-- Added a calendar selector on the event editor with a field-mapping slideout. Similar fields are preselected, unmapped content is flagged, and event and occurrence changes move together within a draft.
-- Added an optional **Expiry Date** for events, with Live, Pending, and Expired statuses like Craft entries.
-- Added optional **overlap warnings** for scheduling conflicts within a calendar, with live checks in event editors and conflict indicators in control panel calendar views.
-- Added a **Diagnostics** page with system and compatibility checks, timezone details, Calendar configuration and event statistics, and a copyable support report.
-- Added **Tailwind CSS 4** demo templates alongside the upgraded **Bootstrap 5.3** templates, with a framework selector and Light, Dark, and Auto color modes.
-- Added hourly **Grid views** for Week and Day, including side-by-side positioning for overlapping events and an Agenda/Grid switcher. Grid is the default view.
-- Added editing of single occurrences of repeating events: their own title and custom field values, their own times, a custom slug, or cancelling them. Everything an occurrence doesn't change keeps following its event. Edit occurrences from the control panel calendar or from the event editor's **Schedule Preview** and **Edited occurrences** lists.
-- Added **This and following** for changing a repeating event from one occurrence onward. The event is split into a series: the part from that occurrence keeps the event's ID, URL and relations, and the earlier occurrences become a new event with their changes. The parts of a series can't overlap, so a draft started before its event was split can't bring the earlier occurrences back.
-- Added a code and a slug to every occurrence, so single occurrences can be linked to and looked up.
-- Added `occurrence.content`, which returns an occurrence's own title and field values where it changes them and the event's everywhere else, along with `recurrenceId`, `code`, `slug`, `cancelled`, `isEdited` and `duration` on occurrences.
-- Added the `recurrenceId`, `code`, `slug`, `cancelled`, `search` and `relatedTo` parameters to occurrence queries, and the `seriesId` parameter and `event.series` to events.
-- Added edited occurrences and series to GraphQL.
-- Added `OccurrencesService` and `SeriesService` for editing occurrences and series from PHP.
+
+- Added **Booking calendars** in Calendar Pro for guest and staff bookings, with weekly availability, exceptions, booking rules, and approval workflows. The Bookings area includes a request queue for reviewing or proposing alternate times and a schedule for creating and rescheduling bookings.
+- Added global and per-calendar booking permissions, bulk status changes, and a Trash view with restoration. Calendar Pro includes six booking dashboard widgets for requests, upcoming bookings, activity, and availability.
+- Added customizable staff and requester booking emails, with separate templates and triggers. Public booking forms support optional Turnstile, hCaptcha, or reCAPTCHA and can be rendered with the reusable `bookingForm()` helper.
+- Added **Custom Occurrences** to edit or cancel one date in a repeating event. Use **This and following** to split the series from a selected date while keeping the original event’s ID, URL, and relations on the later portion.
+- Added occurrence links and content overrides to Twig and GraphQL, with stable codes and slugs, series queries, and PHP services for editing occurrences and series.
+- Added native Craft drafts for events and an event editor workflow for moving an event to another calendar with custom field mapping.
+- Added an optional event expiry date and overlap warnings, plus repeat presets for quick event creation.
+- Added hourly grids as the default Week and Day views. Overlapping events appear side by side, and Agenda view is available as an alternative.
+- Added SolspaceAI for creating and updating events and calendars in Calendar Pro, plus authenticated MCP tools for event, calendar, and booking workflows.
+- Added a Diagnostics page with compatibility checks, event and booking details, and a copyable support report.
 
 ### Changed
-- Simplified the Feed Me mapping screen for Calendar events. It shows supported match fields, explains date and status defaults, and keeps separately mapped recurrence settings under Advanced recurrence.
-- Raised the minimum Craft CMS version to 5.12.3 so Composer can install the patched Twig, Symfony, and WebAuthn dependencies. PHP 8.2 remains required.
-- Collapsed Booking Calendar Details by default on the Diagnostics page, matching Event Calendar Details.
-- Clarified global, calendar-specific, and full-access booking permissions with native help notes in Craft's permission settings.
-- Aligned alternate time slots in booking request reviews into an equal-width, responsive grid with consistent spacing and centered time labels.
-- Grouped settings navigation into Events, Bookings, and Tools, clarified Event Views and Booking Settings labels, and moved event overlap warnings and author restrictions from General to Event Settings.
-- Removed the booking schedule’s status explanation and moved its interaction hint below the grid.
-- Styled request moderation Undo/Redo messages as compact informational banners.
-- Made request moderation banners identify the customer and the resulting booking status, including Undo/Redo.
-- Refined request review slide-outs with a compact customer header, request summary cards, and clearer notes, fields, and availability sections.
-- Moved request review availability controls above notes and fields, and grouped actions in the slide-out footer alongside Cancel and Confirm Booking.
-- Hid the request review’s “Choose another time” button while its time picker is expanded.
-- Added animated booking drop previews, faded original positions, and a confirmation modal before rescheduling from the Schedule view.
-- Removed the redundant Bookings sort dropdown and aligned the Calendars list with Craft's native toolbar, table headings, and column sorting.
-- Restored the Requested status banner's original colors and aligned the separate availability warning icon with its heading.
-- Changed booking diagnostics to an expanded table with one row per calendar, and excluded scheduling calendars from the event diagnostics table.
-- Refined booking warning icon spacing, highlighted unavailable requests in the Bookings list, and matched warning colors across booking views.
-- Ordered booking opening-hour defaults, saved schedules, and weekday menus from Sunday through Saturday.
-- Shortened booking list timezones to date-aware abbreviations beside the time range, and adopted Craft's native sortable table headings.
-- Aligned the Bookings list with Craft's native index layout, with filters and New booking in the page toolbar and a single table pane.
 
-- Changed new-booking hover and keyboard-focus previews to Craft’s blue selection colors.
-- Display friendly, localized timezone names in booking editors, schedules, and public forms, with date-specific abbreviations and precise timezone tooltips.
-- Warn when a booking request’s original time is no longer available, requiring staff to select an available alternative before saving or confirming it.
-
-- Removed plus signs from available schedule times, retaining the booking preview on hover and keyboard focus.
-- Tidied booking notification settings with aligned sender fields, compact CC/BCC help, and a variable reference beside the template editor.
-- Renamed the Bookings area’s Booking Fields page to Fields.
-- Made Combined the default booking schedule layout, with shared day columns, calendar colors and names, a native available-calendar chooser, and overflow lists for dense bookings. By Calendar remains available.
-- Arranged scheduling availability, booking rules, and booking requests in responsive columns, including Booking Defaults settings.
-- Refined the booking schedule calendar picker with native Craft checkbox and color controls, aligned rows, and full-row hover targets.
-- Set fresh-install booking defaults to 60-minute bookings and start increments, no gap, 24 hours’ notice, and a 60-day booking window, with overlaps disabled.
-- Renamed Overview to Events and the element listing to Event List throughout control-panel navigation, page titles, breadcrumbs, and settings.
-- Matched booking row selection and the footer action menu to native Craft element lists.
-- Replaced browser booking-deletion confirmations with a shared Craft-style modal in the list and editor.
-- Disabled calendar type changes when events or bookings exist, with an explanation covering items in Trash and guidance for empty calendars.
-- Added a compact relative timestamp beside the booking status selector, refreshing while the editor is open.
-- Reduced availability calculation overhead and batched the search for the next available booking time.
-- Made booking list filters, customer search, and schedule controls update results automatically.
-- Refined the Bookings list with native Craft controls, status dots, and cleaner table spacing.
-- Made booking slot previews span the booking duration and refined the status banner and controls.
-- Made booking statuses more prominent with colored banners and icons.
-- Refined the occurrence editor with clearer headings, compact scheduling controls, consistent conflict warnings, and a separate reset area.
-- Simplified Schedule Preview rows with date-only labels and hover details, subtle markers for edited occurrences, and a wider preview column.
-- Expanded the event schedule preview with counts of additional and excluded dates, edited and cancelled occurrences, edits off schedule, and split-series date ranges.
-- Made the publishing calendar clearer on the create/edit event page with a color indicator beside its name and a calendar breadcrumb linking to its events.
-- Clarified labels and descriptions in **General Settings**, **Event Settings**, **Guest Access**, and calendar creation and editing, including site settings, event titles, and ICS exports.
-- Refreshed the Month, Week, Day, Upcoming Events, Calendars, and event detail demos with more consistent navigation, responsive layouts, calendar color accents, and expandable sidebars.
-- Improved the Create Event demo with clearer date, time, and recurrence controls.
-- Updated the custom **FullCalendar** integration demo with refined event styling and dialogs, plus links to FullCalendar and its v6 documentation.
-- Moving, resizing, cancelling or deleting one occurrence in the control panel calendar now changes that occurrence instead of adding excluded and additional dates to its event.
-- Changing an event's schedule now keeps edited occurrences with their dates. When every occurrence moves the same distance, the changes move with them. Otherwise, changes to a date the schedule no longer has are kept but hidden, and the event editor shows which dates are affected before the change is saved.
-- ICS exports now include edited and cancelled occurrences, write additional dates as `RDATE` lines instead of separate events, and write excluded dates and end dates in the same time format as the event's start.
-- The demo templates now show each occurrence's own title and fields, link to occurrences by slug, and show cancelled occurrences.
-- Repeating events without an end now list their occurrences up to ten years ahead.
-- Occurrence queries can only be ordered by occurrence columns and field handles.
+- Calendar saves recurring occurrences separately. Moving or resizing a single date edits that occurrence. When a repeat rule changes, Schedule Preview shows which occurrence edits are affected. Repeating events without an end are available up to ten years ahead.
+- ICS exports include edited and cancelled occurrences and use `RDATE` for additional dates.
+- Refreshed the demo templates with Tailwind CSS 4 and Bootstrap 5.3, light and dark themes, and updated FullCalendar, event, and booking examples.
+- Renamed **Overview** to **Events** and the element index to **Event List**. Settings are grouped under Events, Bookings, and Tools.
+- Simplified Feed Me mapping for Calendar events, with clearer match fields and defaults and a separate section for advanced recurrence.
 
 ### Fixed
-- Fixed Calendar Events field previews, preserved the saved order of legacy relations, and applied GraphQL calendar permissions before paginating related events.
-- Restored date-range filtering on event queries, using rescheduled times and excluding cancelled occurrences.
-- Fixed offset-only pagination when occurrence queries are ordered by title or a custom field.
-- Fixed “Save as a new event” losing edits made just before creating the copy.
-- Fixed Feed Me imports of all-day and recurring Calendar events, including existing feeds with separate recurrence fields. Invalid import targets and missing match values now produce actionable errors.
-- Feed Me skips ambiguous event matches. When the import strategy deletes or disables missing events, a row error stops the feed before that cleanup runs.
-- Feed Me rejects invalid recurrence dates and preserves the event’s enabled status when a mapped value is blank and there is no default.
-- Fixed the first site-specific edit to a recurring occurrence copying translated titles and field values to other sites.
-- Fixed booking opening hours and exception times reversing AM and PM when PHP and ICU use different timezone data.
-- Fixed event read access leaking beyond per-calendar grants through the parent Access Events permission, public calendar settings, and native control-panel queries.
-- Fixed settings-save requests bypassing the control-panel and `allowAdminChanges` restrictions.
-- Fixed the booking move confirmation timezone sentence to use the grid’s resolved timezone name instead of duplicated dropdown text.
-- Fixed notification template previews showing an error after rendering successfully because the response was missing its success flag.
-- Clarified the booking Schedule display timezone and listed configured resource timezones in its tooltip. Selected resources sharing a timezone now use it automatically; mixed zones use the staff display timezone. Hour labels retain the correct local clock.
-- Fixed the request review Confirm Booking button reverting to Craft’s red primary color, with distinct darker blue hover and pressed states.
-- Fixed stale selected calendar indicators in request review menus, using native Craft menu rows and keeping selection, labels, colors, and resets in sync after the menu moves outside the form.
-- Fixed booking schedules starting on Monday instead of respecting Calendar’s first day of week setting and Craft user preferences.
-- Fixed false unsaved-change warnings when leaving an unchanged booking editor or after deleting a booking.
-- Fixed restored bookings bypassing conflict checks, booking notifications escaping rolled-back changes, and concurrent guest requests bypassing the booking rate limit.
-- Fixed Craft's paragraph styles overriding the booking status details spacing and restored native styling on the schedule view dropdown.
-- Fixed booking status autosave failing when Craft initialized its dropdowns after the page's status handler.
-- Fixed booking notification failures hiding the underlying mail transport error in Queue Manager.
-- Fixed missing control panel translations and completed Latvian translation and date-picker coverage.
-- Fixed the event editor’s schedule preview showing original dates for moved occurrences. It now shows edited dates, titles, and times while keeping occurrence actions tied to the correct scheduled occurrence.
-- Fixed hovering over another event replacing the quick creation form and leaving its unsaved event stuck on the calendar.
-- Fixed control panel date and time formats ignoring the user's formatting locale.
-- Improved demo accessibility and navigation consistency, including event labels, dropdown controls, focus states, recurring event links, and calendar filters in the mini calendar.
-- Fixed multi-day all-day events showing a day short in the control panel calendar and in ICS exports.
-- Fixed dragging a repeating event in the control panel calendar on multi-site installs moving the whole event to the dropped date.
-- Fixed all-day events created in the control panel calendar ending a day late.
-- Fixed resizing a repeating event from its start leaving its excluded and additional dates where they were.
+
+- Restored event date-range filtering using actual occurrence dates and excluding cancellations. Preserved the saved order of existing Calendar Events relations and corrected their previews.
+- Improved Feed Me imports of all-day and recurring events. Imports skip ambiguous matches and halt cleanup of absent events when a row fails validation.
+- Fixed **Save as a new event** losing unsaved changes. Corrected all-day date ranges in the control panel and ICS exports.
+- Fixed control-panel date and time formats that ignored the user’s formatting locale.
 
 ### Security
-- Reserved event templates and field layouts for Craft administrators, and bound layout updates to the owning calendar.
-- Required write access to every affected site for shared event changes and deletes, including GraphQL saves and publishing.
-- Restricted event feeds to calendars the viewer can read and enforced site edit permissions on front-end event mutations.
-- Capped recurrence work during validation and occurrence generation. Existing schedules above the limit must be simplified before they can be regenerated.
-- Moved ICS sharing to site-scoped signed URLs and removed the sharing credential from GraphQL.
-- Fixed a SQL injection vulnerability in GraphQL calendar ordering.
-- Updated Vite, Vitest, React Router, and vulnerable transitive JavaScript dependencies.
+
+- Enforced calendar and site permissions on existing event feeds and front-end event edits. Changes to shared events require edit access to all affected sites.
+- Restricted event templates and field layouts to Craft administrators and enforced Craft’s `allowAdminChanges` setting when saving plugin settings.
+- Switched ICS subscriptions to signed, site-scoped links and removed the sharing credential from GraphQL.
+- Restricted GraphQL calendar ordering to supported columns to prevent SQL injection.
 
 ## 5.0.31 - 2026-08-31
 
