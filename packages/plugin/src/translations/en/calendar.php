@@ -805,13 +805,17 @@ return [
     'Choose the page that opens when you click Calendar in the control panel navigation.' => 'Choose the page that opens when you click Calendar in the control panel navigation.',
 
     // Event settings
-    'Default Event Duration (Minutes)' => 'Default Event Duration (Minutes)',
-    'New timed events end this many minutes after their start time by default.' => 'New timed events end this many minutes after their start time by default.',
-    'Time Picker Interval (Minutes)' => 'Time Picker Interval (Minutes)',
-    'Set the number of minutes between options in the Start Time and End Time pickers.' => 'Set the number of minutes between options in the Start Time and End Time pickers.',
+    'Sets the default length of new timed events.' => 'Sets the default length of new timed events.',
+    'Time Picker Interval' => 'Time Picker Interval',
+    'Spacing between options in the Start Time and End Time pickers.' => 'Spacing between options in the Start Time and End Time pickers.',
     'Create new events with All Day enabled by default. You can change this for each event.' => 'Create new events with All Day enabled by default. You can change this for each event.',
-    'Late-Night Event Cutoff (Hours)' => 'Late-Night Event Cutoff (Hours)',
-    'Keep events that cross midnight on the previous day when they end within this many hours after midnight. For example, 5 means 5:00 AM. Event dates are unchanged.' => 'Keep events that cross midnight on the previous day when they end within this many hours after midnight. For example, 5 means 5:00 AM. Event dates are unchanged.',
+    'Late-Night Event Cutoff' => 'Late-Night Event Cutoff',
+    'Show events that cross midnight on the previous day if they end by this cutoff.' => 'Show events that cross midnight on the previous day if they end by this cutoff.',
+    'See one day’s schedule.' => 'See one day’s schedule.',
+    'See seven days side by side.' => 'See seven days side by side.',
+    'See the full month in a grid.' => 'See the full month in a grid.',
+    'See the year at a glance.' => 'See the year at a glance.',
+    'See upcoming events in a list.' => 'See upcoming events in a list.',
 
     // Guest access settings
     'Allow Guest Event Submissions' => 'Allow Guest Event Submissions',

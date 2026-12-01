@@ -29,6 +29,13 @@
 
         {% set enabledViews = settings.getEnabledCalendarViews() %}
         {% set tabIcons = {day: 'calendar-day', week: 'calendar-week', month: 'calendar-days', year: 'calendar', agenda: 'list-ul'} %}
+        {% set tabDescriptions = {
+            day: 'See one day’s schedule.'|t('calendar'),
+            week: 'See seven days side by side.'|t('calendar'),
+            month: 'See the full month in a grid.'|t('calendar'),
+            year: 'See the year at a glance.'|t('calendar'),
+            agenda: 'See upcoming events in a list.'|t('calendar'),
+        } %}
         {% include 'calendar/_components/_choice-cards' with {
             label: "Default Calendar Tab"|t('calendar'),
             instructions: "Choose which enabled tab opens on the Events page. Links to a hidden tab open this tab instead."|t('calendar'),
@@ -40,6 +47,7 @@
                 value: tab,
                 label: label,
                 icon: tabIcons[tab],
+                instructions: tabDescriptions[tab],
                 disabled: tab not in enabledViews,
             }),
             errors: settings.getErrors('defaultCalendarView'),

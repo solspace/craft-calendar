@@ -807,13 +807,17 @@ return [
     'Choose the page that opens when you click Calendar in the control panel navigation.' => 'Scegli la pagina che si apre facendo clic su Calendar nella navigazione del pannello di controllo.',
 
     // Event settings
-    'Default Event Duration (Minutes)' => 'Durata predefinita degli eventi (minuti)',
-    'New timed events end this many minutes after their start time by default.' => 'I nuovi eventi con orario terminano per impostazione predefinita questo numero di minuti dopo l\'ora di inizio.',
-    'Time Picker Interval (Minutes)' => 'Intervallo del selettore di ora (minuti)',
-    'Set the number of minutes between options in the Start Time and End Time pickers.' => 'Imposta il numero di minuti tra le opzioni dei selettori dell\'ora di inizio e di fine.',
+    'Sets the default length of new timed events.' => 'Imposta la durata predefinita dei nuovi eventi con orario.',
+    'Time Picker Interval' => 'Intervallo del selettore di ora',
+    'Spacing between options in the Start Time and End Time pickers.' => 'Distanza tra le opzioni dei selettori dell’ora di inizio e di fine.',
     'Create new events with All Day enabled by default. You can change this for each event.' => 'Crea nuovi eventi con Tutto il giorno attivato per impostazione predefinita. Puoi modificare questa scelta per ogni evento.',
-    'Late-Night Event Cutoff (Hours)' => 'Soglia degli eventi notturni (ore)',
-    'Keep events that cross midnight on the previous day when they end within this many hours after midnight. For example, 5 means 5:00 AM. Event dates are unchanged.' => 'Mantieni nel giorno precedente gli eventi che oltrepassano la mezzanotte se terminano entro questo numero di ore dopo mezzanotte. Ad esempio, 5 significa le 05:00. Le date degli eventi restano invariate.',
+    'Late-Night Event Cutoff' => 'Soglia degli eventi notturni',
+    'Show events that cross midnight on the previous day if they end by this cutoff.' => 'Mostra nel giorno precedente gli eventi che oltrepassano la mezzanotte se terminano entro questa soglia.',
+    'See one day’s schedule.' => 'Visualizza il programma di un giorno.',
+    'See seven days side by side.' => 'Visualizza sette giorni affiancati.',
+    'See the full month in a grid.' => 'Visualizza tutto il mese in una griglia.',
+    'See the year at a glance.' => 'Visualizza l’anno a colpo d’occhio.',
+    'See upcoming events in a list.' => 'Visualizza un elenco dei prossimi eventi.',
 
     // Guest access settings
     'Allow Guest Event Submissions' => 'Consentire agli ospiti di inviare eventi',

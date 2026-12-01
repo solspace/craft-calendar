@@ -807,13 +807,17 @@ return [
     'Choose the page that opens when you click Calendar in the control panel navigation.' => 'Kies de pagina die wordt geopend wanneer je op Calendar in de navigatie van het controlepaneel klikt.',
 
     // Event settings
-    'Default Event Duration (Minutes)' => 'Standaardduur van evenementen (minuten)',
-    'New timed events end this many minutes after their start time by default.' => 'Nieuwe evenementen met een tijdstip eindigen standaard dit aantal minuten na hun begintijd.',
-    'Time Picker Interval (Minutes)' => 'Interval van de tijdkiezer (minuten)',
-    'Set the number of minutes between options in the Start Time and End Time pickers.' => 'Stel het aantal minuten tussen de opties in de kiezers voor begin- en eindtijd in.',
+    'Sets the default length of new timed events.' => 'Stelt de standaardduur van nieuwe evenementen met een tijdstip in.',
+    'Time Picker Interval' => 'Interval van de tijdkiezer',
+    'Spacing between options in the Start Time and End Time pickers.' => 'Afstand tussen de opties in de kiezers voor begin- en eindtijd.',
     'Create new events with All Day enabled by default. You can change this for each event.' => 'Maak nieuwe evenementen standaard aan met Hele dag ingeschakeld. Je kunt dit voor elk evenement wijzigen.',
-    'Late-Night Event Cutoff (Hours)' => 'Grens voor nachtelijke evenementen (uren)',
-    'Keep events that cross midnight on the previous day when they end within this many hours after midnight. For example, 5 means 5:00 AM. Event dates are unchanged.' => 'Toon evenementen die over middernacht heen lopen op de vorige dag als ze binnen dit aantal uren na middernacht eindigen. Bijvoorbeeld: 5 betekent 05:00 uur. De datums van evenementen blijven ongewijzigd.',
+    'Late-Night Event Cutoff' => 'Grens voor nachtelijke evenementen',
+    'Show events that cross midnight on the previous day if they end by this cutoff.' => 'Toont evenementen die over middernacht heen lopen op de vorige dag als ze uiterlijk op dit tijdstip eindigen.',
+    'See one day’s schedule.' => 'Bekijk het programma voor één dag.',
+    'See seven days side by side.' => 'Bekijk zeven dagen naast elkaar.',
+    'See the full month in a grid.' => 'Bekijk de hele maand in een raster.',
+    'See the year at a glance.' => 'Bekijk het jaar in één oogopslag.',
+    'See upcoming events in a list.' => 'Bekijk komende evenementen in een lijst.',
 
     // Guest access settings
     'Allow Guest Event Submissions' => 'Evenementinzendingen van gasten toestaan',

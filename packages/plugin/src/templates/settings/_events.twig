@@ -2,6 +2,21 @@
 
 {% import "_includes/forms" as forms %}
 
+{% macro unitButtonField(config, unit) %}
+    {% import "_includes/forms" as forms %}
+    {% set unitId = config.id ~ '-unit' %}
+    {% set input %}
+        <div class="calendar-setting-with-unit">
+            {{ forms.buttonGroup(config|merge({
+                labelledBy: config.id ~ '-label',
+                containerAttributes: {aria: {describedby: config.id ~ '-instructions ' ~ unitId}},
+            })) }}
+            <span id="{{ unitId }}">{{ unit }}</span>
+        </div>
+    {% endset %}
+    {{ forms.field(config|merge({fieldset: true}), input) }}
+{% endmacro %}
+
 {% set title = "Event Settings"|t("calendar") %}
 
 {% block content %}
@@ -12,26 +27,26 @@
         {{ csrfInput() }}
 
 
-        {{ forms.buttonGroupField({
+        {{ _self.unitButtonField({
             first: true,
-            label: "Default Event Duration (Minutes)"|t('calendar'),
-            instructions: "New timed events end this many minutes after their start time by default."|t('calendar'),
+            label: "Default Event Duration"|t('calendar'),
+            instructions: "Sets the default length of new timed events."|t('calendar'),
             id: 'eventDuration',
             name: 'settings[eventDuration]',
             options: settings.eventDurations,
             value: settings.eventDuration,
             errors: settings.getErrors('eventDuration')
-        }) }}
+        }, 'minutes'|t('app')) }}
 
-        {{ forms.buttonGroupField({
-            label: "Time Picker Interval (Minutes)"|t('calendar'),
-            instructions: "Set the number of minutes between options in the Start Time and End Time pickers."|t('calendar'),
+        {{ _self.unitButtonField({
+            label: "Time Picker Interval"|t('calendar'),
+            instructions: "Spacing between options in the Start Time and End Time pickers."|t('calendar'),
             id: 'timeInterval',
             name: 'settings[timeInterval]',
             options: settings.timeIntervals,
             value: settings.timeInterval,
             errors: settings.getErrors('timeInterval')
-        }) }}
+        }, 'minutes'|t('app')) }}
 
         {{ forms.lightswitchField({
             label: 'All-Day Events By Default'|t('calendar'),
@@ -42,15 +57,15 @@
             errors: settings.getErrors('allDay')
         }) }}
 
-        {{ forms.buttonGroupField({
-            label: "Late-Night Event Cutoff (Hours)"|t('calendar'),
-            instructions: "Keep events that cross midnight on the previous day when they end within this many hours after midnight. For example, 5 means 5:00 AM. Event dates are unchanged."|t('calendar'),
+        {{ _self.unitButtonField({
+            label: "Late-Night Event Cutoff"|t('calendar'),
+            instructions: "Show events that cross midnight on the previous day if they end by this cutoff."|t('calendar'),
             id: 'overlapThreshold',
             name: 'settings[overlapThreshold]',
             options: settings.overlapThresholds|map((label, value) => {label: label ~ '', value: value}),
             value: settings.overlapThreshold,
             errors: settings.getErrors('overlapThreshold')
-        }) }}
+        }, 'hours'|t('app')) }}
 
         {{ forms.lightswitchField({
             label: "Show Overlap Warnings"|t('calendar'),
@@ -73,3 +88,12 @@
     </form>
 
 {% endblock %}
+
+{% css %}
+    .calendar-setting-with-unit {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+{% endcss %}
