@@ -4,7 +4,7 @@
 {% set bookingDefaults = true %}
 {% set schedulingPrefix = 'settings[bookingDefaults]' %}
 {% block content %}
-    <form class="calendar-scheduling-settings" action="" method="post" accept-charset="UTF-8">
+    <div class="calendar-scheduling-settings">
         {{ actionInput('calendar/settings/save-settings') }}
         {{ redirectInput('calendar/settings/booking-defaults') }}
         {{ csrfInput() }}
@@ -13,7 +13,7 @@
         {{ forms.errorList(settings.getErrors('bookingDefaults')) }}
         {% include 'calendar/calendars/_weekly-hours' %}
         {% include 'calendar/calendars/_booking-rules' %}
-    </form>
+    </div>
     {% js %}
     {% include 'calendar/calendars/_scheduling-pickers-js' %}
     {% endjs %}

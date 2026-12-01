@@ -47,10 +47,10 @@ class BookingRulesPreviewTest extends TestCase
         $rules->increment = 120;
         $example = BookingRulesPreview::build($rules, $now)['example'];
         self::assertSame([
-            '2025-11-30T09:00:00-06:00', '2025-11-30T11:00:00-06:00',
+            '2025-11-30T09:00:00-06:00', '2025-11-30T09:00:00-06:00', '2025-11-30T11:00:00-06:00',
             '2025-11-30T13:00:00-06:00', '2025-11-30T15:00:00-06:00',
         ], array_column($example['bookings'], 'start'));
-        self::assertSame([null, null, null, null], array_column($example['bookings'], 'firstOfferedStart'));
+        self::assertSame([null, null, null, null, null], array_column($example['bookings'], 'firstOfferedStart'));
 
         $rules->increment = 30;
         $rules->allowOverlap = false;
@@ -58,6 +58,27 @@ class BookingRulesPreviewTest extends TestCase
         $example = BookingRulesPreview::build($rules, $now)['example'];
         self::assertSame('2025-11-30T12:00:00-06:00', $example['bookings'][2]['start']);
         self::assertNull($example['bookings'][0]['gapEnd']);
+    }
+
+    public function testOverlapIsVisibleWhenDurationAndSpacingMatch(): void
+    {
+        $now = new \DateTimeImmutable('2025-11-30T08:00:00-06:00');
+        $rules = new SchedulingSettings([
+            'timezone' => 'America/Winnipeg',
+            'duration' => 60,
+            'increment' => 60,
+            'allowOverlap' => true,
+        ]);
+
+        $bookings = BookingRulesPreview::build($rules, $now)['example']['bookings'];
+        self::assertCount(8, $bookings);
+        self::assertSame('2025-11-30T09:00:00-06:00', $bookings[0]['start']);
+        self::assertSame('2025-11-30T10:00:00-06:00', $bookings[0]['end']);
+        self::assertSame($bookings[0], $bookings[1]);
+
+        $rules->allowOverlap = false;
+        $bookings = BookingRulesPreview::build($rules, $now)['example']['bookings'];
+        self::assertGreaterThanOrEqual($bookings[0]['end'], $bookings[1]['start']);
     }
 
     public function testOverlappingExamplesUseAtMostThreeLanesAndIgnoreTheSavedGap(): void

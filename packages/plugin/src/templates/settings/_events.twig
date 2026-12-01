@@ -11,7 +11,7 @@
                 labelledBy: config.id ~ '-label',
                 containerAttributes: {aria: {describedby: config.id ~ '-instructions ' ~ unitId}},
             })) }}
-            <span id="{{ unitId }}" class="light">{{ unit }}</span>
+            <span id="{{ unitId }}" class="light calendar-setting-unit">{{ unit }}</span>
         </div>
     {% endset %}
     {{ forms.field(config|merge({fieldset: true}), input) }}
@@ -91,9 +91,25 @@
 
 {% css %}
     .calendar-setting-with-unit {
+        display: inline-flex;
+        max-inline-size: 100%;
+    }
+
+    .calendar-setting-with-unit .btngroup > .btn:last-child {
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+    }
+
+    .calendar-setting-unit {
         display: flex;
-        flex-wrap: wrap;
+        flex: none;
         align-items: center;
-        gap: 8px;
+        padding-inline: 8px;
+        border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+        border-inline-start-color: transparent;
+        border-start-end-radius: var(--radius-lg);
+        border-end-end-radius: var(--radius-lg);
+        font-size: 0.75rem;
+        line-height: 1.25rem;
     }
 {% endcss %}

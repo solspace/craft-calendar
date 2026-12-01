@@ -58,6 +58,10 @@ class BookingRulesPreview
                 }
             }
 
+            if ($rules->allowOverlap) {
+                $bookings = self::includeOverlap($bookings);
+            }
+
             $example = [
                 'opens' => $day->modify(self::OPEN)->format(\DATE_ATOM),
                 'closes' => $day->modify(self::CLOSE)->format(\DATE_ATOM),
@@ -77,6 +81,18 @@ class BookingRulesPreview
             'example' => $example,
             'overlaps' => $rules->allowOverlap,
         ];
+    }
+
+    private static function includeOverlap(array $bookings): array
+    {
+        foreach (\array_slice($bookings, 1) as $index => $booking) {
+            if (new \DateTimeImmutable($booking['start']) < new \DateTimeImmutable($bookings[$index]['end'])) {
+                return $bookings;
+            }
+        }
+
+        // Two guests can book the same offered slot, even if adjacent slots don't overlap.
+        return [$bookings[0], ...\array_slice($bookings, 0, self::OVERLAPPING_BOOKING_LIMIT - 1)];
     }
 
     private static function sampleBookings(array $settings, \DateTimeImmutable $day, array $slot, \DateTimeImmutable $now, int $limit, int $leaveOpenAfter = 0, array $delays = []): array

@@ -1,4 +1,4 @@
-.calendar-scheduling-settings { container-type:inline-size; }
+.calendar-scheduling-settings { container:calendar-scheduling / inline-size; }
 .calendar-booking-fields-notice {
     display:flex;
     align-items:flex-start;
@@ -126,6 +126,8 @@ body .selectize-dropdown.calendar-scheduling-dropdown .option {
     display:flex;
     align-items:center;
     min-block-size:34px;
+}
+.calendar-scheduling-grid:not([data-booking-rule-fields]) > .lightswitch-field > .input {
     margin-block-start:0;
 }
 .calendar-optional-rule {
@@ -172,14 +174,16 @@ body .selectize-dropdown.calendar-scheduling-dropdown .option {
 }
 .calendar-scheduling-date .datewrapper { inline-size:min(16em,100%); }
 .calendar-scheduling-grid .text, .calendar-scheduling-grid .select { max-width:100%; }
-@container (min-width:680px) {
-    .calendar-scheduling-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@container calendar-scheduling (min-width:680px) {
+    .calendar-scheduling-grid:not([data-booking-rule-fields]) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 .calendar-booking-rules { display:grid; gap:24px; margin-block:24px; align-items:start; max-inline-size:100rem; }
 .calendar-booking-rules > h2,
 .calendar-booking-rules > .calendar-scheduling-grid { margin:0; }
 .calendar-booking-preview {
+    --preview-booking-bg:var(--bg-success);
+    --preview-booking-fg:var(--fg-success);
     --preview-wait-bg:var(--bg-warning, #fef3c7);
     --preview-wait-border:var(--border-warning, #fcd34d);
     --preview-gap-stripe:color-mix(in srgb, var(--text-color) 25%, var(--pane-bg));
@@ -190,6 +194,13 @@ body .selectize-dropdown.calendar-scheduling-dropdown .option {
     border:1px solid var(--border-hairline, var(--gray-200));
     border-radius:var(--medium-border-radius, 6px);
     background:var(--secondary-pane-bg, var(--gray-050));
+}
+:root[data-dark-mode="dark"] .calendar-booking-preview {
+    --preview-booking-bg:color-mix(in srgb, var(--preview-booking-fg) 20%, var(--pane-bg));
+    --preview-wait-bg:color-mix(in srgb, var(--fg-warning) 24%, var(--pane-bg));
+    --preview-wait-border:color-mix(in srgb, var(--fg-warning) 75%, var(--pane-bg));
+    --preview-gap-stripe:color-mix(in srgb, var(--text-color) 33%, var(--pane-bg));
+    --preview-gap-fill:color-mix(in srgb, var(--text-color) 10%, var(--pane-bg));
 }
 .calendar-booking-preview h3 { margin:0 0 4px; }
 .calendar-booking-preview h4 {
@@ -275,9 +286,9 @@ body .selectize-dropdown.calendar-scheduling-dropdown .option {
     align-items:center;
     overflow:hidden;
     padding-inline:5px;
-    border-inline-start:2px solid var(--fg-success);
-    background:var(--bg-success);
-    color:var(--fg-success);
+    border-inline-start:2px solid var(--preview-booking-fg);
+    background:var(--preview-booking-bg);
+    color:var(--preview-booking-fg);
     font-size:clamp(10px, 8.8cqi, 12px);
     font-weight:600;
     line-height:1.15;
@@ -295,8 +306,8 @@ body .selectize-dropdown.calendar-scheduling-dropdown .option {
     inline-size:9px;
     block-size:9px;
     border-radius:2px;
-    background:var(--bg-success);
-    border:1px solid var(--fg-success);
+    background:var(--preview-booking-bg);
+    border:1px solid var(--preview-booking-fg);
 }
 .calendar-preview-key [data-preview-wait-key]::before {
     background:var(--preview-wait-bg);
@@ -320,10 +331,10 @@ body .selectize-dropdown.calendar-scheduling-dropdown .option {
 }
 .calendar-preview-window dt { font-weight:600; }
 .calendar-preview-window dd { margin:2px 0 0; }
-@container (min-width:1040px) {
+@container calendar-scheduling (min-width:720px) {
     .calendar-booking-rules {
-        grid-template-columns:minmax(0, 2fr) minmax(0, 1fr);
-        grid-template-rows:auto 1fr;
+        grid-template-columns:minmax(0, 1fr) minmax(0, .85fr);
+        grid-template-rows:auto minmax(0, 1fr);
         grid-template-areas:
             "heading preview"
             "fields preview";
@@ -331,4 +342,8 @@ body .selectize-dropdown.calendar-scheduling-dropdown .option {
     .calendar-booking-rules > h2 { grid-area:heading; }
     .calendar-booking-rules > .calendar-scheduling-grid { grid-area:fields; }
     .calendar-booking-rules > .calendar-booking-preview { grid-area:preview; }
+}
+@container calendar-scheduling (min-width:1040px) {
+    .calendar-booking-rules { grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); }
+    .calendar-booking-rules > .calendar-scheduling-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
