@@ -239,6 +239,17 @@ class SettingsModel extends Model
         };
     }
 
+    public static function migrateDefaultView(array $settings): array
+    {
+        $view = $settings['defaultView'] ?? null;
+        if (\in_array($view, ['day', 'week', 'month'], true)) {
+            $settings['defaultView'] = Calendar::VIEW_OVERVIEW;
+            $settings['defaultCalendarView'] ??= $view;
+        }
+
+        return $settings;
+    }
+
     public function getBookingDefaultPath(): string
     {
         return match ($this->defaultBookingView) {

@@ -5,35 +5,35 @@ namespace Solspace\Calendar\migrations;
 use craft\db\Migration;
 use craft\db\Query;
 use craft\db\Table;
+use craft\services\ProjectConfig;
 use Solspace\Calendar\Calendar;
+use Solspace\Calendar\Records\CalendarRecord;
 
-class m260714_000000_MigratePermissionIds extends Migration
+class m261201_030000_UpgradeV5Permissions extends Migration
 {
     public function safeUp(): bool
     {
         $permissions = $this->getPermissionMap();
 
         foreach ($permissions as $oldPermission => $newPermission) {
-            $this->migrateUserPermission($oldPermission, $newPermission);
+            if ($oldPermission !== $newPermission) {
+                $this->migrateUserPermission($oldPermission, $newPermission);
+            }
         }
 
         $projectConfig = \Craft::$app->getProjectConfig();
-        foreach ($projectConfig->get('users.groups') ?? [] as $uid => $group) {
+        foreach ($projectConfig->get(ProjectConfig::PATH_USER_GROUPS) ?? [] as $uid => $group) {
             $changed = false;
             $groupPermissions = [];
 
             foreach ($group['permissions'] ?? [] as $permission) {
-                $permission = strtolower($permission);
-                if (isset($permissions[$permission])) {
-                    $groupPermissions[$permissions[$permission]] = true;
-                    $changed = true;
-                } else {
-                    $groupPermissions[$permission] = true;
-                }
+                $newPermission = $permissions[strtolower($permission)] ?? $permission;
+                $groupPermissions[$newPermission] = true;
+                $changed = $changed || $newPermission !== $permission;
             }
 
             if ($changed) {
-                $projectConfig->set("users.groups.{$uid}.permissions", array_keys($groupPermissions));
+                $projectConfig->set(ProjectConfig::PATH_USER_GROUPS.'.'.$uid.'.permissions', array_keys($groupPermissions));
             }
         }
 
@@ -42,8 +42,6 @@ class m260714_000000_MigratePermissionIds extends Migration
 
     public function safeDown(): bool
     {
-        echo "m260714_000000_MigratePermissionIds cannot be reverted.\n";
-
         return false;
     }
 
@@ -94,7 +92,12 @@ class m260714_000000_MigratePermissionIds extends Migration
 
         $this->insert(Table::USERPERMISSIONS, ['name' => $permission]);
 
-        return (int) $this->db->getLastInsertID(Table::USERPERMISSIONS);
+        return (int) (new Query())
+            ->select(['id'])
+            ->from(Table::USERPERMISSIONS)
+            ->where(['name' => $permission])
+            ->scalar($this->db)
+        ;
     }
 
     private function getPermissionMap(): array
@@ -112,12 +115,13 @@ class m260714_000000_MigratePermissionIds extends Migration
             strtolower(Calendar::LEGACY_PERMISSION_EVENTS_FOR_ALL) => strtolower(Calendar::PERMISSION_EVENTS_MANAGE),
         ];
 
-        foreach (Calendar::getInstance()->calendars->getAllCalendars() as $calendar) {
+        $calendars = (new Query())->select(['id', 'uid'])->from(CalendarRecord::TABLE)->each(100, $this->db);
+        foreach ($calendars as ['id' => $id, 'uid' => $uid]) {
             $permissions += [
-                strtolower(Calendar::LEGACY_PERMISSION_EDIT_CALENDARS_INDIVIDUAL.':'.$calendar->uid) => strtolower(Calendar::PERMISSION_CALENDARS_MANAGE_INDIVIDUAL.':'.$calendar->uid),
-                strtolower(Calendar::LEGACY_PERMISSION_EVENTS_READ_INDIVIDUAL.':'.$calendar->uid) => strtolower(Calendar::PERMISSION_EVENTS_READ_INDIVIDUAL.':'.$calendar->uid),
-                strtolower(Calendar::LEGACY_PERMISSION_EVENTS_FOR.':'.$calendar->uid) => strtolower(Calendar::PERMISSION_EVENTS_MANAGE_INDIVIDUAL.':'.$calendar->uid),
-                strtolower(Calendar::LEGACY_PERMISSION_EVENTS_FOR.':'.$calendar->id) => strtolower(Calendar::PERMISSION_EVENTS_MANAGE_INDIVIDUAL.':'.$calendar->uid),
+                strtolower(Calendar::LEGACY_PERMISSION_EDIT_CALENDARS_INDIVIDUAL.':'.$uid) => strtolower(Calendar::PERMISSION_CALENDARS_MANAGE_INDIVIDUAL.':'.$uid),
+                strtolower(Calendar::LEGACY_PERMISSION_EVENTS_READ_INDIVIDUAL.':'.$uid) => strtolower(Calendar::PERMISSION_EVENTS_READ_INDIVIDUAL.':'.$uid),
+                strtolower(Calendar::LEGACY_PERMISSION_EVENTS_FOR.':'.$uid) => strtolower(Calendar::PERMISSION_EVENTS_MANAGE_INDIVIDUAL.':'.$uid),
+                strtolower(Calendar::LEGACY_PERMISSION_EVENTS_FOR.':'.$id) => strtolower(Calendar::PERMISSION_EVENTS_MANAGE_INDIVIDUAL.':'.$uid),
             ];
         }
 

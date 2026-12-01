@@ -9,6 +9,7 @@ class Table
     private array $fields = [];
     private array $indexes = [];
     private array $foreignKeys = [];
+    private array $primaryKey = [];
 
     public function __construct(
         private string $name,
@@ -38,6 +39,13 @@ class Table
     public function addField(string $name, ColumnSchemaBuilder $definition): self
     {
         $this->fields[] = new Field($name, $definition);
+
+        return $this;
+    }
+
+    public function setPrimaryKey(string ...$columns): self
+    {
+        $this->primaryKey = $columns;
 
         return $this;
     }
@@ -76,6 +84,10 @@ class Table
 
         foreach ($this->fields as $field) {
             $data[$field->getName()] = $field->getDefinition();
+        }
+
+        if ($this->primaryKey) {
+            $data[] = 'PRIMARY KEY ([['.implode(']], [[', $this->primaryKey).']])';
         }
 
         return $data;

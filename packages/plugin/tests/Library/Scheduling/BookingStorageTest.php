@@ -13,7 +13,6 @@ use Solspace\Calendar\Controllers\BookingsController;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
 use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
-use Solspace\Calendar\migrations\m261011_020000_HardenBookings;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Models\SettingsModel;
@@ -86,11 +85,12 @@ class BookingStorageTest extends TestCase
             'id' => 'integer PRIMARY KEY', 'calendarId' => 'integer', 'startDate' => 'datetime', 'endDate' => 'datetime',
             'customerName' => 'string', 'customerEmail' => 'string', 'notes' => 'text', 'bookingStatus' => 'string', 'buffer' => 'integer',
             'statusChangedAt' => 'datetime', 'statusChangedById' => 'integer', 'statusChangedByName' => 'string', 'statusChangeSource' => 'string',
+            'notificationUid' => 'string', 'dateCreated' => 'datetime', 'dateUpdated' => 'datetime', 'uid' => 'string',
+        ])->execute();
+        $this->db->createCommand()->createTable('calendar_booking_rate_limits', [
+            'id' => 'varchar(64) PRIMARY KEY', 'attempts' => 'integer NOT NULL DEFAULT 0', 'expiresAt' => 'datetime',
             'dateCreated' => 'datetime', 'dateUpdated' => 'datetime', 'uid' => 'string',
         ])->execute();
-        $migration = new m261011_020000_HardenBookings(['db' => $this->db, 'compact' => true]);
-        $migration->safeUp();
-        $migration->safeUp();
         $calendar = new CalendarModel(['id' => 1, 'name' => 'Room', 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC']]);
         $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
         $calendars = $this->createMock(CalendarsService::class);

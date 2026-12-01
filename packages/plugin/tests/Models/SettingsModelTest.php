@@ -13,6 +13,22 @@ use Solspace\Calendar\Models\SettingsModel;
  */
 class SettingsModelTest extends TestCase
 {
+    public function testLegacyDefaultViewMigratesToTheCalendarOverviewAndKeepsItsLayout(): void
+    {
+        self::assertSame(
+            ['defaultView' => Calendar::VIEW_OVERVIEW, 'pluginName' => 'Events', 'defaultCalendarView' => 'week'],
+            SettingsModel::migrateDefaultView(['defaultView' => 'week', 'pluginName' => 'Events']),
+        );
+        self::assertSame(
+            ['defaultView' => Calendar::VIEW_OVERVIEW, 'defaultCalendarView' => 'day'],
+            SettingsModel::migrateDefaultView(['defaultView' => 'month', 'defaultCalendarView' => 'day']),
+        );
+        self::assertSame(
+            ['defaultView' => Calendar::VIEW_EVENTS],
+            SettingsModel::migrateDefaultView(['defaultView' => Calendar::VIEW_EVENTS]),
+        );
+    }
+
     public function testPendingRequestBadgeIsOptionalAndSurvivesSettingsRoundTrip(): void
     {
         $settings = new SettingsModel();

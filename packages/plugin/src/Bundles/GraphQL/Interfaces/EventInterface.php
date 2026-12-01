@@ -6,6 +6,7 @@ use craft\gql\types\DateTime;
 use GraphQL\Type\Definition\Type;
 use Solspace\Calendar\Bundles\GraphQL\Types\EventType;
 use Solspace\Calendar\Bundles\GraphQL\Types\Generators\EventGenerator;
+use Solspace\Calendar\Calendar;
 
 class EventInterface extends AbstractInterface
 {
@@ -88,8 +89,8 @@ class EventInterface extends AbstractInterface
                         'type' => Type::int(),
                         'description' => 'Shared by the events that changing an event from one occurrence onward split it into. Null for an event that was never split.',
                     ],
-                    'series' => [
-                        'name' => 'series',
+                    'eventSeries' => [
+                        'name' => 'eventSeries',
                         'type' => Type::listOf(self::getType()),
                         'description' => "Every event in the event's series, in order of their start. An event that was never split is a series of one.",
                     ],
@@ -217,5 +218,23 @@ class EventInterface extends AbstractInterface
             ),
             self::getName()
         );
+    }
+
+    protected static function getConditionalFields(): array
+    {
+        foreach (Calendar::getInstance()->calendars->getAllCalendars() as $calendar) {
+            if ($calendar->getFieldLayout()?->getFieldByHandle('series')) {
+                return [];
+            }
+        }
+
+        return [
+            'series' => [
+                'name' => 'series',
+                'type' => Type::listOf(self::getType()),
+                'description' => "The events in this event's series.",
+                'deprecationReason' => 'Use eventSeries, which is also available on calendars with a custom series field.',
+            ],
+        ];
     }
 }

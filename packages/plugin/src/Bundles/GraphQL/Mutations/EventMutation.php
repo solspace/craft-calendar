@@ -22,6 +22,9 @@ class EventMutation extends Mutation
         $publishDraftMutations = false;
 
         foreach (Calendar::getInstance()->calendars->getAllCalendars() as $calendar) {
+            if ($calendar->getIsScheduling()) {
+                continue;
+            }
             $canSaveEvents = GqlPermissions::canSaveAllEvents() || GqlPermissions::canSaveEventsInCalendar($calendar->uid);
 
             if (

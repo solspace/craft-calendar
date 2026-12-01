@@ -8,7 +8,6 @@ use craft\events\ConfigEvent;
 use craft\helpers\Db;
 use craft\helpers\Json;
 use craft\helpers\ProjectConfig as ProjectConfigHelper;
-use craft\helpers\StringHelper;
 use craft\models\FieldLayout;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Booking;
@@ -147,7 +146,7 @@ class CalendarProjectConfig implements BundleInterface
         if (!empty($data['tabs'])) {
             $layout = FieldLayout::createFromConfig($data);
             $layout->id = Db::idByUid(Table::FIELDLAYOUTS, $uid);
-            $layout->uid = StringHelper::UUID();
+            $layout->uid = $uid;
             $layout->type = Event::class;
 
             \Craft::$app->getFields()->saveLayout($layout);

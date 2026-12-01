@@ -3,8 +3,8 @@
 namespace Solspace\Calendar\Bundles\GraphQL\Resolvers;
 
 use craft\base\ElementInterface;
+use craft\elements\ElementCollection;
 use craft\gql\base\ElementResolver;
-use Illuminate\Support\Collection;
 use Solspace\Calendar\Bundles\GraphQL\GqlPermissions;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Db\EventQuery;
@@ -16,11 +16,15 @@ class EventResolver extends ElementResolver
 {
     public static function prepareQuery(mixed $source, array $arguments, ?string $fieldName = null): mixed
     {
+        if (!GqlPermissions::matchesRequestedSites($arguments)) {
+            return Event::find()->id([]);
+        }
+
         $arguments = self::applyCalendarPermissions($arguments);
 
         if ($source instanceof CalendarModel) {
             if (false === $arguments) {
-                return new Collection();
+                return Event::find()->id([]);
             }
 
             $arguments['calendarId'] = $source->id;
@@ -31,9 +35,13 @@ class EventResolver extends ElementResolver
                 \Craft::configure($value, $arguments);
             }
 
-            return self::applyCalendarPermissionsToValue($value);
+            $value = self::applyCalendarPermissionsToValue($value);
+
+            return $value instanceof EventQuery || $value instanceof ElementCollection
+                ? $value
+                : ElementCollection::make($value ?? []);
         } elseif (false === $arguments) {
-            return new Collection();
+            return Event::find()->id([]);
         }
 
         return Calendar::getInstance()->events->getEventQuery($arguments);
@@ -48,7 +56,7 @@ class EventResolver extends ElementResolver
 
         if ($value instanceof EventQuery) {
             if ([] === $calendarUids) {
-                return new Collection();
+                return $value->id([]);
             }
 
             if (\is_array($calendarUids)) {
@@ -62,19 +70,21 @@ class EventResolver extends ElementResolver
             return [];
         }
 
-        if (\is_array($value) && \is_array($calendarUids)) {
-            return array_values(array_filter(
-                $value,
-                static function ($event) use ($calendarUids) {
-                    if (!$event instanceof Event) {
-                        return false;
-                    }
-
-                    $calendar = $event->getCalendar();
-
-                    return $calendar && \in_array($calendar->uid, $calendarUids, true);
+        if (\is_array($calendarUids)) {
+            $allowed = static function ($event) use ($calendarUids): bool {
+                if (!$event instanceof Event) {
+                    return false;
                 }
-            ));
+
+                return \in_array($event->getCalendar()->uid, $calendarUids, true);
+            };
+
+            if ($value instanceof ElementCollection) {
+                return $value->filter($allowed)->values();
+            }
+            if (\is_array($value)) {
+                return array_values(array_filter($value, $allowed));
+            }
         }
 
         return $value;

@@ -90,6 +90,11 @@ class OccurrenceInterface extends AbstractInterface
                         'type' => Type::boolean(),
                         'description' => 'Whether the occurrence spans more than one day',
                     ],
+                    'duration' => [
+                        'name' => 'duration',
+                        'type' => DurationInterface::getType(),
+                        'description' => 'The duration of this occurrence',
+                    ],
                     'cancelled' => [
                         'name' => 'cancelled',
                         'type' => Type::boolean(),

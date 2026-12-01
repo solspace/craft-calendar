@@ -5,6 +5,7 @@ namespace Solspace\Tests\Unit\Calendar\Elements\Db;
 use Carbon\Carbon;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Elements\Db\EventQuery;
+use Symfony\Component\PropertyAccess\PropertyAccessor;
 
 /**
  * @internal
@@ -13,6 +14,16 @@ use Solspace\Calendar\Elements\Db\EventQuery;
  */
 class EventQueryTest extends TestCase
 {
+    public function testLegacyOccurrenceArgumentCanStillBeAppliedToAnEventQuery(): void
+    {
+        $query = $this->makeQuery();
+        $accessor = new PropertyAccessor();
+
+        self::assertTrue($accessor->isWritable($query, 'loadOccurrences'));
+        $accessor->setValue($query, 'loadOccurrences', true);
+        self::assertSame($query, \Craft::configure($query, ['loadOccurrences' => 'next']));
+    }
+
     public function testCarbon(): void
     {
         $query = $this->makeQuery();

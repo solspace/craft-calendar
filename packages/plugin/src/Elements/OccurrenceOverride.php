@@ -527,16 +527,23 @@ class OccurrenceOverride extends Element implements NestedElementInterface
      */
     private function mirrorSharedOverrides(self $source): void
     {
-        $keys = $this->overriddenFields;
+        // Craft clones the source when it creates a site variant. A duplicate of an
+        // existing variant already carries that site's own values and override flags.
+        $newSiteFromSource = $this->isNewForSite && $this->duplicateOf?->siteId !== $this->siteId;
+        $keys = $newSiteFromSource ? [] : $this->overriddenFields;
 
         if ($this->getTitleTranslationKey() === $source->getTitleTranslationKey()) {
             $keys = self::withKey($keys, self::TITLE, \in_array(self::TITLE, $source->overriddenFields, true));
+        } elseif ($newSiteFromSource) {
+            $this->title = null;
         }
 
         foreach ($this->getFieldLayout()?->getCustomFields() ?? [] as $field) {
             if ($field->getTranslationKey($this) === $field->getTranslationKey($source)) {
                 $uid = $field->layoutElement->uid;
                 $keys = self::withKey($keys, $uid, \in_array($uid, $source->overriddenFields, true));
+            } elseif ($newSiteFromSource) {
+                $this->setFieldValue($field->handle, '');
             }
         }
 

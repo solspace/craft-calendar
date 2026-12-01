@@ -18,10 +18,6 @@ class GqlPermissions extends Gql
 
     private const MUTATE_ACTIONS = ['save', 'create'];
 
-    private static ?array $readScopeCache = null;
-
-    private static ?array $mutateScopeCache = null;
-
     public static function canQueryCalendars(): bool
     {
         return [] !== self::allowedCalendarUids();
@@ -30,6 +26,26 @@ class GqlPermissions extends Gql
     public static function canQueryEvents(): bool
     {
         return [] !== self::allowedEventCalendarUids();
+    }
+
+    /**
+     * Checks site arguments after Craft's argument manager has applied the active schema's site scopes.
+     */
+    public static function matchesRequestedSites(array $arguments): bool
+    {
+        $requested = array_intersect_key($arguments, ['site' => true, 'siteId' => true]);
+        if (!$requested) {
+            return true;
+        }
+
+        $sites = self::getAllowedSites();
+        foreach ($requested as $argument => $values) {
+            if ($values && !array_intersect((array) $values, array_column($sites, 'site' === $argument ? 'handle' : 'id'))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static function canQueryAllCalendars(): bool
@@ -155,20 +171,12 @@ class GqlPermissions extends Gql
 
     private static function readScope(): array
     {
-        if (null === self::$readScopeCache) {
-            self::$readScopeCache = self::readScopeByActions(self::READ_ACTIONS);
-        }
-
-        return self::$readScopeCache;
+        return self::readScopeByActions(self::READ_ACTIONS);
     }
 
     private static function mutateScope(): array
     {
-        if (null === self::$mutateScopeCache) {
-            self::$mutateScopeCache = self::readScopeByActions(self::MUTATE_ACTIONS);
-        }
-
-        return self::$mutateScopeCache;
+        return self::readScopeByActions(self::MUTATE_ACTIONS);
     }
 
     private static function allowedMutationUids(string $category): ?array

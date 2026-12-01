@@ -330,6 +330,14 @@ class EventQuery extends ElementQuery
         return $this;
     }
 
+    /**
+     * @deprecated Since Calendar 6. Query occurrences directly to expand a schedule.
+     */
+    public function setLoadOccurrences(mixed $value = null): self
+    {
+        return $this;
+    }
+
     public function setRangeStart(mixed $rangeStart = null): self
     {
         $this->rangeStart = $this->parseCarbon($rangeStart);

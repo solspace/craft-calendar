@@ -355,6 +355,11 @@ class Calendar extends Plugin
         return $pending + $spam;
     }
 
+    public function setSettings(array $settings): void
+    {
+        parent::setSettings(SettingsModel::migrateDefaultView($settings));
+    }
+
     protected function afterUninstall(): void
     {
         \Craft::$app->projectConfig->remove(self::CONFIG_PATH_ROOT);

@@ -3,6 +3,7 @@
 namespace Solspace\Calendar\Bundles\GraphQL\Resolvers;
 
 use craft\base\EagerLoadingFieldInterface;
+use craft\gql\ArgumentManager;
 use craft\helpers\Gql as GqlHelper;
 use GraphQL\Error\UserError;
 use GraphQL\Language\AST\FieldNode;
@@ -21,11 +22,15 @@ class OccurrenceResolver
 {
     public static function resolve(mixed $source, array $arguments, mixed $context, ResolveInfo $resolveInfo): mixed
     {
-        $query = self::prepareQuery($source, $arguments);
+        $query = self::prepareQuery($source, $arguments, $context);
         if (false === $query) {
             return [];
         }
 
+        $limit = \Craft::$app->getConfig()->getGeneral()->maxGraphqlResults;
+        if ($limit > 0) {
+            $query->limit(min($limit, $query->limit ?? $limit));
+        }
         $value = $query->with(self::getEagerLoadingPaths($resolveInfo))->all();
 
         return GqlHelper::applyDirectives($source, $resolveInfo, $value);
@@ -33,7 +38,7 @@ class OccurrenceResolver
 
     public static function resolveOne(mixed $source, array $arguments, mixed $context, ResolveInfo $resolveInfo): mixed
     {
-        $query = self::prepareQuery($source, $arguments);
+        $query = self::prepareQuery($source, $arguments, $context);
         if (false === $query) {
             return null;
         }
@@ -45,7 +50,7 @@ class OccurrenceResolver
 
     public static function resolveCount(mixed $source, array $arguments, ?array $context, ResolveInfo $resolveInfo): int
     {
-        $query = self::prepareQuery($source, $arguments);
+        $query = self::prepareQuery($source, $arguments, $context);
         if (false === $query) {
             return 0;
         }
@@ -111,7 +116,7 @@ class OccurrenceResolver
         return $nodes;
     }
 
-    private static function prepareQuery(mixed $source, array $arguments): false|OccurrenceQuery
+    private static function prepareQuery(mixed $source, array $arguments, ?array $context): false|OccurrenceQuery
     {
         if ($source instanceof CalendarModel) {
             $arguments['calendarId'] = [$source->id];
@@ -124,7 +129,21 @@ class OccurrenceResolver
             return false;
         }
         if (\is_array($calendarUids)) {
+            $calendarUids = isset($arguments['calendarUid'])
+                ? array_values(array_intersect($calendarUids, $arguments['calendarUid']))
+                : $calendarUids;
+            if (!$calendarUids) {
+                return false;
+            }
             $arguments['calendarUid'] = $calendarUids;
+        }
+
+        $argumentManager = $context['argumentManager'] ?? \Craft::createObject(ArgumentManager::class);
+        // Use Craft's site argument handlers while retaining the occurrence query's order syntax.
+        $siteArguments = array_intersect_key($arguments, ['site' => true, 'siteId' => true]);
+        $arguments = array_replace($arguments, $argumentManager->prepareArguments($siteArguments));
+        if (!GqlPermissions::matchesRequestedSites($arguments)) {
+            return false;
         }
 
         /** @var OccurrenceProvider $provider */
@@ -244,7 +263,7 @@ class OccurrenceResolver
         }
 
         if (isset($arguments['limit'])) {
-            $query->limit($arguments['limit']);
+            $query->limit(max(0, $arguments['limit']));
         }
 
         return $query;

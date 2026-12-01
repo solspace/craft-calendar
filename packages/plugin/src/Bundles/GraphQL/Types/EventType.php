@@ -8,6 +8,7 @@ use GraphQL\Type\Definition\Type;
 use Solspace\Calendar\Bundles\GraphQL\Interfaces\EventInterface;
 use Solspace\Calendar\Bundles\GraphQL\Resolvers\EventResolver;
 use Solspace\Calendar\Elements\Event;
+use Solspace\Calendar\Library\Helpers\DateHelper;
 
 class EventType extends AbstractObjectType
 {
@@ -43,10 +44,31 @@ class EventType extends AbstractObjectType
             return $source->getFieldValue($fieldName);
         }
 
-        if ('series' === $fieldName && $source instanceof Event) {
-            return EventResolver::applyCalendarPermissionsToValue($source->getSeries());
+        if ($source instanceof Event) {
+            return match ($fieldName) {
+                'series', 'eventSeries' => EventResolver::applyCalendarPermissionsToValue($source->getSeries()),
+                'typeHandle' => 'event',
+                'initialStartDate' => $source->getStartDate(),
+                'initialEndDate' => $source->getEndDate(),
+                'untilLocalized' => $source->getUntil()
+                    ? DateHelper::parseFloatingCarbon($source->getUntil())->shiftTimezone(\Craft::$app->getTimeZone())
+                    : null,
+                'freq' => self::legacyRulePart($source, 'FREQ')
+                    ?? ($source->getRRuleObject()?->getDates() ? 'SELECT_DATES' : null),
+                'interval', 'count' => self::legacyRulePart($source, strtoupper($fieldName)),
+                'byMonth', 'byYearDay', 'byMonthDay', 'byDay' => self::legacyRulePart($source, strtoupper($fieldName)),
+                default => parent::resolve($source, $arguments, $context, $resolveInfo),
+            };
         }
 
         return parent::resolve($source, $arguments, $context, $resolveInfo);
+    }
+
+    private static function legacyRulePart(Event $event, string $part): mixed
+    {
+        $rules = $event->getRRuleObject()?->getRRules() ?? [];
+        $value = isset($rules[0]) ? ($rules[0]->getRule()[$part] ?? null) : null;
+
+        return \is_array($value) ? implode(',', $value) : $value;
     }
 }

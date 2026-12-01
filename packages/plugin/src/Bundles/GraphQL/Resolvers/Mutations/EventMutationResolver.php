@@ -10,7 +10,10 @@ use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Calendar\Bundles\GraphQL\GqlPermissions;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
+use Solspace\Calendar\Library\Helpers\DateHelper;
+use Solspace\Calendar\Library\RRule\RRuleParser;
 use Solspace\Calendar\Models\CalendarModel;
+use Solspace\Calendar\Services\EventCalendarTransfer;
 
 class EventMutationResolver extends ElementMutationResolver
 {
@@ -40,10 +43,22 @@ class EventMutationResolver extends ElementMutationResolver
             }
 
             if ((int) $event->calendarId !== (int) $calendar->id) {
+                if (empty($arguments['calendarId'])) {
+                    throw new UserError('Specify the destination calendar ID to move an event.');
+                }
                 if (!GqlPermissions::canCreateAllEvents() && !GqlPermissions::canCreateEventsInCalendar($calendar->uid)) {
                     throw new UserError('Unable to move Calendar events into this calendar.');
                 }
 
+                $blockers = (new EventCalendarTransfer())->blockers($event, $calendar);
+                if ($blockers) {
+                    throw new UserError(implode("\n", $blockers));
+                }
+                if ($event->getFieldLayout()?->id !== $calendar->getFieldLayout()?->id
+                    && ($event->getFieldLayout()?->getCustomFields() || $calendar->getFieldLayout()?->getCustomFields())
+                ) {
+                    throw new UserError('Move this event in the control panel to map its custom fields.');
+                }
                 $event->calendarId = $calendar->id;
             }
         }
@@ -59,6 +74,13 @@ class EventMutationResolver extends ElementMutationResolver
         unset($arguments['calendarId'], $arguments['siteId'], $arguments['provisional'], $arguments['draftName'], $arguments['draftNotes'], $arguments['creatorId']);
 
         $event = $this->populateElementWithData($event, $arguments, $resolveInfo);
+        if (\array_key_exists('rrule', $arguments)) {
+            $this->applyRecurrence($event);
+            $event->validateRecurrence();
+            if ($event->hasErrors()) {
+                throw new UserError(implode("\n", $event->getErrorSummary(true)));
+            }
+        }
 
         if ($isDraftMutation && !$event->draftId) {
             if (!\Craft::$app->getDrafts()->saveElementAsDraft($event, $creatorId, $draftName, $draftNotes)) {
@@ -75,7 +97,7 @@ class EventMutationResolver extends ElementMutationResolver
 
     public function publishDraft(mixed $source, array $arguments, mixed $context, ResolveInfo $resolveInfo): int
     {
-        $siteId = $arguments['siteId'] ?? \Craft::$app->sites->currentSite->id;
+        $siteId = $this->resolveSiteId($arguments);
         $draft = Event::find()
             ->setAllowedCalendarsOnly(false)
             ->status(null)
@@ -101,7 +123,10 @@ class EventMutationResolver extends ElementMutationResolver
 
     private function resolveEvent(array $arguments, CalendarModel $calendar): Event
     {
-        $siteId = $arguments['siteId'] ?? \Craft::$app->sites->currentSite->id;
+        $siteId = $this->resolveSiteId($arguments);
+        if (!$calendar->getSiteSettingsForSite($siteId)) {
+            throw new UserError('The calendar is unavailable in this site.');
+        }
 
         if (!empty($arguments['draftId'])) {
             $event = Event::find()
@@ -137,26 +162,83 @@ class EventMutationResolver extends ElementMutationResolver
 
     private function resolveMutationCalendar(array $arguments): CalendarModel
     {
-        if (!empty($arguments['calendarId'])) {
-            $calendar = Calendar::getInstance()->calendars->getCalendarById((int) $arguments['calendarId']);
-            if (!$calendar) {
-                throw new UserError('Calendar not found.');
-            }
-
-            return $calendar;
+        $calendar = $this->getResolutionData('calendar');
+        if (!empty($arguments['calendarId']) && (int) $arguments['calendarId'] !== $calendar->id) {
+            throw new UserError('Use the mutation for the destination calendar.');
         }
 
-        return $this->getResolutionData('calendar');
+        return $calendar;
     }
 
     private function normalizeDateArguments(array $arguments): array
     {
         foreach (['postDate', 'expiryDate', 'startDate', 'endDate', 'until'] as $name) {
-            if (!empty($arguments[$name]) && \is_string($arguments[$name])) {
-                $arguments[$name] = new Carbon($arguments[$name]);
+            if (isset($arguments[$name])) {
+                try {
+                    if ('' === trim($arguments[$name])) {
+                        throw new \InvalidArgumentException();
+                    }
+                    $arguments[$name] = \in_array($name, ['startDate', 'endDate', 'until'], true)
+                        ? DateHelper::parseFloatingCarbon($arguments[$name])
+                        : new Carbon($arguments[$name]);
+                } catch (\InvalidArgumentException) {
+                    throw new UserError("Invalid {$name}.");
+                }
             }
         }
 
         return $arguments;
+    }
+
+    private function resolveSiteId(array $arguments): int
+    {
+        $siteId = (int) ($arguments['siteId'] ?? \Craft::$app->getSites()->getCurrentSite()->id);
+        foreach (GqlPermissions::getAllowedSites() as $site) {
+            if ($site->id === $siteId) {
+                return $siteId;
+            }
+        }
+
+        throw new UserError('The schema does not have access to this site.');
+    }
+
+    private function applyRecurrence(Event $event): void
+    {
+        $event->repeatType = Event::REPEAT_NEVER;
+        $event->repeatEndType = Event::REPEAT_END_NEVER;
+        $event->until = null;
+        $event->rrule = trim((string) $event->rrule) ?: null;
+        if (null === $event->rrule) {
+            return;
+        }
+
+        $event->setScheduleFromRequest(['rrule' => $event->rrule]);
+
+        try {
+            $rules = RRuleParser::parse($event->rrule)->getRRules();
+        } catch (\InvalidArgumentException) {
+            throw new UserError('Recurrence rule is invalid.');
+        }
+        if (!$rules) {
+            return;
+        }
+
+        $parts = $rules[0]->getRule();
+        $hasFilters = (bool) array_filter(array_intersect_key($parts, array_flip([
+            'BYDAY', 'BYMONTH', 'BYMONTHDAY', 'BYYEARDAY', 'BYWEEKNO', 'BYSETPOS', 'BYHOUR', 'BYMINUTE', 'BYSECOND',
+        ])));
+        $frequency = $parts['FREQ'];
+        $event->repeatType = 1 === \count($rules) && !$hasFilters
+            && \in_array($frequency, [Event::REPEAT_DAILY, Event::REPEAT_WEEKLY, Event::REPEAT_MONTHLY, Event::REPEAT_YEARLY], true)
+            ? $frequency
+            : Event::REPEAT_CUSTOM;
+        $event->repeatEndType = match (true) {
+            isset($parts['COUNT']) => Event::REPEAT_END_AFTER,
+            isset($parts['UNTIL']) => Event::REPEAT_END_ON_DATE,
+            default => Event::REPEAT_END_NEVER,
+        };
+        if (isset($parts['UNTIL'])) {
+            $event->until = DateHelper::parseFloatingCarbon($parts['UNTIL']);
+        }
     }
 }

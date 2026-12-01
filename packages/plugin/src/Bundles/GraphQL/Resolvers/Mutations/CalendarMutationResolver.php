@@ -15,6 +15,10 @@ class CalendarMutationResolver extends MutationResolver
 {
     public function saveCalendar(mixed $source, array $arguments, mixed $context, ResolveInfo $resolveInfo): CalendarModel
     {
+        if (!\Craft::$app->getConfig()->getGeneral()->allowAdminChanges) {
+            throw new UserError('Calendar settings cannot be changed in this environment.');
+        }
+
         $calendar = $this->resolveCalendar($arguments);
         $isNew = !$calendar->id;
 
@@ -85,7 +89,7 @@ class CalendarMutationResolver extends MutationResolver
     private function createDefaultSiteSettings(CalendarModel $calendar): array
     {
         $siteSettings = [];
-        foreach (\Craft::$app->sites->getAllSites() as $site) {
+        foreach (GqlPermissions::getAllowedSites() as $site) {
             $siteSettings[] = (new CalendarSiteSettingsModel([
                 'uid' => StringHelper::UUID(),
                 'siteId' => $site->id,

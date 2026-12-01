@@ -50,6 +50,11 @@ class CalendarResolver extends Resolver
             return []; // NONE allowed
         }
 
+        $limit = \Craft::$app->getConfig()->getGeneral()->maxGraphqlResults;
+        if ($limit > 0) {
+            $arguments['limit'] = min($limit, max(0, $arguments['limit'] ?? $limit));
+        }
+
         return Calendar::getInstance()->calendars->getResolvedCalendars($arguments);
     }
 
@@ -109,7 +114,9 @@ class CalendarResolver extends Resolver
         }
 
         if (\is_array($calendarUids)) {
-            $arguments['uid'] = $calendarUids;
+            $arguments['uid'] = isset($arguments['uid'])
+                ? array_values(array_intersect($calendarUids, $arguments['uid']))
+                : $calendarUids;
         }
 
         return $arguments;

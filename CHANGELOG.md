@@ -2,6 +2,14 @@
 
 ## 6.0.0 - Unreleased
 
+### Upgrading from Calendar 5 on Craft 5
+
+- Calendar 6 requires Craft 5.9.18 or later and PHP 8.2 or later. Apply any pending Craft Project Config changes before upgrading Calendar. Back up the database and keep a copy of the Calendar 5 Composer files and Project Config.
+- Update the Calendar Composer package and run `php craft up` on a development or staging copy. Craft migrates event schedules, calendar field layouts, existing permissions, and the default calendar view. Commit the updated Composer files and Project Config, then deploy them and run `php craft up` on each environment.
+- For GraphQL integrations that used `events(loadOccurrences: …)` to list individual dates, use the `occurrences` query. The legacy argument is still accepted, and `events` returns the event records.
+- Query `eventSeries` for the events in a split series. Existing custom fields named `series` keep their original name on the calendar's GraphQL event type.
+- To roll back to Calendar 5, restore the database, Composer files, and Project Config together.
+
 ### Added
 - Added separate booking view, create, details-edit, reschedule, status, delete, and restore permissions globally and per scheduling calendar, enforced throughout the control panel and native element lifecycle while retaining existing full-access grants.
 - Added independent Admin and Requester email switches and triggers for booking submission, confirmation, decline, cancellation, return to Requested, rescheduling, and restoration.
@@ -107,6 +115,7 @@
 - Occurrence queries can only be ordered by occurrence columns and field handles.
 
 ### Fixed
+- Fixed the first site-specific edit to a recurring occurrence copying translated titles and field values to other sites.
 - Fixed booking opening hours and exception times reversing AM and PM when PHP and ICU use different timezone data.
 - Fixed event read access leaking beyond per-calendar grants through the parent Access Events permission, public calendar settings, and native control-panel queries.
 - Fixed settings-save requests bypassing the control-panel and `allowAdminChanges` restrictions.
