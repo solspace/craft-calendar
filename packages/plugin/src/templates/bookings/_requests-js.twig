@@ -92,7 +92,7 @@ async function reload(url = new URL(window.location.href)) {
             badge.hidden = response.data.requestCount === 0;
             badge.classList.toggle('hidden', badge.hidden);
         });
-        updateRequestNavBadge(response.data.requestCount);
+        updateRequestNavBadge(response.data.navBadgeCount);
     } catch (error) {
         if (!controller.signal.aborted) Craft.cp.displayError(error.response?.data?.message || Craft.t('calendar', 'Could not load booking requests.'));
     } finally {
@@ -113,14 +113,6 @@ function filter() {
 $(form).on('change', 'select', filter);
 form.addEventListener('submit', event => { event.preventDefault(); filter(); });
 form.elements.namedItem('search').addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(filter, 250); });
-form.querySelector('[data-request-clear]').addEventListener('click', event => {
-    event.preventDefault();
-    syncBookingCalendarPicker('all');
-    form.elements.namedItem('availability').selectize.setValue('all', true);
-    form.elements.namedItem('search').value = '';
-    form.elements.namedItem('sort').value = 'submitted-asc';
-    filter();
-});
 function moderationMessage(status) {
     const messages = {
         confirmed: 'Booking request for {customer} confirmed.',

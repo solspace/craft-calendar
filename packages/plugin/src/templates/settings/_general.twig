@@ -59,20 +59,119 @@
             },
         }) }}
 
-        {{ forms.selectField({
-            label: "Default Page"|t('calendar'),
-            instructions: "Choose the page that opens when you click Calendar in the control panel navigation."|t('calendar'),
-            name: "settings[defaultView]",
-            value: settings.defaultView,
-            errors: settings.errors("defaultView"),
-            options: {
-                overview: "Events"|t('calendar'),
-                events: "Event List"|t('calendar'),
-                bookings: settings.bookingLabel,
-                calendars: "Calendars"|t('calendar'),
-            },
-        }) }}
+        <div class="calendar-general-choice-settings">
+            {% if craft.calendar.pro %}
+                <div id="calendar-cp-features">
+                    {% include 'calendar/_components/_choice-cards' with {
+                        label: 'Calendar Features'|t('calendar'),
+                        instructions: 'Select at least one feature to show in the control panel. Public calendars, feeds, and booking forms continue to work.'|t('calendar'),
+                        id: 'cpFeatures',
+                        name: 'settings[cpFeatures]',
+                        values: settings.getEnabledCpFeatures(),
+                        multiple: true,
+                        compact: true,
+                        options: [
+                            {value: 'events', feature: 'events', label: 'Events'|t('calendar'), icon: 'calendar-days', instructions: 'Show event calendars and event management.'|t('calendar')},
+                            {value: 'bookings', feature: 'bookings', label: 'Bookings'|t('calendar'), icon: 'clock', instructions: 'Show booking calendars and manage requests and bookings.'|t('calendar')},
+                        ],
+                        errors: settings.getErrors('cpFeatures'),
+                    } only %}
+                </div>
+            {% endif %}
+
+            <div id="calendar-cp-default-page">
+                {% include 'calendar/_components/_choice-cards' with {
+                    label: 'Default Page'|t('calendar'),
+                    instructions: 'Choose the page that opens when you click Calendar in the control panel navigation.'|t('calendar'),
+                    id: 'defaultView',
+                    name: 'settings[defaultView]',
+                    value: settings.getCpDefaultView(craft.calendar.pro),
+                    compact: true,
+                    options: [
+                        {value: 'overview', feature: 'events', label: 'Events'|t('calendar'), icon: 'calendar-days', instructions: 'See events on the calendar.'|t('calendar')},
+                        {value: 'events', feature: 'events', label: 'Event List'|t('calendar'), icon: 'list-ul', instructions: 'Browse and filter events.'|t('calendar')},
+                        {value: 'bookings', feature: 'bookings', label: settings.bookingLabel, icon: 'table-list', instructions: 'Open your default bookings subpage.'|t('calendar')},
+                        {value: 'calendars', label: 'Calendars'|t('calendar'), icon: 'layer-group', instructions: 'View and manage calendars.'|t('calendar')},
+                    ],
+                    errors: settings.getErrors('defaultView'),
+                } only %}
+            </div>
+
+            <div id="calendar-cp-nav-badge">
+                {% include 'calendar/_components/_choice-cards' with {
+                    label: 'Calendar Navigation Badge'|t('calendar'),
+                    instructions: 'Choose what the badge next to Calendar in the control panel counts. The count includes only calendars you can access.'|t('calendar'),
+                    id: 'bookingNavBadge',
+                    name: 'settings[bookingNavBadge]',
+                    value: settings.getBookingNavBadge(),
+                    compact: true,
+                    options: [
+                        {value: 'events-today', feature: 'events', label: 'Events Today'|t('calendar'), icon: 'calendar-day', instructions: 'Count events taking place today on the selected site.'|t('calendar')},
+                        {value: 'requests', feature: 'bookings', label: 'Pending Requests'|t('calendar'), icon: 'inbox', instructions: 'Count requests awaiting approval.'|t('calendar')},
+                        {value: 'spam', feature: 'bookings', label: 'Spam'|t('calendar'), icon: 'folder-open', instructions: 'Count requests flagged as spam.'|t('calendar')},
+                        {value: 'both', feature: 'bookings', label: 'Requests + Spam'|t('calendar'), icon: 'layer-group', instructions: 'Combine both counts in one badge.'|t('calendar')},
+                        {value: 'none', label: 'None'|t('calendar'), icon: 'ban', instructions: 'Hide the main navigation badge.'|t('calendar')},
+                    ],
+                    errors: settings.getErrors('bookingNavBadge'),
+                } only %}
+            </div>
+        </div>
 
     </form>
 
 {% endblock %}
+
+{% js %}
+    (() => {
+        const features = document.getElementById('calendar-cp-features');
+        const page = document.getElementById('calendar-cp-default-page');
+        const badge = document.getElementById('calendar-cp-nav-badge');
+        const pageChoices = [...page.querySelectorAll('input[type="radio"]')];
+        const badgeChoices = [...badge.querySelectorAll('input[type="radio"]')];
+        let preferredPage = {{ settings.defaultView|json_encode|raw }};
+        let preferredBadge = {{ settings.getBookingNavBadge()|json_encode|raw }};
+
+        function filterChoices(choices, enabledFeatures, preferredValue, fallbackValue) {
+            choices.forEach(input => {
+                const card = input.closest('label');
+                const feature = card.dataset.feature;
+                input.disabled = feature !== undefined && !enabledFeatures.has(feature);
+                card.hidden = input.disabled;
+            });
+            const available = choices.filter(input => !input.disabled);
+            const selected = available.find(input => input.value === preferredValue)
+                ?? available.find(input => input.checked)
+                ?? available.find(input => input.value === fallbackValue)
+                ?? available[0];
+            selected.checked = true;
+        }
+
+        function toggleFeatureDependentOptions() {
+            const enabledFeatures = new Set(features
+                ? [...features.querySelectorAll('input:checked')].map(input => input.value)
+                : ['events']);
+            filterChoices(pageChoices, enabledFeatures, preferredPage);
+            filterChoices(badgeChoices, enabledFeatures, preferredBadge, 'none');
+        }
+
+        page.addEventListener('change', event => { preferredPage = event.target.value; });
+        badge.addEventListener('change', event => { preferredBadge = event.target.value; });
+        features?.addEventListener('change', toggleFeatureDependentOptions);
+        toggleFeatureDependentOptions();
+    })();
+{% endjs %}
+
+{% css %}
+    .calendar-general-choice-settings {
+        display: grid;
+        gap: 24px;
+    }
+
+    .calendar-general-choice-settings .calendar-choice-card[data-feature="events"] .choice-icon {
+        color: var(--calendar-events-type-color);
+    }
+
+    .calendar-general-choice-settings .calendar-choice-card[data-feature="bookings"] .choice-icon {
+        color: var(--calendar-scheduling-type-color);
+    }
+{% endcss %}

@@ -1,0 +1,21 @@
+{% import '_includes/forms' as forms %}
+
+{% set amountId = id ~ '-amount' %}
+{% set enabled = value > 0 or errors is not empty %}
+
+<div class="calendar-optional-rule">
+    {{ forms.lightswitch({
+        id: id,
+        on: enabled,
+        labelledBy: labelledBy,
+        describedBy: describedBy,
+        containerAttributes: {aria: {controls: amountId}},
+    }) }}
+    <div id="{{ amountId }}" class="calendar-optional-rule-amount"{% if not enabled %} hidden{% endif %}>
+        {{ forms.text(_context|merge({
+            id: id ~ '-value',
+            min: enabled ? 1 : 0,
+            inputAttributes: inputAttributes|merge({required: true}),
+        })) }}
+    </div>
+</div>

@@ -1,0 +1,44 @@
+{% set bookingCalendars = craft.calendar.schedulingCalendars() %}
+{% set requestedCalendar = craft.app.request.getQueryParam('calendarId') %}
+{% set selectedCalendar = bookingCalendars|filter(item => item.id == requestedCalendar)|first ?: bookingCalendars|first %}
+{% set hasChoices = bookingCalendars|length > 1 %}
+
+<div class="booking-demo">
+    <header class="demo-page-heading">
+        <span class="demo-page-heading-icon" aria-hidden="true"><span class="far fa-calendar-check"></span></span>
+        <h1>{{ 'Book a Time'|t('calendar') }}</h1>
+    </header>
+
+    {% if selectedCalendar %}
+        <div class="booking-demo-layout{{ hasChoices ? ' booking-demo-layout--with-resources' }}">
+            {% if hasChoices %}
+                <aside class="booking-demo-resources">
+                    <nav aria-label="{{ 'Booking calendars'|t('calendar') }}">
+                        {% for resource in bookingCalendars %}
+                            {% set selected = resource.id == selectedCalendar.id %}
+                            <a class="booking-demo-resource"
+                                href="{{ url('demo/bookings', {calendarId: resource.id, framework: framework}) }}"
+                                style="--calendar-color: {{ resource.color }};"
+                                {% if selected %}aria-current="page"{% endif %}>
+                                <span class="event-detail-calendar-dot" aria-hidden="true"></span>
+                                <span>
+                                    <strong>{{ resource.name }}</strong>
+                                    <small>{{ '{duration} minutes'|t('calendar', {duration: resource.schedulingSettings.duration}) }}</small>
+                                </span>
+                                {% if selected %}<span class="fas fa-check" aria-hidden="true"></span>{% endif %}
+                            </a>
+                        {% endfor %}
+                    </nav>
+                </aside>
+            {% endif %}
+            <div class="booking-demo-form">
+                {{ craft.calendar.bookingForm(selectedCalendar.id, {framework: framework, booking: booking ?? null}) }}
+            </div>
+        </div>
+    {% else %}
+        <div class="booking-demo-empty">
+            <h2>{{ 'No booking times are available yet.'|t('calendar') }}</h2>
+            <p>{{ 'Please check back later.'|t('calendar') }}</p>
+        </div>
+    {% endif %}
+</div>

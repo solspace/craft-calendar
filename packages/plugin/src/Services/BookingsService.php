@@ -36,9 +36,12 @@ class BookingsService extends Component
 
     public function canManage(?CalendarModel $calendar, ?User $user = null): bool
     {
+        if (!$calendar?->getIsScheduling() || !Calendar::getInstance()->isPro()) {
+            return false;
+        }
         $user ??= \Craft::$app->getUser()->getIdentity();
 
-        return $calendar?->getIsScheduling() && $user && ($user->admin || $user->can(Calendar::PERMISSION_BOOKINGS) || $user->can(Calendar::PERMISSION_BOOKINGS_INDIVIDUAL.':'.$calendar->uid));
+        return $user && ($user->admin || $user->can(Calendar::PERMISSION_BOOKINGS) || $user->can(Calendar::PERMISSION_BOOKINGS_INDIVIDUAL.':'.$calendar->uid));
     }
 
     public function can(?CalendarModel $calendar, string $action = 'view', ?User $user = null): bool
@@ -46,7 +49,7 @@ class BookingsService extends Component
         if (!isset(Calendar::BOOKING_PERMISSIONS[$action])) {
             throw new \InvalidArgumentException('Unknown booking action.');
         }
-        if (!$calendar?->getIsScheduling()) {
+        if (!$calendar?->getIsScheduling() || !Calendar::getInstance()->isPro()) {
             return false;
         }
         if ($this->canManage($calendar, $user)) {
@@ -68,6 +71,10 @@ class BookingsService extends Component
     /** Defaults to resources readable by staff; mutation callers request an explicit action. */
     public function getManageableCalendars(string $action = 'view'): array
     {
+        if (!Calendar::getInstance()->isPro()) {
+            return [];
+        }
+
         return array_filter(Calendar::getInstance()->calendars->getAllCalendars(), fn ($calendar) => $this->can($calendar, $action));
     }
 
@@ -111,6 +118,10 @@ class BookingsService extends Component
 
     public function getPublicCalendars(): array
     {
+        if (!Calendar::getInstance()->isPro()) {
+            return [];
+        }
+
         $siteId = \Craft::$app->sites->getCurrentSite()->id;
 
         return array_filter(Calendar::getInstance()->calendars->getAllCalendars(), static function ($calendar) use ($siteId) {
@@ -183,7 +194,7 @@ class BookingsService extends Component
 
     public function availableSlots(CalendarModel $calendar, string $date, bool $public = true, ?int $except = null, ?int $duration = null, bool $includeBooked = false): array
     {
-        if (!$calendar->getIsScheduling() || ($public && !isset($this->getPublicCalendars()[$calendar->id]))) {
+        if (!Calendar::getInstance()->isPro() || !$calendar->getIsScheduling() || ($public && !isset($this->getPublicCalendars()[$calendar->id]))) {
             return [];
         }
 
@@ -208,45 +219,57 @@ class BookingsService extends Component
     /** Read-only warnings use the same staff availability rules as the booking editor. */
     public function unavailableRequestIds(array $bookings, array $calendars, bool $batchDates = false): array
     {
+        $requests = [];
+        foreach ($bookings as $booking) {
+            if (Booking::REQUESTED === $booking->bookingStatus) {
+                $requests[] = ['id' => $booking->id, 'calendarId' => $booking->calendarId, 'startDate' => $booking->startDate, 'endDate' => $booking->endDate];
+            }
+        }
+
+        return $this->unavailableRequestTimes($requests, $calendars, $batchDates);
+    }
+
+    public function unavailableRequestTimes(array $bookings, array $calendars, bool $batchDates = false): array
+    {
         $unavailable = [];
         $busy = [];
         $starts = [];
         $ranges = [];
         if ($batchDates) {
             foreach ($bookings as $booking) {
-                if (Booking::REQUESTED !== $booking->bookingStatus || !$booking->startDate || !isset($calendars[$booking->calendarId])) {
+                if (!$booking['startDate'] || !isset($calendars[$booking['calendarId']])) {
                     continue;
                 }
-                $zone = $calendars[$booking->calendarId]->getSchedulingSettings()->timezone;
-                $date = $booking->startDate->setTimezone(new \DateTimeZone($zone))->format('Y-m-d');
-                $key = $booking->calendarId.':'.substr($date, 0, 7);
+                $zone = $calendars[$booking['calendarId']]->getSchedulingSettings()->timezone;
+                $date = $booking['startDate']->setTimezone(new \DateTimeZone($zone))->format('Y-m-d');
+                $key = $booking['calendarId'].':'.substr($date, 0, 7);
                 $ranges[$key] = isset($ranges[$key]) ? [min($ranges[$key][0], $date), max($ranges[$key][1], $date)] : [$date, $date];
             }
         }
         foreach ($bookings as $booking) {
-            if (Booking::REQUESTED !== $booking->bookingStatus || !isset($calendars[$booking->calendarId])) {
+            if (!isset($calendars[$booking['calendarId']])) {
                 continue;
             }
-            $seconds = $booking->startDate && $booking->endDate ? $booking->endDate->getTimestamp() - $booking->startDate->getTimestamp() : 0;
+            $seconds = $booking['startDate'] && $booking['endDate'] ? $booking['endDate']->getTimestamp() - $booking['startDate']->getTimestamp() : 0;
             if ($seconds <= 0 || $seconds > 86400 || $seconds % 60) {
-                $unavailable[$booking->id] = true;
+                $unavailable[$booking['id']] = true;
 
                 continue;
             }
-            $settings = $calendars[$booking->calendarId]->getSchedulingSettings()->toArray();
+            $settings = $calendars[$booking['calendarId']]->getSchedulingSettings()->toArray();
             $settings['duration'] = (int) ($seconds / 60);
-            $date = $booking->startDate->setTimezone(new \DateTimeZone($settings['timezone']))->format('Y-m-d');
-            $key = $booking->calendarId.':'.$date.':'.$settings['duration'];
+            $date = $booking['startDate']->setTimezone(new \DateTimeZone($settings['timezone']))->format('Y-m-d');
+            $key = $booking['calendarId'].':'.$date.':'.$settings['duration'];
             if (!isset($starts[$key])) {
                 // One bounded reservation read per calendar/day, even with many requests.
-                $rangeKey = $batchDates ? $booking->calendarId.':'.substr($date, 0, 7) : $date;
+                $rangeKey = $batchDates ? $booking['calendarId'].':'.substr($date, 0, 7) : $date;
                 $range = $batchDates ? $ranges[$rangeKey] : [$date, null];
-                $occupied = $settings['allowOverlap'] ? [] : ($busy[$booking->calendarId][$rangeKey] ??= $this->busy($booking->calendarId, null, false, $range[0], $settings['timezone'], $range[1]));
+                $occupied = $settings['allowOverlap'] ? [] : ($busy[$booking['calendarId']][$rangeKey] ??= $this->busy($booking['calendarId'], null, false, $range[0], $settings['timezone'], $range[1]));
                 $slots = Availability::slots($settings, $date, $occupied, null, false);
                 $starts[$key] = array_fill_keys(array_map(static fn ($slot) => (new \DateTimeImmutable($slot['start']))->getTimestamp(), $slots), true);
             }
-            if (!isset($starts[$key][$booking->startDate->getTimestamp()])) {
-                $unavailable[$booking->id] = true;
+            if (!isset($starts[$key][$booking['startDate']->getTimestamp()])) {
+                $unavailable[$booking['id']] = true;
             }
         }
 
@@ -255,7 +278,7 @@ class BookingsService extends Component
 
     public function nextAvailableSlot(CalendarModel $calendar, ?\DateTimeImmutable $now = null): ?array
     {
-        if (!$calendar->getIsScheduling()) {
+        if (!Calendar::getInstance()->isPro() || !$calendar->getIsScheduling()) {
             return null;
         }
         $settings = $calendar->getSchedulingSettings();
@@ -299,6 +322,8 @@ class BookingsService extends Component
     /** Every element save, including native saves, must pass this inside its transaction. */
     public function assertSaveAllowed(Booking $booking, bool $restoring = false): void
     {
+        Calendar::getInstance()->requirePro();
+
         $db = \Craft::$app->getDb();
         // Serialize writers and read the current resource settings, including under
         // MySQL REPEATABLE READ, until Craft commits the element transaction.
@@ -308,8 +333,8 @@ class BookingsService extends Component
         }
         $record = $command->queryOne();
         Calendar::getInstance()->calendars->clearCaches();
-        if (!$record || CalendarModel::TYPE_SCHEDULING !== $record['type'] || !$booking->startDate || !$booking->endDate || $booking->endDate <= $booking->startDate) {
-            throw new BookingConflictException(Calendar::t('Choose a scheduling calendar and valid booking times.'));
+        if (!$record || CalendarModel::TYPE_BOOKING !== $record['type'] || !$booking->startDate || !$booking->endDate || $booking->endDate <= $booking->startDate) {
+            throw new BookingConflictException(Calendar::t('Choose a booking calendar and valid booking times.'));
         }
         if (!\in_array($booking->bookingStatus, array_keys(Booking::statusOptions()), true)) {
             throw new BookingConflictException(Calendar::t('Choose a valid booking status.'));

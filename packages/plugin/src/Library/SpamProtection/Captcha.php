@@ -39,9 +39,14 @@ class Captcha
 
     public function verify(SettingsModel $settings, mixed $token, ?string $ip = null, string $purpose = 'booking', ?string $userAgent = null): bool
     {
+        return CaptchaResult::Passed === $this->assess($settings, $token, $ip, $purpose, $userAgent);
+    }
+
+    public function assess(SettingsModel $settings, mixed $token, ?string $ip = null, string $purpose = 'booking', ?string $userAgent = null): CaptchaResult
+    {
         $provider = $settings->getCaptchaProvider();
         if (!$this->enabled($settings, $purpose)) {
-            return true;
+            return CaptchaResult::Passed;
         }
         $enterprise = $settings->getUsesEnterpriseRecaptcha();
         $siteKey = $settings->getCaptchaSiteKey();
@@ -51,16 +56,16 @@ class Captcha
             || ($enterprise && !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9.:-]*$/D', $project))) {
             \Craft::warning('Calendar CAPTCHA is enabled but its provider or keys are not configured.', __METHOD__);
 
-            return false;
+            return CaptchaResult::Rejected;
         }
 
         $scoreBased = 'recaptcha-v3' === $provider;
         $minimumScore = $settings->recaptchaMinimumScore;
         if ($scoreBased && (!is_numeric($minimumScore) || !is_finite((float) $minimumScore) || (float) $minimumScore < 0 || (float) $minimumScore > 1)) {
-            return false;
+            return CaptchaResult::Rejected;
         }
         if (!\is_string($token) || '' === trim($token) || \strlen($token) > ('turnstile' === $provider ? 2048 : 8192)) {
-            return false;
+            return CaptchaResult::Rejected;
         }
 
         $expectedAction = $this->action($provider, $purpose);
@@ -94,27 +99,42 @@ class Captcha
         try {
             $response = ($this->client ?? \Craft::createGuzzleClient())->request('POST', $url, $options);
             if (200 !== $response->getStatusCode()) {
-                return false;
+                return CaptchaResult::Rejected;
             }
             $result = json_decode((string) $response->getBody(), true, 512, \JSON_THROW_ON_ERROR);
             if (!\is_array($result)) {
-                return false;
+                return CaptchaResult::Rejected;
+            }
+
+            // Only explicit provider rejections qualify for review.
+            // Retryable challenges, ambiguous errors and misconfiguration still return an error.
+            if (!$enterprise && false === ($result['success'] ?? null) && ['invalid-input-response'] === ($result['error-codes'] ?? null)) {
+                return match ($provider) {
+                    'turnstile' => CaptchaResult::TurnstileRejected,
+                    'hcaptcha' => CaptchaResult::HcaptchaRejected,
+                    default => CaptchaResult::RecaptchaRejected,
+                };
             }
 
             if (!$settings->getUsesRecaptcha()) {
                 return true === ($result['success'] ?? false)
-                    && ('turnstile' !== $provider || $expectedAction === ($result['action'] ?? null));
+                    && ('turnstile' !== $provider || $expectedAction === ($result['action'] ?? null))
+                    ? CaptchaResult::Passed : CaptchaResult::Rejected;
             }
 
             if ($enterprise) {
                 $properties = $result['tokenProperties'] ?? null;
-                if (!\is_array($properties) || true !== ($properties['valid'] ?? false) || isset($result['error'])) {
-                    return false;
+                if (!\is_array($properties) || isset($result['error'])) {
+                    return CaptchaResult::Rejected;
+                }
+                if (true !== ($properties['valid'] ?? null)) {
+                    return false === ($properties['valid'] ?? null) && 'MALFORMED' === ($properties['invalidReason'] ?? null)
+                        ? CaptchaResult::RecaptchaRejected : CaptchaResult::Rejected;
                 }
                 $score = $result['riskAnalysis']['score'] ?? null;
             } else {
                 if (!$this->isValidLegacyRecaptcha($result, $scoreBased)) {
-                    return false;
+                    return CaptchaResult::Rejected;
                 }
                 $properties = $result;
                 $score = $result['score'] ?? null;
@@ -123,19 +143,23 @@ class Captcha
             $allowedHostnames = $settings->getRecaptchaAllowedHostnames();
             $hostname = $properties['hostname'] ?? null;
             if ($allowedHostnames && (!\is_string($hostname) || !\in_array(strtolower(rtrim($hostname, '.')), $allowedHostnames, true))) {
-                return false;
+                return CaptchaResult::Rejected;
             }
 
-            return !$scoreBased || (
-                $expectedAction === ($properties['action'] ?? null)
-                && (\is_int($score) || \is_float($score)) && is_finite((float) $score)
-                && $score >= (float) $minimumScore && $score <= 1
-            );
+            if (!$scoreBased) {
+                return CaptchaResult::Passed;
+            }
+            if ($expectedAction !== ($properties['action'] ?? null)
+                || (!\is_int($score) && !\is_float($score)) || !is_finite((float) $score) || $score < 0 || $score > 1) {
+                return CaptchaResult::Rejected;
+            }
+
+            return $score < (float) $minimumScore ? CaptchaResult::LowScore : CaptchaResult::Passed;
         } catch (\Throwable) {
             // HTTP exceptions may contain the secret/token. Never log their messages or request bodies.
             \Craft::warning('Calendar CAPTCHA verification could not be completed ('.$provider.').', __METHOD__);
 
-            return false;
+            return CaptchaResult::Rejected;
         }
     }
 

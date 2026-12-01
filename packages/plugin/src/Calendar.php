@@ -25,6 +25,8 @@ use Solspace\Calendar\Elements\OccurrenceOverride;
 use Solspace\Calendar\FieldTypes\CalendarFieldType;
 use Solspace\Calendar\FieldTypes\EventFieldType;
 use Solspace\Calendar\Library\Bundles\BundleInterface;
+use Solspace\Calendar\Library\Helpers\SitesHelper;
+use Solspace\Calendar\Library\Scheduling\BookingSpam;
 use Solspace\Calendar\Library\Scheduling\RequestQueue;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\CalendarSiteSettingsModel;
@@ -197,6 +199,10 @@ class Calendar extends Plugin
             \Craft::$app->view->registerAssetBundle(MainAssetBundle::class);
         }
 
+        Event::on(Gc::class, Gc::EVENT_RUN, static function (): void {
+            (new BookingSpam())->prune();
+        });
+
         if (method_exists(Gc::class, 'deleteOrphanedFieldLayouts')) {
             Event::on(Gc::class, Gc::EVENT_RUN, static function (Event $event) {
                 /** @var Gc $gc */
@@ -306,16 +312,47 @@ class Calendar extends Plugin
     {
         $navItem = parent::getCpNavItem();
         $navItem['subnav'] = include __DIR__.'/subnav.php';
-        if ($this->settings->getSettingsModel()->showBookingRequestBadge && \Craft::$app->getRequest()->getIsCpRequest()) {
+        $settings = $this->settings->getSettingsModel();
+        if (!\Craft::$app->getRequest()->getIsCpRequest()) {
+            return $navItem;
+        }
+
+        $mode = $settings->getBookingNavBadge();
+        $count = 0;
+        if ('events-today' === $mode && $settings->isCpFeatureEnabled('events', $this->isPro())) {
+            $siteId = SitesHelper::getCurrentCpSite()?->id;
+            if ($siteId && \in_array($siteId, \Craft::$app->getSites()->getEditableSiteIds(), true)) {
+                $calendarIds = array_keys($this->calendars->getAllAllowedCalendarTitles($siteId));
+                if ($calendarIds) {
+                    $today = new \DateTimeImmutable('today', new \DateTimeZone(\Craft::$app->getTimeZone()));
+                    $count = $this->occurrences->countForDay($siteId, $calendarIds, $today);
+                }
+            }
+        } elseif (\in_array($mode, ['requests', 'spam', 'both'], true) && $settings->isCpFeatureEnabled('bookings', $this->isPro())) {
             $calendarIds = array_keys($this->bookings->getManageableCalendars());
             $navItem['linkAttributes']['data']['booking-request-nav-badge'] = true;
-            $count = $calendarIds ? (new RequestQueue($this->bookings))->count($calendarIds) : 0;
-            if ($count > 0) {
-                $navItem['badgeCount'] = $count;
-            }
+            $count = $this->getBookingNavBadgeCount($calendarIds);
+        }
+        if ($count > 0) {
+            $navItem['badgeCount'] = $count;
         }
 
         return $navItem;
+    }
+
+    public function getBookingNavBadgeCount(array $calendarIds, ?int $requestCount = null): int
+    {
+        $settings = $this->settings->getSettingsModel();
+        if (!$calendarIds || !$settings->isCpFeatureEnabled('bookings', $this->isPro())) {
+            return 0;
+        }
+        $mode = $settings->getBookingNavBadge();
+        $pending = \in_array($mode, ['requests', 'both'], true)
+            ? ($requestCount ?? (new RequestQueue($this->bookings))->count($calendarIds))
+            : 0;
+        $spam = \in_array($mode, ['spam', 'both'], true) ? (new BookingSpam())->count($calendarIds) : 0;
+
+        return $pending + $spam;
     }
 
     protected function afterUninstall(): void
@@ -509,10 +546,10 @@ class Calendar extends Plugin
                     }
 
                     $permissions = [
-                        self::PERMISSION_BOOKINGS => ['label' => self::t('Manage All Bookings'), 'info' => self::t('Grants every booking action in all scheduling calendars, overriding calendar-specific and individual action permissions. Uncheck this to limit access.')],
+                        self::PERMISSION_BOOKINGS => ['label' => self::t('Manage All Bookings'), 'info' => self::t('Grants every booking action in all booking calendars, overriding calendar-specific and individual action permissions. Uncheck this to limit access.')],
                         self::PERMISSION_BOOKINGS_INDIVIDUAL => ['label' => self::t('Manage Bookings by Calendar'), 'info' => self::t('Grants every booking action in the selected calendars. Manage All Bookings overrides these selections. Uncheck these calendar grants to use individual action permissions.'), 'nested' => $bookingPermissions],
                         self::PERMISSION_BOOKINGS_ACCESS => ['label' => self::t('Access Bookings'), 'nested' => [
-                            self::PERMISSION_BOOKINGS_VIEW => ['label' => self::t('View All Bookings'), 'info' => self::t('Grants view access to all scheduling calendars. Actions selected here apply to every calendar the user can view. To limit view access, leave this unchecked and use Booking Permissions by Calendar.'), 'nested' => $bookingActions],
+                            self::PERMISSION_BOOKINGS_VIEW => ['label' => self::t('View All Bookings'), 'info' => self::t('Grants view access to all booking calendars. Actions selected here apply to every calendar the user can view. To limit view access, leave this unchecked and use Booking Permissions by Calendar.'), 'nested' => $bookingActions],
                             self::PERMISSION_BOOKINGS_BY_CALENDAR => ['label' => self::t('Booking Permissions by Calendar'), 'info' => self::t('Grants view access and selected actions for specific calendars. These permissions add to global grants; they cannot restrict View All Bookings or actions granted there.'), 'nested' => $granularBookings],
                         ]],
                         self::PERMISSION_CALENDARS => [
@@ -560,6 +597,10 @@ class Calendar extends Plugin
                         ],
                         self::PERMISSION_SETTINGS => ['label' => self::t('Access Settings')],
                     ];
+
+                    if ($this->isLite()) {
+                        unset($permissions[self::PERMISSION_BOOKINGS], $permissions[self::PERMISSION_BOOKINGS_INDIVIDUAL], $permissions[self::PERMISSION_BOOKINGS_ACCESS]);
+                    }
 
                     $event->permissions[] = [
                         'heading' => $this->name,

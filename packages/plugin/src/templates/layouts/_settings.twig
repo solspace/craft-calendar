@@ -19,6 +19,16 @@
 'diagnostics': {title: 'Diagnostics'|t('calendar')},
 } %}
 
+{% set enabledFeatures = craft.calendar.enabledCpFeatures ?? ['events', 'bookings'] %}
+{% set featureNav = {
+    'events-heading': 'events',
+    'overview': 'events',
+    'events': 'events',
+    'guest-access': 'events',
+    'bookings-heading': 'bookings',
+    'bookings': 'bookings',
+    'booking-defaults': 'bookings',
+} %}
 {% set selectedItem = craft.app.request.getSegment(3)|default %}
 
 {% set docTitle = navItems[selectedItem].title~' - '~title %}
@@ -35,7 +45,7 @@
     <nav>
         <ul>
             {% for id, item in navItems %}
-                {% if id == 'diagnostics' or craft.app.config.general.allowAdminChanges %}
+                {% if (featureNav[id] is not defined or featureNav[id] in enabledFeatures) and (id == 'diagnostics' or craft.app.config.general.allowAdminChanges) %}
                     {% if item.heading is defined %}
                         <li class="heading"><span>{{ item.heading }}</span></li>
                     {% else %}

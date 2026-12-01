@@ -196,29 +196,30 @@
                             <label class="form-check-label" for="event-all-day">{{ 'All Day'|t }}</label>
                         </div>
 
-                        <div data-all-day-fields hidden>
-                            <div class="mb-3">
-                                <label class="form-label" for="event-start-date">{{ 'Start Date'|t }}</label>
-                                <input id="event-start-date" class="form-control" type="date" name="startDate">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label" for="event-end-date">{{ 'End Date (exclusive)'|t }}</label>
-                                <input id="event-end-date" class="form-control" type="date" name="endDate">
-                                <small class="form-text text-body-secondary">
-                                    {{ 'All-day events end at midnight before this date.'|t }}
-                                </small>
+                        <div class="mb-3">
+                            <label class="form-label" for="event-start-date">{{ 'Starts'|t }}</label>
+                            <div class="event-editor-date-time">
+                                <div class="event-editor-date">
+                                    <input id="event-start-date" class="form-control" type="date" name="startDate" required>
+                                </div>
+                                <div class="event-editor-time">
+                                    <input id="event-start-time" class="form-control" type="time" name="startTime" aria-label="{{ 'Start time'|t }}" required>
+                                </div>
                             </div>
                         </div>
-
-                        <div data-timed-fields>
-                            <div class="mb-3">
-                                <label class="form-label" for="event-start-datetime">{{ 'Starts'|t }}</label>
-                                <input id="event-start-datetime" class="form-control" type="datetime-local" name="startDateTime" step="60">
+                        <div class="mb-3">
+                            <label class="form-label" for="event-end-date">{{ 'Ends'|t }}</label>
+                            <div class="event-editor-date-time">
+                                <div class="event-editor-date">
+                                    <input id="event-end-date" class="form-control" type="date" name="endDate" required>
+                                </div>
+                                <div class="event-editor-time">
+                                    <input id="event-end-time" class="form-control" type="time" name="endTime" aria-label="{{ 'End time'|t }}" required>
+                                </div>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label" for="event-end-datetime">{{ 'Ends'|t }}</label>
-                                <input id="event-end-datetime" class="form-control" type="datetime-local" name="endDateTime" step="60">
-                            </div>
+                            <small id="event-all-day-help" class="form-text text-body-secondary" hidden>
+                                {{ 'All-day events end at midnight before this date.'|t }}
+                            </small>
                         </div>
 
                         <div class="alert alert-danger calendar-dialog__error" role="alert" aria-live="assertive" data-create-error hidden></div>
@@ -235,5 +236,5 @@
 
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.19/index.global.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.19/locales-all.global.min.js"></script>
-    <script src="{{ siteUrl }}assets/demo/js/full-calendar.js?v=2"></script>
+    <script src="{{ siteUrl }}assets/demo/js/full-calendar.js?v=3"></script>
 {% endblock %}

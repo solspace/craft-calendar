@@ -58,6 +58,20 @@ class Install extends StreamlinedInstallMigration
                 ->addForeignKey('statusChangedById', 'users', 'id', ForeignKey::SET_NULL)
                 ->addIndex(['calendarId', 'bookingStatus', 'startDate']),
 
+            (new Table('calendar_booking_spam'))
+                ->addField('id', $this->primaryKey())
+                ->addField('calendarId', $this->integer()->notNull())
+                ->addField('startDate', $this->dateTime()->notNull())
+                ->addField('endDate', $this->dateTime()->notNull())
+                ->addField('customerName', $this->string()->notNull())
+                ->addField('customerEmail', $this->string()->notNull())
+                ->addField('notes', $this->text()->notNull())
+                ->addField('fields', $this->text()->notNull())
+                ->addField('reason', $this->string(32)->notNull())
+                ->addForeignKey('calendarId', 'calendar_calendars', 'id', ForeignKey::CASCADE)
+                ->addIndex(['calendarId', 'dateCreated'])
+                ->addIndex(['dateCreated']),
+
             (new Table('calendar_booking_rate_limits'))
                 ->addField('id', $this->string(64)->notNull()->append('PRIMARY KEY'))
                 ->addField('attempts', $this->integer()->notNull()->defaultValue(0))

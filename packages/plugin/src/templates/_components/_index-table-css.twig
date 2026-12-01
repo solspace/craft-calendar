@@ -1,0 +1,22 @@
+.calendar-index-pane { padding:2px; }
+.calendar-index-pane table.data > thead > tr > th {
+    block-size:50px;
+    box-sizing:border-box;
+    vertical-align:middle;
+}
+.calendar-index-pane table.data > thead > tr > th.orderable > button { display:block; min-block-size:50px; }
+.calendar-index-pane table.data > thead > tr > th:not(.ordered) { background:var(--secondary-pane-bg,var(--gray-050)); }
+.calendar-index-pane table.data > thead > tr > th:first-child { border-start-start-radius:var(--radius-md,5px); border-end-start-radius:var(--radius-md,5px); }
+.calendar-index-pane table.data > thead > tr > th:last-child { border-start-end-radius:var(--radius-md,5px); border-end-end-radius:var(--radius-md,5px); }
+.calendar-index-pane .calendar-index-footer.footer {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px 16px;
+    min-block-size:46px;
+    padding:6px 24px;
+    background:var(--secondary-pane-bg,var(--gray-050));
+    border:0;
+    border-radius:var(--radius-md,5px);
+}

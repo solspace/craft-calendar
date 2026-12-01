@@ -20,30 +20,35 @@
 
     document.documentElement.setAttribute('data-bs-theme', resolvedTheme);
     var themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.setAttribute('content', resolvedTheme === 'dark' ? '#212529' : '#ffffff');
+    if (themeColor) {
+      themeColor.setAttribute('content', resolvedTheme === 'dark' ? (themeColor.dataset.darkColor || '#212529') : '#ffffff');
+    }
   }
 
   applyTheme();
 
   function updateControls() {
-    var select = document.querySelector('[data-theme-select]');
-    if (select) select.value = selectedTheme;
+    document.querySelectorAll('[data-theme-current]').forEach(function (label) {
+      label.hidden = label.dataset.themeCurrent !== selectedTheme;
+    });
+    document.querySelectorAll('[data-theme-choice]').forEach(function (choice) {
+      choice.setAttribute('aria-pressed', String(choice.dataset.themeChoice === selectedTheme));
+    });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
     updateControls();
-    var select = document.querySelector('[data-theme-select]');
-    if (!select) return;
-
-    select.addEventListener('change', function () {
-      if (modes.indexOf(select.value) === -1) return;
-      selectedTheme = select.value;
-      try {
-        window.localStorage.setItem(storageKey, selectedTheme);
-      } catch (error) {
-        // Theme switching still works without storage.
-      }
-      applyTheme();
+    document.querySelectorAll('[data-theme-choice]').forEach(function (choice) {
+      choice.addEventListener('click', function () {
+        selectedTheme = choice.dataset.themeChoice;
+        try {
+          window.localStorage.setItem(storageKey, selectedTheme);
+        } catch (error) {
+          // Theme switching still works without storage.
+        }
+        applyTheme();
+        updateControls();
+      });
     });
   });
 

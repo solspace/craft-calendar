@@ -246,7 +246,7 @@ class BookingNotificationsTest extends TestCase
     public function testInvalidSavePreservesTheSubmittedSourceAndDoesNotChangeProjectConfig(): void
     {
         $bookings = $this->createMock(BookingsService::class);
-        $bookings->method('getManageableCalendars')->willReturn([7 => new CalendarModel(['id' => 7, 'type' => 'scheduling'])]);
+        $bookings->method('getManageableCalendars')->willReturn([7 => new CalendarModel(['id' => 7, 'type' => 'booking'])]);
         $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
         $plugin->setComponents(['bookings' => $bookings, 'settings' => SettingsService::class]);
         Calendar::setInstance($plugin);

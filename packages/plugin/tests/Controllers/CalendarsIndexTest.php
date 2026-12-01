@@ -10,6 +10,7 @@ use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Controllers\CalendarsController;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Services\CalendarsService;
+use Solspace\Calendar\Services\SolspaceAi\SolspaceAiService;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\TwigFilter;
@@ -78,13 +79,17 @@ class CalendarsIndexTest extends TestCase
                 }
             };
             $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+            $plugin->edition = Calendar::EDITION_PRO;
+            $ai = $this->createMock(SolspaceAiService::class);
+            $ai->method('isConnected')->willReturn(false);
+            $plugin->set('solspaceAi', $ai);
             $plugin->name = 'Calendar';
             Calendar::setInstance($plugin);
             $calendars = [
                 3 => new CalendarModel(['id' => 3, 'name' => 'Calendar 10', 'handle' => 'zebra', 'description' => null, 'icsHash' => 'shared']),
-                1 => new CalendarModel(['id' => 1, 'name' => 'Calendar 2', 'handle' => 'beta', 'description' => 'Alpha', 'type' => CalendarModel::TYPE_SCHEDULING]),
+                1 => new CalendarModel(['id' => 1, 'name' => 'Calendar 2', 'handle' => 'beta', 'description' => 'Alpha', 'type' => CalendarModel::TYPE_BOOKING]),
                 2 => new CalendarModel(['id' => 2, 'name' => 'alpha', 'handle' => 'alpha', 'description' => 'Zebra']),
-                4 => new CalendarModel(['id' => 4, 'name' => 'Calendar 2', 'handle' => 'beta', 'description' => 'Alpha', 'type' => CalendarModel::TYPE_SCHEDULING]),
+                4 => new CalendarModel(['id' => 4, 'name' => 'Calendar 2', 'handle' => 'beta', 'description' => 'Alpha', 'type' => CalendarModel::TYPE_BOOKING]),
             ];
             $service = $this->createMock(CalendarsService::class);
             $service->method('getAllCalendars')->willReturn($calendars);
@@ -99,11 +104,11 @@ class CalendarsIndexTest extends TestCase
             });
             foreach ([
                 ['name-asc', 'all', [2, 1, 4, 3]], ['name-desc', 'all', [3, 1, 4, 2]],
-                ['type-asc', 'all', [2, 3, 1, 4]], ['type-desc', 'all', [1, 4, 2, 3]],
+                ['type-asc', 'all', [1, 4, 2, 3]], ['type-desc', 'all', [2, 3, 1, 4]],
                 ['handle-asc', 'all', [2, 1, 4, 3]], ['handle-desc', 'all', [3, 1, 4, 2]],
                 ['description-asc', 'all', [3, 1, 4, 2]], ['description-desc', 'all', [2, 1, 4, 3]],
                 ['sharing-asc', 'all', [2, 1, 4, 3]], ['sharing-desc', 'all', [3, 2, 1, 4]],
-                ['name-desc', 'scheduling', [1, 4]], ['handle-desc', 'events', [3, 2]],
+                ['name-desc', 'booking', [1, 4]], ['handle-desc', 'events', [3, 2]],
                 ['name; DROP TABLE calendars', 'all', [2, 1, 4, 3]], [['name-desc'], 'invalid', [2, 1, 4, 3]],
             ] as [$sort, $type, $expected]) {
                 $params = ['sort' => $sort, 'type' => $type];
@@ -125,6 +130,7 @@ class CalendarsIndexTest extends TestCase
         $source = str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents($root.'calendars/index.twig'));
         $twig = new Environment(new ArrayLoader([
             'index' => $source,
+            'calendar/_components/_index-table-css' => file_get_contents($root.'_components/_index-table-css.twig'),
             'calendar/layouts/_calendarsLayout' => preg_replace('/{% css %}.*?{% endcss %}/s', '', str_replace('{% hook "calendar.prepareCpTemplate" %}', '', file_get_contents($root.'layouts/_calendarsLayout.twig'))),
             '_layouts/cp' => '<header><div id="toolbar">{% block toolbar %}{% endblock %}</div>{% block actionButton %}{% endblock %}</header>{% block main %}{% block content %}{% endblock %}{% endblock %}{% block scripts %}{% endblock %}{% block styles %}{% endblock %}',
             '_includes/forms' => '{% macro selectize(config) %}<select id="{{ config.id }}" name="{{ config.name }}">{% for option in config.options %}<option value="{{ option.value }}">{{ option.label }}</option>{% endfor %}</select>{% endmacro %}',
@@ -154,17 +160,20 @@ class CalendarsIndexTest extends TestCase
 
             public function typeOptions(): array
             {
-                return ['events' => 'Events', 'scheduling' => 'Scheduling'];
+                return ['events' => 'Events', 'booking' => 'Bookings'];
             }
         };
         foreach ([true, false] as $pro) {
             foreach (['name-asc', 'type-desc', 'handle-asc', 'description-desc'] as $sort) {
-                $output = $twig->render('index', ['craft' => ['calendar' => ['pro' => $pro]], 'currentUser' => $user, 'calendars' => [$calendar], 'calendarType' => 'scheduling', 'sort' => $sort]);
+                $output = $twig->render('index', ['craft' => ['calendar' => ['pro' => $pro]], 'currentUser' => $user, 'calendars' => [$calendar], 'calendarType' => 'booking', 'sort' => $sort]);
                 $dom = new \DOMDocument();
                 @$dom->loadHTML($output);
                 $xpath = new \DOMXPath($dom);
-                self::assertSame($sort, $xpath->query('//form[@id="calendar-index-filters"]/input[@name="sort"]')->item(0)->getAttribute('value'));
-                self::assertSame(1, $xpath->query('//*[@id="toolbar"]//form[@id="calendar-index-filters"]')->length);
+                $toolbar = $xpath->query('//*[@id="toolbar"]//form[@id="calendar-index-filters"]');
+                self::assertSame($pro ? 1 : 0, $toolbar->length);
+                if ($pro) {
+                    self::assertSame($sort, $xpath->query('input[@name="sort"]', $toolbar->item(0))->item(0)->getAttribute('value'));
+                }
                 self::assertSame(0, $xpath->query('//*[@id="content"]//form')->length);
                 self::assertSame(0, $xpath->query('//*[@id="content"][contains(@class, "content-pane")]')->length);
                 self::assertSame($pro ? 5 : 4, $xpath->query('//th[contains(@class, "orderable")]/button[@data-calendar-sort]')->length);

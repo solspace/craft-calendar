@@ -120,12 +120,13 @@ class BookingPermissionsTest extends TestCase
                 };
             }
         };
-        $this->calendars = [7 => new CalendarModel(['id' => 7, 'uid' => 'first', 'type' => 'scheduling']), 8 => new CalendarModel(['id' => 8, 'uid' => 'second', 'type' => 'scheduling']), 9 => new CalendarModel(['id' => 9, 'uid' => 'event', 'type' => 'events'])];
+        $this->calendars = [7 => new CalendarModel(['id' => 7, 'uid' => 'first', 'type' => 'booking']), 8 => new CalendarModel(['id' => 8, 'uid' => 'second', 'type' => 'booking']), 9 => new CalendarModel(['id' => 9, 'uid' => 'event', 'type' => 'events'])];
         $calendars = $this->createMock(CalendarsService::class);
         $calendars->method('getAllCalendars')->willReturn($this->calendars);
         $calendars->method('getCalendarById')->willReturnCallback(fn ($id) => $this->calendars[$id] ?? null);
         $this->service = new BookingsService();
         $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+        $plugin->edition = Calendar::EDITION_PRO;
         $plugin->setComponents(['bookings' => $this->service, 'calendars' => $calendars, 'settings' => $this->createMock(SettingsService::class)]);
         $plugin->name = 'Calendar';
         Calendar::setInstance($plugin);

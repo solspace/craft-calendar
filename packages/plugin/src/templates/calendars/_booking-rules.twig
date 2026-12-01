@@ -1,18 +1,56 @@
 {% import '_includes/forms' as forms %}
 {% set schedulingPrefix = schedulingPrefix ?? 'scheduling' %}
+{% set limits = constant('Solspace\\Calendar\\Models\\SchedulingSettings::BOOKING_RULE_LIMITS') %}
 <hr>
+<div class="calendar-booking-rules">
 <h2>{{ 'Booking Rules'|t('calendar') }}</h2>
-<div class="calendar-scheduling-grid">
+<div class="calendar-scheduling-grid" data-booking-rule-fields>
 {% for key, definition in {
-    duration: ['Booking Duration', 'Length of a guest booking, in minutes.'],
-    increment: ['Start Time Increments', 'Offer starting times this many minutes apart, beginning at each opening period.'],
-    buffer: ['Gap After Bookings', 'Reserve this many extra minutes after a confirmed booking. The booking and gap must fit within opening hours.'],
-    minimumNotice: ['Minimum Notice', 'How many hours in advance guests must book. Use 0 for no minimum.'],
-    maximumAdvance: ['Advance Booking Window', 'How many days ahead guests can book.']
+    duration: ['Booking Duration', 'minutes', 'How long each guest booking lasts from its scheduled start.'],
+    increment: ['Start Time Spacing', 'minutes', 'Spacing between start times, measured from each opening time.'],
+    buffer: ['Gap After Bookings', 'minutes', 'The booking and the time reserved after it must fit within opening hours.'],
+    minimumNotice: ['Minimum Notice', 'hours', 'How far ahead guests must book.'],
+    maximumAdvance: ['Advance Booking Window', 'days', 'How far into the future guests can book an available time.']
 } %}
-    {{ forms.textField({label: definition[0]|t('calendar'), instructions: definition[1]|t('calendar'), name: schedulingPrefix~'['~key~']', type: 'number', min: key in ['buffer', 'minimumNotice'] ? 0 : 1, value: attribute(scheduling, key), required: true, size: 8, errors: scheduling.getErrors(key)}) }}
+    {% if key == 'buffer' %}
+        {{ forms.lightswitchField({
+            label: 'Allow Overlapping Bookings'|t('calendar'),
+            instructions: 'Allow bookings at the same time without a capacity limit.'|t('calendar'),
+            name: schedulingPrefix~'[allowOverlap]',
+            on: scheduling.allowOverlap,
+            fieldAttributes: {data: {'booking-overlap-field': true}},
+        }) }}
+    {% endif %}
+    {% set gapHidden = key == 'buffer' and scheduling.allowOverlap %}
+    {% set unit = definition[1]|t('app') %}
+    {% set label = definition[0]|t('calendar') %}
+    {% set optional = key in ['buffer', 'minimumNotice'] %}
+    {% set value = attribute(scheduling, key) %}
+    {% set matchesDuration = key == 'increment' and value == 0 %}
+    {% set config = {
+        label: label,
+        instructions: matchesDuration ? 'Currently matches the booking duration. Enter a positive number for a fixed interval.'|t('calendar') : definition[2]|t('calendar'),
+        fieldClass: 'calendar-scheduling-measurement',
+        fieldAttributes: {hidden: gapHidden, style: {'--calendar-unit-space': max(38, unit|length * 8 + 24) ~ 'px'}},
+        name: schedulingPrefix~'['~key~']',
+        type: 'number',
+        min: key == 'increment' and not matchesDuration ? 1 : limits[key][0],
+        max: limits[key][1],
+        inputAttributes: {data: {'booking-rule': key, 'rule-label': label, 'rule-unit': unit}},
+        value: value,
+        disabled: gapHidden,
+        required: not optional,
+        suffix: unit,
+        errors: scheduling.getErrors(key),
+    } %}
+    {% if optional %}
+        {{ forms.field(config|merge({id: 'calendar-rule-' ~ key, fieldset: true}), 'template:calendar/calendars/_optional-booking-rule') }}
+    {% else %}
+        {{ forms.textField(config) }}
+    {% endif %}
 {% endfor %}
-{{ forms.lightswitchField({label: 'Allow Overlapping Bookings'|t('calendar'), instructions: 'Allow unrestricted overlapping bookings in this calendar. This does not enforce a capacity limit.'|t('calendar'), name: schedulingPrefix~'[allowOverlap]', on: scheduling.allowOverlap}) }}
+</div>
+{% include 'calendar/calendars/_booking-rules-preview' %}
 </div>
 <hr>
 <h2>{{ 'Booking Requests'|t('calendar') }}</h2>
@@ -21,8 +59,40 @@
 {{ forms.lightswitchField({label: 'Allow Guest Booking Requests'|t('calendar'), instructions: 'Allow visitors to view available times and submit the guest booking form without signing in.'|t('calendar'), name: schedulingPrefix~'[allowGuests]', on: scheduling.allowGuests}) }}
 {% endif %}
 {{ forms.lightswitchField({label: 'Require Approval'|t('calendar'), instructions: 'Receive requests for review. Requested times are reserved only after confirmation. Turn this off to confirm available times immediately.'|t('calendar'), name: schedulingPrefix~'[requireApproval]', on: scheduling.requireApproval}) }}
-{{ forms.textField({label: 'Staff Notification Email'|t('calendar'), instructions: 'Optional email address for new booking requests and booking updates. Customers also receive a notification.'|t('calendar'), name: schedulingPrefix~'[notificationEmail]', type: 'email', value: scheduling.notificationEmail, errors: scheduling.getErrors('notificationEmail')}) }}
+{% set staffNotificationTip %}
+    {{ 'Staff emails use the Admin notification template.'|t('calendar') }}
+    {% if currentUser and currentUser.admin and craft.app.config.general.allowAdminChanges %}
+        <a href="{{ cpUrl('calendar/bookings/notifications') }}#notification-admin">{{ 'Edit notification template'|t('calendar') }}</a>
+    {% endif %}
+{% endset %}
+{{ forms.textField({
+    label: 'Staff Notification Email'|t('calendar'),
+    instructions: 'Optional email address for new booking requests and booking updates. Customers also receive a notification.'|t('calendar'),
+    name: schedulingPrefix~'[notificationEmail]',
+    type: 'email',
+    value: scheduling.notificationEmail,
+    tip: staffNotificationTip,
+    errors: scheduling.getErrors('notificationEmail'),
+}) }}
 </div>
-{% if not (bookingDefaults ?? false) %}
-<p class="light">{{ 'All bookings share one custom field layout. Manage it from Bookings → Booking fields.'|t('calendar') }}</p>
-{% endif %}
+
+{% js %}
+    $('.calendar-optional-rule').each(function() {
+        const toggle = this.querySelector('.lightswitch');
+        const amount = this.querySelector('.calendar-optional-rule-amount');
+        const input = amount.querySelector('input[type="number"]');
+        let previousValue = amount.hidden ? '' : input.value;
+
+        $(toggle).on('change', function() {
+            const enabled = this.getAttribute('aria-checked') === 'true';
+            if (!enabled) {
+                previousValue = input.value;
+            }
+            amount.hidden = !enabled;
+            input.min = enabled ? '1' : '0';
+            input.value = enabled ? previousValue : '0';
+            input.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+    });
+    {% include 'calendar/calendars/_booking-rules-preview-js' %}
+{% endjs %}

@@ -58,7 +58,7 @@ ul.directory-structure.routes > li .template {
   padding: 16px 0;
   border: 1px solid var(--hairline-color, #e3e5e8);
   border-radius: 6px;
-  background: var(--ui-control-bg, #f8fafc);
+  background: var(--gray-050, #f8fafc);
 }
 .calendar-demo-installer .calendar-demo-summary li {
   display: flex;
@@ -75,7 +75,7 @@ ul.directory-structure.routes > li .template {
   justify-content: center;
   flex: 0 0 20px;
   height: 24px;
-  color: var(--muted-text-color, #596673);
+  color: var(--gray-500, #7b8793);
   font-size: 18px;
   line-height: 1;
 }
@@ -115,7 +115,7 @@ ul.directory-structure.routes > li .template {
   padding: 12px 18px;
   border-bottom: 1px solid var(--hairline-color, #e3e5e8);
   border-radius: 5px 5px 0 0;
-  background: var(--ui-control-bg, #f8fafc);
+  background: var(--gray-050, #f8fafc);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -154,7 +154,7 @@ ul.directory-structure.routes > li .template {
   gap: 10px;
   margin-top: 14px;
   font-size: 12px;
-  color: var(--medium-text-color, #596673);
+  color: var(--gray-600, #596673);
 }
 .calendar-demo-installer #demo-install-form .calendar-demo-note {
   --pane-padding: 12px;
@@ -209,7 +209,7 @@ ul.directory-structure.routes > li .template {
   gap: 10px;
   padding: 4px 0;
   cursor: pointer;
-  color: var(--medium-text-color, #596673);
+  color: var(--gray-600, #596673);
   list-style: none;
 }
 .calendar-demo-installer
@@ -257,7 +257,7 @@ ul.directory-structure.routes > li .template {
   justify-content: center;
   width: 18px;
   height: 24px;
-  color: var(--muted-text-color, #596673);
+  color: var(--gray-500, #7b8793);
   font-size: 16px;
   line-height: 1;
 }
@@ -265,7 +265,7 @@ ul.directory-structure.routes > li .template {
   padding: 0 6px;
   border-radius: 4px;
   background: var(--gray-100, #e3e7ec);
-  color: var(--medium-text-color, #596673);
+  color: var(--gray-600, #596673);
   font-size: 12px;
   font-weight: normal;
   line-height: 20px;
@@ -289,7 +289,7 @@ ul.directory-structure.routes > li .template {
   padding: 4px 0;
   border: 0;
   background: rgba(0, 0, 0, 0);
-  color: var(--medium-text-color, #596673);
+  color: var(--gray-600, #596673);
   font: inherit;
   cursor: pointer;
 }
@@ -342,7 +342,7 @@ ul.directory-structure.routes > li .template {
   ul.directory-structure.routes
   > li
   .template {
-  color: var(--muted-text-color, #596673);
+  color: var(--gray-500, #7b8793);
 }
 .calendar-demo-installer .calendar-demo-progress {
   display: block;

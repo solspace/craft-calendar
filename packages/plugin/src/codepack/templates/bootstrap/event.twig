@@ -142,7 +142,7 @@
                     </dl>
 
                     {% if event.repeats() %}
-                        <section class="border-top mt-4 pt-4" aria-labelledby="event-upcoming-title">
+                        <section class="mt-4" aria-labelledby="event-upcoming-title">
                             <h2 id="event-upcoming-title" class="h5 mb-3">Upcoming recurrences</h2>
                             {% set occurrences = craft.calendar.occurrences({
                                 event: event.id,

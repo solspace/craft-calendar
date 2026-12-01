@@ -56,7 +56,7 @@ class BookingDiagnosticsTest extends TestCase
 
     public function testInvalidRulesAndAvailabilityDatesHaveActionableStatuses(): void
     {
-        $rows = $this->rules(new SchedulingSettings(['timezone' => 'invalid/timezone', 'increment' => 0, 'availableFrom' => '2026-10-20', 'availableUntil' => '2026-10-10']));
+        $rows = $this->rules(new SchedulingSettings(['timezone' => 'invalid/timezone', 'increment' => -1, 'availableFrom' => '2026-10-20', 'availableUntil' => '2026-10-10']));
         self::assertSame('error', $rows['Booking Timezone']['status']);
         self::assertSame('error', $rows['Start-Time Interval (Minutes)']['status']);
         self::assertSame('error', $rows['Available Until']['status']);

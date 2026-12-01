@@ -24,6 +24,11 @@ class RequestQueueTemplateTest extends TestCase
         self::assertSame(1, $xpath->query('//tr[@data-request-id="1"]//button[@data-request-status="confirmed"]')->length);
         self::assertSame(0, $xpath->query('//tr[@data-request-id="2"]//button[@data-request-status="confirmed"]')->length);
         self::assertSame(2, $xpath->query('//button[@data-request-status="declined"]')->length);
+        foreach ([1 => 'Confirm', 2 => 'Choose a time'] as $id => $primaryAction) {
+            $buttons = $xpath->query('//tr[@data-request-id="'.$id.'"]//div[@class="request-actions"]/button');
+            $labels = array_map(static fn (\DOMNode $button) => trim($button->textContent), iterator_to_array($buttons));
+            self::assertSame(['Review', $primaryAction, 'Decline'], $labels);
+        }
         self::assertSame(1, $xpath->query('//input[@data-request-select-all]')->length);
         self::assertSame(2, $xpath->query('//input[@data-request-select][not(@disabled)]')->length);
         self::assertSame(2, $xpath->query('//*[@data-request-bulk-actions][@hidden]/button[@data-request-bulk-status]')->length);
@@ -122,6 +127,32 @@ class RequestQueueTemplateTest extends TestCase
         self::assertSame(1, $xpath->query('//button[@data-request-alternative][contains(@class, "hidden")]')->length);
     }
 
+    public function testSpamSlideoutShowsEscapedDetailsAndWarnsOnlyForUnavailableTimes(): void
+    {
+        $twig = $this->environment();
+        $variables = $this->variables();
+        $booking = (array) $variables['bookings'][0];
+        $booking['notes'] = '<script>Notes</script>';
+        $booking['fields'] = [];
+        $booking['reason'] = 'Flagged by spam protection';
+        $variables += ['booking' => $booking, 'calendar' => $variables['calendars'][7], 'publicFields' => [], 'canRestore' => true];
+
+        $unavailable = $twig->render('calendar/bookings/_spam-review', $variables + ['unavailable' => true]);
+        self::assertStringContainsString('The requested time is no longer available.', $unavailable);
+        self::assertStringContainsString('Flagged by spam protection', $unavailable);
+        self::assertStringContainsString('data-spam-slot-picker', $unavailable);
+        self::assertStringContainsString('&lt;script&gt;Notes&lt;/script&gt;', $unavailable);
+        self::assertStringNotContainsString('<script>Notes</script>', $unavailable);
+
+        $available = $twig->render('calendar/bookings/_spam-review', $variables + ['unavailable' => false]);
+        self::assertStringNotContainsString('The requested time is no longer available.', $available);
+        self::assertStringNotContainsString('data-spam-slot-picker', $available);
+
+        $readOnly = $twig->render('calendar/bookings/_spam-review', array_replace($variables, ['unavailable' => true, 'canRestore' => false]));
+        self::assertStringContainsString('The requested time is no longer available.', $readOnly);
+        self::assertStringNotContainsString('data-spam-slot-picker', $readOnly);
+    }
+
     public function testEmptyQueueHasNoModerationControlsAndHidesZeroCount(): void
     {
         $variables = $this->variables();
@@ -137,8 +168,11 @@ class RequestQueueTemplateTest extends TestCase
     {
         $root = __DIR__.'/../../../src/templates/';
         $templates = [];
-        foreach (['requests', '_requests-list', '_requests-js', '_requests-css', '_request-review', '_calendar-picker', '_calendar-picker-js', '_calendar-picker-css', '_status-colors-css', '_date-picker-css', '_date-picker-js', '_decline-button-css', '_unavailable-row-css', '_nav'] as $name) {
+        foreach (['requests', '_requests-list', '_requests-js', '_requests-css', '_request-review', '_request-review-summary', '_request-review-summary-css', '_spam-review', '_calendar-picker', '_calendar-picker-js', '_calendar-picker-css', '_status-colors-css', '_date-picker-css', '_date-picker-js', '_decline-button-css', '_unavailable-row-css', '_nav'] as $name) {
             $templates['calendar/bookings/'.$name] = str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents($root.'bookings/'.$name.'.twig'));
+        }
+        foreach (['_index-table-css', '_index-page-range'] as $name) {
+            $templates['calendar/_components/'.$name] = file_get_contents($root.'_components/'.$name.'.twig');
         }
         $templates['calendar/layouts/_bookings'] = file_get_contents($root.'layouts/_bookings.twig');
         $templates['calendar/layouts/_layoutWithoutSettings'] = '<aside>{% block sidebar %}{% endblock %}</aside>{% block toolbar %}{% endblock %}{% block main %}{% endblock %}<script>{% block scripts %}{% endblock %}</script><style>{% block styles %}{% endblock %}</style>';

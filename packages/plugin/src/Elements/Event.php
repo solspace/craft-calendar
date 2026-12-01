@@ -651,7 +651,7 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
     public function beforeValidate(): bool
     {
         if ($this->getCalendar()?->getIsScheduling()) {
-            $this->addError('calendarId', Calendar::t('Use Bookings to manage scheduling calendars.'));
+            $this->addError('calendarId', Calendar::t('Use Bookings to manage booking calendars.'));
 
             return false;
         }
@@ -728,7 +728,7 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
     public function beforeSave(bool $isNew): bool
     {
         if ($this->getCalendar()?->getIsScheduling()) {
-            $this->addError('calendarId', Calendar::t('Use Bookings to manage scheduling calendars.'));
+            $this->addError('calendarId', Calendar::t('Use Bookings to manage booking calendars.'));
 
             return false;
         }

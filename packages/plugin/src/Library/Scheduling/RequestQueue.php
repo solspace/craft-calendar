@@ -66,7 +66,7 @@ class RequestQueue
         return (new Query())->from(['b' => Booking::TABLE])
             ->innerJoin(['e' => Table::ELEMENTS], '[[e.id]] = [[b.id]]')
             ->innerJoin(['c' => CalendarRecord::TABLE], '[[c.id]] = [[b.calendarId]]')
-            ->where(['b.calendarId' => $calendarIds, 'b.bookingStatus' => Booking::REQUESTED, 'e.dateDeleted' => null, 'c.type' => CalendarModel::TYPE_SCHEDULING])
+            ->where(['b.calendarId' => $calendarIds, 'b.bookingStatus' => Booking::REQUESTED, 'e.dateDeleted' => null, 'c.type' => CalendarModel::TYPE_BOOKING])
         ;
     }
 

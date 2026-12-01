@@ -10,28 +10,7 @@
 <input type="hidden" name="start" value="" data-request-start>
 <input type="hidden" name="calendarId" value="{{ booking.calendarId }}" data-request-calendar-target>
 <div class="request-review-content">
-    <div class="request-review-header">
-        <div class="request-review-avatar" aria-hidden="true">{{ booking.customerName|trim|slice(0, 1)|upper }}</div>
-        <div class="request-review-customer">
-            <h2>{{ booking.customerName }}</h2>
-            <a href="mailto:{{ booking.customerEmail }}">{{ booking.customerEmail }}</a>
-        </div>
-        <span class="request-review-status"><span class="status booking-requested" aria-hidden="true"></span>{{ 'Requested'|t('calendar') }}</span>
-    </div>
-    <dl class="request-summary">
-        <div class="request-summary-time">
-            <dt><span data-icon="calendar" aria-hidden="true"></span>{{ 'Requested Time'|t('calendar') }}</dt>
-            <dd><span class="request-summary-date">{{ booking.startDate|date('medium', timezone) }}</span><strong>{{ booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }} – {{ booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }}</strong><span class="light request-summary-timezone" title="{{ timezone }}">{{ booking.startDate|calendarTimezoneAbbreviation(timezone) }}</span></dd>
-        </div>
-        <div>
-            <dt>{{ resourceLabels.singular }}</dt>
-            <dd class="request-summary-calendar"><span class="color-indicator" style="background:{{ calendar.color }}" aria-hidden="true"></span><strong>{{ calendar.name }}</strong></dd>
-        </div>
-        <div>
-            <dt>{{ 'Submitted'|t('calendar') }}</dt>
-            <dd><span class="request-summary-date">{{ booking.dateCreated|date('medium') }}</span><span class="light">{{ booking.dateCreated|time(bookingTimeFormat)|calendarTimeLabel }}</span></dd>
-        </div>
-    </dl>
+    {% include 'calendar/bookings/_request-review-summary' with {spam: false} %}
     {% if unavailable %}
         <div class="request-review-warning"><span data-icon="alert" aria-hidden="true"></span><div><strong>{{ 'The requested time is no longer available.'|t('calendar') }}</strong><p>{{ (bookingPermissions[booking.calendarId].reschedule ? 'Choose another available time or decline this request.' : 'The requested time cannot be confirmed. Contact a scheduler or decline this request.')|t('calendar') }}</p></div></div>
     {% endif %}
@@ -96,47 +75,7 @@
 </div>
 {% css %}
 {% include 'calendar/bookings/_status-colors-css' %}
-/* Suppress Craft's persistent focus ring on the slideout content container.
-   Interactive controls retain their own focus-visible outlines. */
-.cp-screen:has(.request-review-content):focus,
-.cp-screen:has(.request-review-content) .cp-screen-body:focus,
-.cp-screen:has(.request-review-content) .cp-screen-content:focus,
-.cp-screen:has(.request-review-content) .cp-screen-main:focus,
-form:has(> .request-review-content):focus,
-form:has(> .request-review-content):focus-visible {
-    outline: none !important;
-}
-.request-review-content { max-width:960px; margin-inline:auto; padding-block:4px 12px; container-type:inline-size; container-name:request-review; }
-.request-review-header { display:flex; align-items:center; gap:14px; margin-bottom:24px; }
-.request-review-avatar { display:flex; align-items:center; justify-content:center; flex:0 0 48px; height:48px; border-radius:50%; background:var(--gray-100,#e7edf5); color:var(--medium-text-color,#596673); font-size:22px; font-weight:600; }
-.request-review-customer { min-width:0; flex:1; }
-.request-review-customer h2 { margin:0 0 4px; font-size:22px; line-height:1.3; overflow-wrap:anywhere; }
-.request-review-customer a { font-size:13px; overflow-wrap:anywhere; }
-.request-review-status { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:5px; background:var(--bg-warning,#fff3da); color:var(--fg-warning,#76531b); font-size:12px; white-space:nowrap; }
-.request-review-status .status { margin:0; }
-.request-summary { display:grid; grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr)); gap:12px; margin:0 0 24px; }
-.request-summary > div { padding:16px; border:1px solid var(--hairline-color,#d8dee5); border-radius:6px; }
-.request-summary dt { display:flex; align-items:center; gap:6px; margin-bottom:10px; color:var(--light-text-color,#596673); font-size:12px; font-weight:500; }
-.request-summary dt [data-icon] { display:inline-flex; align-items:center; line-height:1; font-size:12px; }
-.request-summary dd { margin:0; overflow-wrap:anywhere; }
-.request-summary .request-summary-time { background:var(--gray-050,#f4f6f9); }
-.request-summary-date { display:block; margin-bottom:4px; }
-.request-summary-time strong { font-size:17px; line-height:1.4; }
-.request-summary-timezone { display:inline-block; margin-inline-start:5px; font-size:12px; }
-.request-summary-calendar { display:flex; align-items:baseline; gap:8px; }
-.request-summary-calendar .color-indicator { flex-shrink:0; margin:0; }
-.request-review-section { margin-block:20px; }
-.request-review-section > h3, .request-review-section-heading > h3 { margin:0 0 12px; font-size:14px; font-weight:600; }
-.request-review-notes { padding:16px 20px; background:var(--gray-050,#f4f6f9); border-inline-start:3px solid var(--gray-200,#d8dee5); border-radius:5px; }
-.request-notes { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
-.request-review-fields { padding:20px; border:1px solid var(--hairline-color,#d8dee5); border-radius:6px; }
-.request-review-fields > h3 { padding-bottom:14px; border-bottom:1px solid var(--hairline-color,#d8dee5); margin-bottom:20px; }
-.request-review-fields .request-review-tab { margin:20px 0 12px; font-size:12px; font-weight:600; color:var(--light-text-color,#596673); }
-.request-review-fields > .flex-fields:last-child .field:last-child { margin-bottom:0; }
-.request-review-warning { display:flex; align-items:flex-start; gap:12px; padding:16px; background:var(--bg-warning,#fffbef); color:var(--fg-warning,#8a6111); border:1px solid var(--border-warning,#f2ddb3); border-radius:6px; margin-block:20px; }
-.request-review-warning > [data-icon] { display:inline-flex; align-items:center; justify-content:center; flex:0 0 18px; font-size:16px; line-height:1; margin-top:2px; }
-.request-review-warning p { margin:5px 0 0; font-size:13px; line-height:1.5; }
-.request-review-reschedule { padding:18px 20px; border:1px solid var(--hairline-color,#d8dee5); border-radius:6px; }
+{% include 'calendar/bookings/_request-review-summary-css' %}
 .request-review-section-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 .request-review-section-heading h3 { margin:0; }
 .request-review-help { margin:8px 0 0; font-size:12px; line-height:1.5; }
@@ -151,27 +90,9 @@ form:has(> .request-review-content):focus-visible {
 .request-calendar-option-label { display:inline-flex; align-items:center; gap:9px; max-width:100%; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; }
 .request-calendar-menu .sel { font-weight:600; }
 .request-review-date-controls > .btn { margin-bottom:1px; }
-.request-review-slot-message { margin-top:14px; font-size:13px; }
-.request-review-slot-message:empty { display:none; }
-.request-review-slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr)); gap:8px; margin-top:16px; }
-.request-review-slots:empty { display:none; }
-.request-review-slots .btn { min-width:0; width:100%; min-height:34px; height:auto; padding:7px 10px; box-sizing:border-box; justify-content:center; font-size:12px; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; text-align:center; }
-.request-review-slots .btn[aria-pressed="true"] { background:var(--bg-selection-dark,#a6b4c9); color:var(--text-color,#263344); box-shadow:inset 0 0 0 2px var(--blue-600,#2563eb); }
 {% include 'calendar/bookings/_decline-button-css' %}
 {% include 'calendar/bookings/_date-picker-css' %}
 .request-review-actions { display:flex; align-items:center; gap:var(--s,8px); }
-@media (max-width:600px) {
-    .request-review-header { gap:10px; flex-wrap:wrap; }
-    .request-review-customer h2 { font-size:20px; }
-    .request-summary { grid-template-columns:minmax(0,1fr); }
-    .request-review-fields, .request-review-reschedule { padding:16px; }
-}
-@container request-review (max-width:600px) {
-    .request-review-header { gap:10px; flex-wrap:wrap; }
-    .request-review-customer h2 { font-size:20px; }
-    .request-summary { grid-template-columns:minmax(0,1fr); }
-    .request-review-fields, .request-review-reschedule { padding:16px; }
-}
 {% endcss %}
 {% js %}
 (() => {

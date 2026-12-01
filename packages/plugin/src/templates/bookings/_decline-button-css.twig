@@ -4,7 +4,7 @@
     background:var(--bg-error,color-mix(in srgb,var(--booking-decline-color) 6%,var(--pane-bg,#fff)));
     box-shadow:inset 0 0 0 1px var(--border-error,color-mix(in srgb,var(--booking-decline-color) 35%,transparent));
 }
-.btn.booking-decline-btn:hover {
+.btn.booking-decline-btn:hover:not(:disabled) {
     color:var(--booking-decline-color);
     background:color-mix(in srgb,var(--booking-decline-color) 14%,var(--pane-bg,#fff));
 }

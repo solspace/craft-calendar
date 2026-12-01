@@ -91,12 +91,13 @@ class BookingStorageTest extends TestCase
         $migration = new m261011_020000_HardenBookings(['db' => $this->db, 'compact' => true]);
         $migration->safeUp();
         $migration->safeUp();
-        $calendar = new CalendarModel(['id' => 1, 'name' => 'Room', 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => ['timezone' => 'UTC']]);
-        $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'scheduling', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
+        $calendar = new CalendarModel(['id' => 1, 'name' => 'Room', 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC']]);
+        $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
         $calendars = $this->createMock(CalendarsService::class);
         $calendars->method('getCalendarById')->willReturn($calendar);
         $this->service = new BookingsService();
         $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+        $plugin->edition = Calendar::EDITION_PRO;
         $plugin->setComponents(['calendars' => $calendars, 'bookings' => $this->service]);
         Calendar::setInstance($plugin);
         foreach ([1, 2] as $id) {
@@ -138,7 +139,7 @@ class BookingStorageTest extends TestCase
             $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_EVENTS]);
             self::assertFalse($service->saveCalendar($calendar, false));
             self::assertTrue($calendar->hasErrors('type'));
-            self::assertSame('scheduling', $this->db->createCommand('SELECT type FROM calendar_calendars WHERE id=1')->queryScalar());
+            self::assertSame('booking', $this->db->createCommand('SELECT type FROM calendar_calendars WHERE id=1')->queryScalar());
         }
     }
 
@@ -192,7 +193,7 @@ class BookingStorageTest extends TestCase
         $settings = $this->createMock(SettingsService::class);
         $settings->method('getSettingsModel')->willReturn(new SettingsModel(['bookingCaptchaProvider' => 'turnstile', 'bookingCaptchaSiteKey' => 'public-key', 'bookingCaptchaSecretKey' => 'private-key']));
         $bookings = $this->createMock(BookingsService::class);
-        $bookings->method('getPublicCalendars')->willReturn([1 => new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => ['timezone' => 'UTC']])]);
+        $bookings->method('getPublicCalendars')->willReturn([1 => new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC']])]);
         $bookings->method('getPublicFields')->willReturn([]);
         $bookings->expects(self::never())->method('availableSlots');
         $bookings->expects(self::never())->method('save');
@@ -498,7 +499,7 @@ class BookingStorageTest extends TestCase
 
     public function testRequestWarningsFollowCommittedReservationsAndIgnoreTrashAndOtherCalendars(): void
     {
-        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => ['timezone' => 'UTC']]);
+        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC']]);
         $request = $this->booking(1);
         self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
         $this->db->createCommand()->update('calendar_bookings', ['bookingStatus' => Booking::CONFIRMED, 'buffer' => 15], ['id' => 2])->execute();
@@ -513,7 +514,7 @@ class BookingStorageTest extends TestCase
         $this->db->createCommand()->update('elements', ['dateDeleted' => '2026-10-11 00:00:00'], ['id' => 2])->execute();
         self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
         $this->db->createCommand()->update('elements', ['dateDeleted' => null], ['id' => 2])->execute();
-        $this->db->createCommand()->insert('calendar_calendars', ['id' => 2, 'type' => 'scheduling', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
+        $this->db->createCommand()->insert('calendar_calendars', ['id' => 2, 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
         $this->db->createCommand()->update('calendar_bookings', ['calendarId' => 2], ['id' => 2])->execute();
         self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
     }

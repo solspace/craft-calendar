@@ -87,9 +87,23 @@ class BookingRequestWarningsTest extends TestCase
         self::assertSame([], $service->unavailableRequestIds([$first, $next], [7 => $this->calendar(7)], true));
     }
 
+    public function testSpamTimesUseTheSameBatchedAvailabilityCheck(): void
+    {
+        $service = $this->getMockBuilder(BookingsService::class)->onlyMethods(['busy'])->getMock();
+        $service->expects(self::once())->method('busy')->with(7, null, false, '2026-10-12', 'America/Winnipeg', '2026-10-12')->willReturn([
+            ['start' => '2026-10-12T14:00:00Z', 'end' => '2026-10-12T14:30:00Z', 'buffer' => 0],
+        ]);
+        $rows = array_map(static fn ($request) => (array) $request, [
+            $this->request(1, '09:00', '09:30'),
+            $this->request(2, '09:30', '10:00'),
+        ]);
+
+        self::assertSame([1 => true], $service->unavailableRequestTimes($rows, [7 => $this->calendar(7)], batchDates: true));
+    }
+
     private function calendar(int $id, array $settings = []): CalendarModel
     {
-        return new CalendarModel(['id' => $id, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => $settings + ['timezone' => 'America/Winnipeg', 'increment' => 15]]);
+        return new CalendarModel(['id' => $id, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => $settings + ['timezone' => 'America/Winnipeg', 'increment' => 15]]);
     }
 
     private function request(int $id, string $start, string $end, int $calendarId = 7): object

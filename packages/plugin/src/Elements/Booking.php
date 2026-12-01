@@ -34,6 +34,7 @@ class Booking extends Element
     public ?string $statusChangedByName = null;
     public ?string $statusChangeSource = null;
     public int $buffer = 0;
+    public bool $restoringSpamRequest = false;
 
     public function __construct($config = [])
     {
@@ -157,6 +158,7 @@ class Booking extends Element
         if ($isCp && (!$user || !Calendar::getInstance()->bookings->canSaveChanges($this, $previous ?: null, $user))) {
             throw new ForbiddenHttpException();
         }
+        $restoringSpamRequest = $isNew && self::REQUESTED === $this->bookingStatus && $this->restoringSpamRequest;
         Calendar::getInstance()->bookings->assertSaveAllowed($this);
         $source = $user ? 'user' : 'system';
         if (!$previous && !$request->getIsConsoleRequest() && !$isCp) {
@@ -165,7 +167,9 @@ class Booking extends Element
         $this->applyStatusChangeMetadata($previous ?: null, $user, $source, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         Db::upsert(self::TABLE, $this->getRecordData());
         parent::afterSave($isNew);
-        Calendar::getInstance()->bookings->scheduleNotification($this, $previous ?: null);
+        if (!$restoringSpamRequest) {
+            Calendar::getInstance()->bookings->scheduleNotification($this, $previous ?: null);
+        }
     }
 
     public function beforeDelete(): bool

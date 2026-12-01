@@ -20,6 +20,7 @@ use Solspace\Calendar\Library\Export\ExportCalendarToIcs;
 use Solspace\Calendar\Library\Helpers\DateHelper;
 use Solspace\Calendar\Library\Helpers\RecurrenceHelper;
 use Solspace\Calendar\Library\Scheduling\Availability;
+use Solspace\Calendar\Library\Scheduling\BookingSpam;
 use Solspace\Calendar\Library\Scheduling\RequestQueue;
 use Solspace\Calendar\Library\SpamProtection\Captcha;
 use Solspace\Calendar\Models\CalendarModel;
@@ -66,6 +67,11 @@ class CalendarVariable
         return $this->settings()->getSettingsModel()->getBookingLabel();
     }
 
+    public function getEnabledCpFeatures(): array
+    {
+        return $this->settings()->getSettingsModel()->getEnabledCpFeatures($this->isPro());
+    }
+
     public function getBookingResourceLabels(): array
     {
         return $this->settings()->getSettingsModel()->getBookingResourceLabels();
@@ -79,6 +85,16 @@ class CalendarVariable
         $bookings = Calendar::getInstance()->bookings;
 
         return (new RequestQueue($bookings))->count(array_keys($bookings->getManageableCalendars()));
+    }
+
+    public function getBookingSpamCount(): int
+    {
+        if (!\Craft::$app->getRequest()->getIsCpRequest()) {
+            return 0;
+        }
+        $bookings = Calendar::getInstance()->bookings;
+
+        return (new BookingSpam())->count(array_keys($bookings->getManageableCalendars()));
     }
 
     public function events(?array $attributes = null): ElementQueryInterface
@@ -138,6 +154,7 @@ class CalendarVariable
             'minDate' => $minDate, 'maxDate' => $maxDate, 'date' => $date,
             'framework' => $framework, 'theme' => $theme,
             'captcha' => $this->bookingCaptcha(),
+            'bookingCaptchaErrorMessage' => Calendar::getInstance()->getSettings()->getCustomBookingCaptchaErrorMessage(),
         ], View::TEMPLATE_MODE_CP);
 
         return new Markup($html, 'UTF-8');

@@ -1,0 +1,262 @@
+{% extends 'calendar/layouts/_bookings' %}
+{% import '_includes/forms' as forms %}
+{% set title = 'Spam'|t('calendar') %}
+{% set bookingView = 'spam' %}
+{% do view.registerTranslations('calendar', ['{count} selected']) %}
+
+{% block toolbar %}
+    <form method="get" class="booking-request-filters" id="booking-spam-filters">
+        {{ hiddenInput('site', craft.app.sites.currentSite.handle) }}
+        {% include 'calendar/bookings/_calendar-picker' with {calendarPickerPrefix: 'spam-filter'} %}
+        <div class="texticon request-search">
+            <span class="texticon-icon search icon" aria-hidden="true"></span>
+            {{ forms.text({type: 'search', name: 'search', value: search, placeholder: 'Search name or email'|t('calendar'), inputAttributes: {aria: {label: 'Search name or email'|t('calendar')}}}) }}
+        </div>
+    </form>
+{% endblock %}
+
+{% block main %}<div class="content-grid__main"><div id="content">{{ block('content') }}</div></div>{% endblock %}
+
+{% block content %}
+    <div id="spam-results">{% include 'calendar/bookings/_spam-list' %}</div>
+{% endblock %}
+
+{% css %}
+    {% include 'calendar/bookings/_calendar-picker-css' %}
+    {% include 'calendar/bookings/_requests-css' %}
+
+    #spam-results[aria-busy="true"] { opacity:.65; pointer-events:none; }
+    .booking-spam-table tr:has([data-spam-select]:checked) { background:var(--row-selected-bg,var(--secondary-pane-bg)); }
+    .spam-slot-warning { margin-block-start:4px; font-size:12px; }
+    .spam-bulk-warning:not([hidden]) {
+        display:inline-flex;
+        align-items:flex-start;
+        box-sizing:border-box;
+        gap:6px;
+        padding:6px 9px;
+        border:1px solid var(--border-warning);
+        border-radius:var(--radius-md,5px);
+        background:var(--bg-warning);
+        color:var(--fg-warning);
+        font-size:12px;
+        line-height:20px;
+    }
+    .spam-bulk-warning [data-icon] { display:flex; align-items:center; flex:none; block-size:1lh; }
+    .request-actions [data-spam-bulk-restore]:disabled {
+        background:var(--button-bg);
+        color:var(--light-text-color);
+        cursor:not-allowed;
+        opacity:.65;
+    }
+    .spam-slideout-actions > .btn { min-block-size:34px; padding-inline:12px; }
+{% endcss %}
+
+{% js %}
+    function applySpamFilters() {
+        document.getElementById('booking-spam-filters').requestSubmit();
+    }
+    {% include 'calendar/bookings/_calendar-picker-js' with {calendarPickerPrefix: 'spam-filter', calendarPickerChange: 'applySpamFilters'} %}
+    {% include 'calendar/bookings/_date-picker-js' %}
+
+    (() => {
+        const results = document.getElementById('spam-results');
+        const filters = document.getElementById('booking-spam-filters');
+        const search = filters.elements.namedItem('search');
+        let filterTimer;
+        let filterRequest;
+        let composing = false;
+
+        async function filterSpam() {
+            clearTimeout(filterTimer);
+            filterRequest?.abort();
+            const request = new AbortController();
+            filterRequest = request;
+            const params = new URLSearchParams(new FormData(filters));
+            if (!params.get('search')?.trim()) params.delete('search');
+            const url = new URL(window.location.href);
+            url.search = params.toString();
+            results.setAttribute('aria-busy', 'true');
+            try {
+                const response = await Craft.sendActionRequest('GET', 'calendar/bookings/spam', {
+                    params: Object.fromEntries(params),
+                    headers: {Accept: 'application/json'},
+                    signal: request.signal,
+                });
+                if (request.signal.aborted) return;
+                results.innerHTML = response.data.html;
+                updateSelection();
+                history.replaceState(history.state, '', url);
+            } catch {
+                if (!request.signal.aborted) window.location.assign(url);
+            } finally {
+                if (!request.signal.aborted) results.removeAttribute('aria-busy');
+            }
+        }
+
+        function queueSpamSearch() {
+            clearTimeout(filterTimer);
+            if (!composing) filterTimer = setTimeout(filterSpam, 250);
+        }
+
+        search.addEventListener('input', queueSpamSearch);
+        search.addEventListener('compositionstart', () => { composing = true; clearTimeout(filterTimer); });
+        search.addEventListener('compositionend', () => { composing = false; queueSpamSearch(); });
+        filters.addEventListener('submit', event => { event.preventDefault(); filterSpam(); });
+        results.addEventListener('click', event => {
+            const button = event.target.closest('[data-spam-review]');
+            if (button) {
+                event.preventDefault();
+                const row = button.closest('tr');
+                const slideout = new Craft.CpScreenSlideout('calendar/bookings/review-spam', {
+                    params: {spamId: button.dataset.spamReview},
+                    containerElement: 'div',
+                    containerAttributes: {'aria-label': {{ 'Review Request'|t('calendar')|json_encode|raw }}},
+                    closeOnEsc: true,
+                    triggerElement: button,
+                    onLoad() {
+                        const rowActions = row.querySelectorAll('[data-spam-row-action] > button[type="submit"]');
+                        if (!rowActions.length) return;
+                        const actions = $('<div/>', {class: 'request-actions spam-slideout-actions'});
+                        for (const action of rowActions) {
+                            const footerButton = action.cloneNode(true);
+                            footerButton.setAttribute('form', action.form.id);
+                            const restoreLabel = footerButton.querySelector('[data-spam-restore-label]');
+                            if (restoreLabel) {
+                                restoreLabel.textContent = footerButton.title;
+                                footerButton.removeAttribute('title');
+                                footerButton.removeAttribute('data-spam-review');
+                                footerButton.removeAttribute('aria-haspopup');
+                                footerButton.classList.replace('request-action-reschedule', 'request-action-confirm');
+                                const picker = slideout.$content[0].querySelector('[data-spam-slot-picker]');
+                                if (picker) {
+                                    setupSlotPicker(slideout, picker, action.form.elements.namedItem('start'), footerButton, button.dataset.spamReview);
+                                }
+                            }
+                            actions.append(footerButton);
+                        }
+                        slideout.$cancelBtn.before(actions);
+                    },
+                });
+            }
+        });
+
+        function setupSlotPicker(slideout, picker, start, restoreButton, spamId) {
+            const date = picker.querySelector('[data-spam-slot-date]');
+            mountBookingDatePicker(date);
+            const slots = picker.querySelector('[data-spam-slots]');
+            const message = picker.querySelector('[data-spam-slot-message]');
+            let pending;
+
+            async function loadSlots() {
+                pending?.abort();
+                const request = new AbortController();
+                pending = request;
+                start.value = '';
+                restoreButton.disabled = true;
+                slots.replaceChildren();
+                if (!date.value || !date.checkValidity()) {
+                    message.textContent = {{ 'Choose a date to see available times.'|t('calendar')|json_encode|raw }};
+                    return;
+                }
+                message.textContent = {{ 'Loading available times…'|t('calendar')|json_encode|raw }};
+                try {
+                    const response = await Craft.sendActionRequest('GET', 'calendar/bookings/spam-slots', {
+                        params: {spamId, date: date.value},
+                        signal: request.signal,
+                    });
+                    if (request.signal.aborted) return;
+                    message.textContent = response.data.slots.length ? '' : {{ 'No available times for this date.'|t('calendar')|json_encode|raw }};
+                    for (const slot of response.data.slots) {
+                        const option = document.createElement('button');
+                        option.type = 'button';
+                        option.className = 'btn';
+                        option.textContent = slot.label;
+                        option.setAttribute('aria-pressed', 'false');
+                        option.addEventListener('click', () => {
+                            start.value = slot.start;
+                            restoreButton.disabled = false;
+                            slots.querySelector('button[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+                            option.setAttribute('aria-pressed', 'true');
+                        });
+                        slots.append(option);
+                    }
+                } catch {
+                    if (!request.signal.aborted) {
+                        message.textContent = {{ 'Could not load available times.'|t('calendar')|json_encode|raw }};
+                    }
+                }
+            }
+            date.addEventListener('change', loadSlots);
+            slideout.on('beforeClose', () => {
+                pending?.abort();
+                start.value = '';
+                if (date.classList.contains('hasDatepicker')) {
+                    $(date).datepicker('hide').datepicker('destroy');
+                }
+            });
+            loadSlots();
+        }
+
+        const selectableRows = () => Array.from(results.querySelectorAll('[data-spam-select]:enabled'));
+
+        function updateSelection() {
+            const selectAll = results.querySelector('#spam-select-all');
+            const choices = selectableRows();
+            const bulk = results.querySelector('#spam-bulk-actions');
+            const selected = choices.filter(choice => choice.checked);
+            selectAll.disabled = choices.length === 0;
+            selectAll.checked = choices.length > 0 && selected.length === choices.length;
+            selectAll.indeterminate = selected.length > 0 && !selectAll.checked;
+            bulk.hidden = selected.length === 0;
+            bulk.querySelector('[data-spam-bulk-restore]').disabled = bulk.hidden || selected.some(choice => choice.dataset.spamRestore !== '1');
+            bulk.querySelector('[data-spam-bulk-discard]').disabled = bulk.hidden || selected.some(choice => choice.dataset.spamDiscard !== '1');
+            bulk.querySelector('[data-spam-selection-count]').textContent = Craft.t('calendar', '{count} selected', {count: selected.length});
+            bulk.querySelector('[data-spam-unavailable-selection]').hidden = !selected.some(choice => choice.dataset.spamUnavailable === '1');
+        }
+
+        results.addEventListener('change', event => {
+            if (event.target.id === 'spam-select-all') {
+                selectableRows().forEach(choice => choice.checked = event.target.checked);
+            } else if (!event.target.matches('[data-spam-select]')) {
+                return;
+            }
+            updateSelection();
+        });
+        updateSelection();
+
+        const confirmedDiscards = new WeakSet();
+        document.addEventListener('submit', event => {
+            const button = event.submitter;
+            if (!button?.matches('[data-discard-spam]') || confirmedDiscards.has(button)) return;
+            event.preventDefault();
+            const titleId = 'discard-spam-' + Craft.randomString(10);
+            const $dialog = $('<div/>', {class: 'modal fitted', 'aria-labelledby': titleId}).appendTo(Garnish.$bod);
+            const $body = $('<div/>', {class: 'body'}).appendTo($dialog);
+            const title = button.hasAttribute('data-spam-bulk-discard')
+                ? {{ 'Discard selected spam requests?'|t('calendar')|json_encode|raw }}
+                : {{ 'Discard spam request?'|t('calendar')|json_encode|raw }};
+            $('<h2/>', {id: titleId, text: title}).appendTo($body);
+            $('<p/>', {text: button.hasAttribute('data-spam-bulk-discard')
+                ? {{ 'This permanently deletes the selected requests.'|t('calendar')|json_encode|raw }}
+                : {{ 'This permanently deletes the request.'|t('calendar')|json_encode|raw }}}).appendTo($body);
+            const $buttons = $('<div/>', {class: 'buttons right'}).appendTo($('<div/>', {class: 'footer'}).appendTo($dialog));
+            const $cancel = $('<button/>', {type: 'button', class: 'btn', text: Craft.t('app', 'Cancel')}).appendTo($buttons);
+            const $confirm = $('<button/>', {type: 'button', class: 'btn booking-decline-btn', text: Craft.t('app', 'Discard')}).appendTo($buttons);
+            const modal = new Garnish.Modal($dialog, {
+                triggerElement: button,
+                onFadeIn: () => $cancel.trigger('focus'),
+                onFadeOut: () => modal.destroy(),
+            });
+            $cancel.on('click', () => modal.hide());
+            $confirm.on('click', () => {
+                $confirm.prop('disabled', true);
+                confirmedDiscards.add(button);
+                try {
+                    button.form.requestSubmit(button);
+                } finally {
+                    confirmedDiscards.delete(button);
+                }
+            });
+        });
+    })();
+{% endjs %}

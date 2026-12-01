@@ -20,10 +20,11 @@ use Solspace\Calendar\Elements\OccurrenceOverride;
 use Solspace\Calendar\Library\Helpers\DateHelper;
 use Solspace\Calendar\Library\RRule\RecurringEventMutationHelper;
 use Solspace\Calendar\Records\OccurrenceOverrideRecord;
+use Solspace\Calendar\Records\OccurrenceRecord;
 use yii\base\InvalidArgumentException;
 
 /**
- * Edits single occurrences of an event.
+ * Queries and edits single occurrences of an event.
  *
  * Every method takes the event an occurrence is being edited for. Pass a draft to make the
  * change inside that draft; it reaches the live event when the draft is published.
@@ -40,6 +41,27 @@ class OccurrencesService extends Component
 
         $this->codes = new OccurrenceCodes();
         $this->materializer = new OccurrenceMaterializer($this->codes);
+    }
+
+    public function countForDay(int $siteId, array $calendarIds, \DateTimeImmutable $day): int
+    {
+        if (!$calendarIds) {
+            return 0;
+        }
+
+        // Occurrence dates use floating wall time, so pass the local date without an offset.
+        $start = $day->format('Y-m-d');
+        $end = $day->modify('+1 day')->format('Y-m-d');
+
+        return (int) OccurrenceRecord::find()
+            ->setSiteId($siteId)
+            ->setCalendarId($calendarIds)
+            ->cancelled(false)
+            ->rangeEnd($end)
+            ->startsBefore($end)
+            ->endsAfter($start)
+            ->count()
+        ;
     }
 
     /**

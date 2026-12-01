@@ -1,0 +1,36 @@
+{% include 'demo/_event_select' with {
+    framework: framework,
+    id: frequency ~ '-rule-position',
+    field: frequency ~ '-position',
+    label: 'Position'|t,
+    hideLabel: true,
+    value: '1',
+    textOnly: true,
+    options: [
+        {value: '1', label: 'First'|t},
+        {value: '2', label: 'Second'|t},
+        {value: '3', label: 'Third'|t},
+        {value: '4', label: 'Fourth'|t},
+        {value: '-1', label: 'Last'|t},
+    ],
+} only %}
+{% include 'demo/_event_select' with {
+    framework: framework,
+    id: frequency ~ '-rule-weekday',
+    field: frequency ~ '-weekday-choice',
+    label: 'Weekday'|t,
+    hideLabel: true,
+    value: 'MO',
+    textOnly: true,
+    options: [
+        {value: 'MO', label: 'Monday'|t},
+        {value: 'TU', label: 'Tuesday'|t},
+        {value: 'WE', label: 'Wednesday'|t},
+        {value: 'TH', label: 'Thursday'|t},
+        {value: 'FR', label: 'Friday'|t},
+        {value: 'SA', label: 'Saturday'|t},
+        {value: 'SU', label: 'Sunday'|t},
+        {value: 'WD', label: 'Weekday (Mon-Fri)'|t},
+        {value: 'WEK', label: 'Weekend day (Sat-Sun)'|t},
+    ],
+} only %}

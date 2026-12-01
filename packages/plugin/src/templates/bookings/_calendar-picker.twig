@@ -1,7 +1,11 @@
 {% set resourceLabels = craft.calendar.bookingResourceLabels %}
 {% import '_includes/forms' as forms %}
     <input type="hidden" id="{{ calendarPickerPrefix }}-calendars" name="calendarIds" value="{{ calendarSelection }}">
-    <button type="button" id="{{ calendarPickerPrefix }}-calendar-picker" class="btn menubtn booking-calendar-picker" data-disclosure-trigger aria-label="{{ resourceLabels.plural }}" aria-controls="{{ calendarPickerPrefix }}-calendar-menu"><span data-calendar-label>{{ calendarSelection == 'all' ? resourceLabels.all : (calendarIds|length == 1 ? calendars[calendarIds|first].name : resourceLabels.count|t('calendar', {count: calendarIds|length, label: resourceLabels.plural})) }}</span></button>
+    {% set singleCalendar = calendarIds|length == 1 ? calendars[calendarIds|first] : null %}
+    <button type="button" id="{{ calendarPickerPrefix }}-calendar-picker" class="btn menubtn booking-calendar-picker" data-disclosure-trigger aria-label="{{ resourceLabels.plural }}" aria-controls="{{ calendarPickerPrefix }}-calendar-menu">
+        <span class="color small" data-calendar-dot aria-hidden="true"{% if singleCalendar %} style="background-color: {{ singleCalendar.color }}"{% else %} hidden{% endif %}></span>
+        <span data-calendar-label>{{ calendarSelection == 'all' ? resourceLabels.all : (singleCalendar ? singleCalendar.name : resourceLabels.count|t('calendar', {count: calendarIds|length, label: resourceLabels.plural})) }}</span>
+    </button>
     <div id="{{ calendarPickerPrefix }}-calendar-menu" class="menu menu--disclosure booking-calendar-menu">
         <ul class="booking-calendar-all"><li>{{ forms.checkbox({
             id: calendarPickerPrefix ~ '-calendar-all',
@@ -15,6 +19,6 @@
             label: item.name,
             color: item.color,
             checked: item.id in calendarIds,
-            inputAttributes: {data: {'calendar-choice': item.id, 'calendar-name': item.name}},
+            inputAttributes: {data: {'calendar-choice': item.id, 'calendar-name': item.name, 'calendar-color': item.color}},
         }) }}</li>{% endfor %}</ul>
     </div>

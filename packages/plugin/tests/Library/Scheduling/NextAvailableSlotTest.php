@@ -40,6 +40,7 @@ class NextAvailableSlotTest extends TestCase
             }
         };
         $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+        $plugin->edition = Calendar::EDITION_PRO;
         $settings = $this->createMock(SettingsService::class);
         $settings->method('getSettingsModel')->willReturn(new SettingsModel());
         $plugin->setComponents(['settings' => $settings]);
@@ -55,7 +56,7 @@ class NextAvailableSlotTest extends TestCase
     public function testClosedDaysAreSkippedAndTheFirstAvailableTimeIsReturned(): void
     {
         $service = $this->service();
-        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => ['timezone' => 'America/Winnipeg', 'maximumAdvance' => 2, 'hours' => [['day' => 1, 'start' => '08:00', 'end' => '09:00']]]]);
+        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'America/Winnipeg', 'maximumAdvance' => 2, 'hours' => [['day' => 1, 'start' => '08:00', 'end' => '09:00']]]]);
         $slot = $service->nextAvailableSlot($calendar, new \DateTimeImmutable('2026-10-11T01:29:00-05:00'));
         self::assertSame('2026-10-12T08:00:00-05:00', $slot['start']);
         self::assertSame([['2026-10-12', '2026-10-13']], $service->reads);
@@ -66,7 +67,7 @@ class NextAvailableSlotTest extends TestCase
     public function testMaximumWindowUsesBoundedBatchesRatherThanADatabaseReadPerDay(): void
     {
         $service = $this->service();
-        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => ['timezone' => 'UTC', 'maximumAdvance' => 730]]);
+        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC', 'maximumAdvance' => 730]]);
         $service->occupied = [['start' => '2026-10-11T00:00:00Z', 'end' => '2028-10-12T00:00:00Z', 'buffer' => 0]];
         self::assertNull($service->nextAvailableSlot($calendar, new \DateTimeImmutable('2026-10-11T00:00:00Z')));
         self::assertCount(24, $service->reads);
@@ -79,7 +80,7 @@ class NextAvailableSlotTest extends TestCase
     public function testPastTimesAreSkippedAndUnsortedOpeningPeriodsStillFindTheEarliestTime(): void
     {
         $service = $this->service();
-        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => ['timezone' => 'America/Winnipeg', 'hours' => [['day' => 1, 'start' => '10:00', 'end' => '11:00'], ['day' => 1, 'start' => '08:00', 'end' => '09:00']]]]);
+        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'America/Winnipeg', 'hours' => [['day' => 1, 'start' => '10:00', 'end' => '11:00'], ['day' => 1, 'start' => '08:00', 'end' => '09:00']]]]);
         $slot = $service->nextAvailableSlot($calendar, new \DateTimeImmutable('2026-10-12T08:07:00-05:00'));
         self::assertSame('2026-10-12T08:15:00-05:00', $slot['start']);
     }
@@ -87,7 +88,7 @@ class NextAvailableSlotTest extends TestCase
     public function testInactiveResourcesSkipReadsAndFutureSeasonsStartAtTheFirstBookableDate(): void
     {
         $service = $this->service();
-        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => ['active' => false]]);
+        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['active' => false]]);
         self::assertNull($service->nextAvailableSlot($calendar, new \DateTimeImmutable('2026-10-11T00:00:00Z')));
         self::assertSame([], $service->reads);
         self::assertSame([], $service->availableSlots($calendar, '2026-10-12', false));
@@ -100,7 +101,7 @@ class NextAvailableSlotTest extends TestCase
     public function testStaffPickerIncludesBookedSlotsWithExistingDurationAndExclusion(): void
     {
         $service = $this->service();
-        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => [
+        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => [
             'timezone' => 'UTC', 'duration' => 30, 'increment' => 30,
             'hours' => [['day' => 1, 'start' => '08:00', 'end' => '10:00']],
         ]]);

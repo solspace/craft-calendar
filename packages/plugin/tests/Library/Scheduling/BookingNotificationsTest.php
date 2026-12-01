@@ -172,7 +172,7 @@ class BookingNotificationsTest extends TestCase
         $booking->customerName = 'Alex';
         $booking->startDate = new \DateTimeImmutable('2026-10-13T00:30:00Z');
         $booking->endDate = new \DateTimeImmutable('2026-10-13T01:30:00Z');
-        $calendar = new CalendarModel(['name' => 'Clinic', 'type' => 'scheduling', 'scheduling' => ['timezone' => 'America/Winnipeg']]);
+        $calendar = new CalendarModel(['name' => 'Clinic', 'type' => 'booking', 'scheduling' => ['timezone' => 'America/Winnipeg']]);
         foreach (Booking::statusOptions() as $handle => $label) {
             $booking->bookingStatus = $handle;
             $variables = BookingNotifications::variables($booking, $calendar, 'requester');
@@ -252,7 +252,7 @@ class BookingNotificationsTest extends TestCase
         $booking->customerName = 'Alex';
         $booking->startDate = new \DateTimeImmutable('2026-10-13T14:00:00Z');
         $booking->endDate = new \DateTimeImmutable('2026-10-13T15:00:00Z');
-        $calendar = new CalendarModel(['name' => 'Clinic', 'type' => 'scheduling', 'scheduling' => ['timezone' => 'America/Winnipeg']]);
+        $calendar = new CalendarModel(['name' => 'Clinic', 'type' => 'booking', 'scheduling' => ['timezone' => 'America/Winnipeg']]);
         $settings = new BookingNotificationSettings(['templates' => ['requester' => ['body' => '{{ removed_variable }}']]]);
         $message = BookingNotifications::renderForBooking($booking, $calendar, 'requester', $settings);
         self::assertSame('Clinic — Requested', $message['subject']);

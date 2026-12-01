@@ -10,7 +10,7 @@
                     <span data-status-icon="{{ status }}"{% if status != booking.bookingStatus %} hidden{% endif %}>{{ iconSvg(icon) }}</span>
                 {% endfor %}
             </span>
-            {{ forms.selectize({disabled: not (canChangeStatus ?? true), name: 'bookingStatus', id: 'booking-status', options: statusDropdownOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown booking-status-dropdown', searchField: [], extraPlugins: false}, value: booking.bookingStatus, inputAttributes: {aria: {label: 'Booking Status'|t('calendar'), invalid: booking.hasErrors('bookingStatus') ? 'true' : null, describedby: booking.hasErrors('bookingStatus') ? 'booking-status-errors' : null}}}) }}
+            {{ forms.selectize({disabled: not (canChangeStatus ?? true), name: 'bookingStatus', id: 'booking-status', options: statusDropdownOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-status-dropdown', searchField: [], extraPlugins: false}, value: booking.bookingStatus, inputAttributes: {aria: {label: 'Booking Status'|t('calendar'), invalid: booking.hasErrors('bookingStatus') ? 'true' : null, describedby: booking.hasErrors('bookingStatus') ? 'booking-status-errors' : null}}}) }}
             {% if canChangeStatus is defined and not canChangeStatus %}<input type="hidden" name="bookingStatus" value="{{ booking.bookingStatus }}">{% endif %}
             {% if booking.statusChangedAt %}
                 <time class="booking-status-relative" datetime="{{ booking.statusChangedAt|atom }}" data-now="{{ 'now'|date('U') }}" title="{{ booking.statusChangedAt|datetime('full') }}">{{ booking.statusChangedAt|calendarRelativeTime }}</time>

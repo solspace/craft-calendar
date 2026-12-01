@@ -1,0 +1,56 @@
+{% import '_includes/forms' as forms %}
+<div class="request-review-content">
+    {% include 'calendar/bookings/_request-review-summary' with {spam: true} %}
+    {% if unavailable %}
+        <div class="request-review-warning">
+            <span data-icon="alert" aria-hidden="true"></span>
+            <div>
+                <strong>{{ 'The requested time is no longer available.'|t('calendar') }}</strong>
+                {% if canRestore %}<p>{{ 'Choose another time to restore this request.'|t('calendar') }}</p>{% endif %}
+            </div>
+        </div>
+        {% if canRestore %}
+            <section class="request-review-section request-review-reschedule" data-spam-slot-picker>
+                <h3>{{ 'Choose a time'|t('calendar') }}</h3>
+                {{ forms.textField({
+                    label: 'Date'|t('calendar'),
+                    type: 'date',
+                    fieldClass: 'spam-review-date',
+                    value: booking.startDate|date('Y-m-d', calendar.schedulingSettings.timezone),
+                    inputAttributes: {data: {'spam-slot-date': true}},
+                }) }}
+                <div class="light request-review-slot-message" role="status" data-spam-slot-message></div>
+                <div class="request-review-slots" data-spam-slots></div>
+            </section>
+        {% endif %}
+    {% endif %}
+    <section class="request-review-section">
+        <h3>{{ 'Spam reason'|t('calendar') }}</h3>
+        <p>{{ booking.reason }}</p>
+    </section>
+    {% if booking.notes %}
+        <section class="request-review-section request-review-notes">
+            <h3>{{ 'Notes'|t('calendar') }}</h3>
+            <div class="request-notes">{{ booking.notes }}</div>
+        </section>
+    {% endif %}
+    {% set fieldValues = booking.fields|filter((value, uid) => publicFields[uid] is defined and value is not empty) %}
+    {% if fieldValues %}
+        <section class="request-review-section request-review-fields">
+            <h3>{{ 'Fields'|t('app') }}</h3>
+            <dl class="spam-review-fields">
+                {% for uid, value in fieldValues %}
+                    <dt><strong>{{ publicFields[uid].getField().name }}</strong></dt>
+                    <dd class="request-notes">{{ value is iterable ? value|json_encode : value }}</dd>
+                {% endfor %}
+            </dl>
+        </section>
+    {% endif %}
+</div>
+{% css %}
+{% include 'calendar/bookings/_request-review-summary-css' %}
+{% include 'calendar/bookings/_date-picker-css' %}
+.spam-review-date { inline-size:min(100%, max(50%,14rem)); }
+.spam-review-fields dd { margin-inline-start:0; }
+.spam-review-fields dd + dt { margin-block-start:12px; }
+{% endcss %}

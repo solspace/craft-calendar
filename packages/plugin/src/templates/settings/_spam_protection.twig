@@ -1,46 +1,78 @@
 {% extends "calendar/layouts/_settings" %}
 {% import "_includes/forms" as forms %}
 {% set title = "Spam Protection"|t("calendar") %}
-{% set googleCloudLogoUrl = view.getAssetManager().publish('@Solspace/Calendar/Resources/images/spam-protection/google-cloud.png')[1] %}
-{% set googleCloudIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="calendar-captcha-provider-logo calendar-captcha-google-cloud"><path style="fill:none" d="M0 0h16v16H0z"/></svg>' %}
+{% set captchaProvider = settings.getCaptchaProvider() %}
 {% block content %}
     <form class="calendar-spam-protection" action="" method="post" accept-charset="UTF-8">
         {{ actionInput('calendar/settings/save-settings') }}
         {{ redirectInput('calendar/settings/spam-protection') }}
         {{ csrfInput() }}
-        <p>{{ 'Choose optional CAPTCHA protection for public booking requests and event creation forms. Control-panel submissions are unaffected. Booking forms always retain their honeypot and request rate limit.'|t('calendar') }}</p>
         <div class="calendar-spam-fields">
             {{ forms.selectizeField({
                 label: 'CAPTCHA Provider'|t('calendar'),
+                first: true,
                 id: 'calendar-captcha-provider',
                 name: 'settings[captchaProvider]',
-                value: settings.getCaptchaProvider(),
+                value: settings.getUsesRecaptcha() ? 'recaptcha' : captchaProvider,
                 options: [
                     {value: 'none', label: 'None'|t('calendar')},
                     {value: 'turnstile', label: 'Cloudflare Turnstile', icon: include('calendar/spam-protection/_icon-turnstile')},
                     {value: 'hcaptcha', label: 'hCaptcha', icon: include('calendar/spam-protection/_icon-hcaptcha')},
-                    {value: 'recaptcha', label: 'reCAPTCHA v2 (Checkbox)'|t('calendar'), icon: include('calendar/spam-protection/_icon-recaptcha')},
-                    {value: 'recaptcha-v3', label: 'reCAPTCHA v3 (Score)'|t('calendar'), icon: include('calendar/spam-protection/_icon-recaptcha')},
+                    {value: 'recaptcha', label: 'reCAPTCHA'|t('calendar'), icon: include('calendar/spam-protection/_icon-recaptcha')},
                 ],
-                selectizeOptions: {searchField: [], extraPlugins: false},
+                selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown', searchField: [], extraPlugins: false},
                 errors: settings.getErrors('captchaProvider'),
             }) }}
             <div id="calendar-recaptcha-setup"{{ not settings.getUsesRecaptcha() ? ' hidden' }}>
-                {{ forms.selectizeField({
-                    label: 'reCAPTCHA Setup'|t('calendar'),
-                    instructions: 'Choose Google Cloud for a project and API key, or Legacy for an existing secret key.'|t('calendar'),
+                {% include 'calendar/spam-protection/_choice-cards' with {
                     id: 'calendar-recaptcha-mode',
                     name: 'settings[recaptchaVerificationMode]',
-                    value: settings.recaptchaVerificationMode,
-                    options: [
-                        {value: 'legacy', label: 'Legacy'|t('calendar'), icon: include('calendar/spam-protection/_icon-recaptcha')},
-                        {value: 'enterprise', label: 'Google Cloud'|t('calendar'), icon: googleCloudIcon},
-                    ],
-                    selectizeOptions: {searchField: [], extraPlugins: false},
+                    label: 'reCAPTCHA Setup'|t('calendar'),
+                    instructions: 'Choose the setup that matches your Google credentials.'|t('calendar'),
+                    value: settings.getUsesRecaptcha() ? settings.recaptchaVerificationMode : 'enterprise',
                     errors: settings.getErrors('recaptchaVerificationMode'),
-                }) }}
+                    options: [
+                        {
+                            value: 'enterprise',
+                            label: 'Google Cloud'|t('calendar'),
+                            descriptor: 'Enterprise API'|t('calendar'),
+                            instructions: 'Use your site key, project ID, and server API key for the Enterprise API.'|t('calendar'),
+                            recommended: true,
+                        },
+                        {
+                            value: 'legacy',
+                            label: 'Legacy'|t('calendar'),
+                            descriptor: 'Site Key + Secret Key'|t('calendar'),
+                            instructions: 'Use your site key and secret key, even if Google manages them in Cloud.'|t('calendar'),
+                        },
+                    ],
+                } only %}
             </div>
-            <div id="calendar-captcha-keys"{{ settings.getCaptchaProvider() == 'none' ? ' hidden' }}>
+            <div id="calendar-recaptcha-type"{{ not settings.getUsesRecaptcha() ? ' hidden' }}>
+                {% include 'calendar/spam-protection/_choice-cards' with {
+                    id: 'calendar-recaptcha-key-type',
+                    name: 'calendarRecaptchaType',
+                    label: 'CAPTCHA Type'|t('calendar'),
+                    instructions: 'Choose the type of website key you created in Google. For Legacy setup, Google Cloud keys require their legacy secret key.'|t('calendar'),
+                    value: captchaProvider == 'recaptcha' ? 'recaptcha' : 'recaptcha-v3',
+                    options: [
+                        {
+                            value: 'recaptcha-v3',
+                            label: 'Score-based'|t('calendar'),
+                            descriptor: 'No challenge (v3)'|t('calendar'),
+                            instructions: 'No checkbox or puzzle. Calendar checks a risk score on submit.'|t('calendar'),
+                            recommended: true,
+                        },
+                        {
+                            value: 'recaptcha',
+                            label: 'Checkbox'|t('calendar'),
+                            descriptor: 'Visible checkbox (v2)'|t('calendar'),
+                            instructions: 'Visitors tick a box. Google may also ask them to solve a puzzle.'|t('calendar'),
+                        },
+                    ],
+                } only %}
+            </div>
+            <div id="calendar-captcha-keys"{{ captchaProvider == 'none' ? ' hidden' }}>
                 {{ forms.autosuggestField({
                     label: 'Site Key'|t('calendar'),
                     instructions: 'The public site key for the selected provider. Environment variables are supported.'|t('calendar'),
@@ -89,32 +121,101 @@
                     }) }}
                 </div>
             </div>
-            <div id="calendar-captcha-score"{{ settings.getCaptchaProvider() != 'recaptcha-v3' ? ' hidden' }}>
+            <div id="calendar-captcha-score"{{ captchaProvider != 'recaptcha-v3' ? ' hidden' }}>
                 {% include 'calendar/spam-protection/_score-field' with {settings: settings} only %}
             </div>
-            {{ forms.lightswitchField({label: 'Protect Booking Requests'|t('calendar'), instructions: 'Protect booking requests submitted from your website, including requests by signed-in visitors. Built-in booking forms include the CAPTCHA automatically.'|t('calendar'), name: 'settings[captchaProtectBookings]', on: settings.captchaProtectBookings}) }}
-            {{ forms.lightswitchField({label: 'Protect Event Creation'|t('calendar'), instructions: 'Protect new events submitted from your website, including submissions by signed-in visitors. Add the CAPTCHA template helper to custom event forms.'|t('calendar'), name: 'settings[captchaProtectEvents]', on: settings.captchaProtectEvents}) }}
         </div>
+
+        {% if craft.calendar.pro %}
+            <hr>
+            <section class="calendar-spam-section" aria-labelledby="calendar-booking-protection-heading">
+                <h2 id="calendar-booking-protection-heading">
+                    <span class="calendar-spam-section-icon" aria-hidden="true">{{ iconSvg('clock') }}</span>
+                    {{ 'Booking Requests'|t('calendar') }}
+                </h2>
+                {{ forms.lightswitchField({
+                    label: 'Protect Booking Requests'|t('calendar'),
+                    id: 'calendar-protect-booking-requests',
+                    name: 'settings[captchaProtectBookings]',
+                    instructions: 'Protect booking requests submitted from your website, including requests by signed-in visitors. Built-in booking forms include the CAPTCHA automatically.'|t('calendar'),
+                    on: settings.captchaProtectBookings,
+                    containerAttributes: {aria: {controls: 'calendar-booking-spam'}},
+                }) }}
+                <div id="calendar-booking-spam"{{ captchaProvider == 'none' or not settings.captchaProtectBookings ? ' hidden' }}>
+                    {% set spamErrorIcon %}
+                        <svg class="calendar-failure-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>
+                            <path d="M12 7v4m0 3h.01"/>
+                        </svg>
+                    {% endset %}
+                    {{ forms.buttonGroupField({
+                        id: 'calendar-booking-captcha-behavior',
+                        label: 'Booking Failure Behavior'|t('calendar'),
+                        instructions: 'When booking protection is on, the Spam folder keeps requests with rejected verification tokens or low reCAPTCHA scores for 30 days.'|t('calendar'),
+                        name: 'settings[captchaQuarantineBookings]',
+                        value: settings.captchaQuarantineBookings ? '1' : '0',
+                        options: [
+                            {value: '1', label: 'Send to Spam Folder'|t('calendar'), iconHtml: include('calendar/spam-protection/_icon-spam-folder')},
+                            {value: '0', label: 'Display Error Message'|t('calendar'), iconHtml: spamErrorIcon},
+                        ],
+                        errors: settings.getErrors('captchaQuarantineBookings'),
+                    }) }}
+                    <div class="calendar-booking-captcha-error">
+                        {{ forms.autosuggestField({
+                            label: 'Error Message'|t('calendar'),
+                            instructions: 'The message visitors see when booking spam protection asks them to try again.'|t('calendar'),
+                            name: 'settings[bookingCaptchaErrorMessage]',
+                            value: settings.bookingCaptchaErrorMessage,
+                            placeholder: 'Please complete the spam protection check and try again.'|t('calendar'),
+                            suggestEnvVars: true,
+                            errors: settings.getErrors('bookingCaptchaErrorMessage'),
+                        }) }}
+                    </div>
+                </div>
+            </section>
+        {% endif %}
+
+        <hr>
+        <section class="calendar-spam-section" aria-labelledby="calendar-event-protection-heading">
+            <h2 id="calendar-event-protection-heading">
+                <span class="calendar-spam-section-icon" aria-hidden="true">{{ iconSvg('calendar-days') }}</span>
+                {{ 'Event Creation'|t('calendar') }}
+            </h2>
+            {{ forms.lightswitchField({
+                label: 'Protect Event Creation'|t('calendar'),
+                instructions: 'Protect new events submitted from your website, including submissions by signed-in visitors. Add the CAPTCHA template helper to custom event forms.'|t('calendar'),
+                tip: 'A failed CAPTCHA blocks the submission.'|t('calendar'),
+                name: 'settings[captchaProtectEvents]',
+                on: settings.captchaProtectEvents,
+            }) }}
+        </section>
     </form>
 {% endblock %}
 {% js %}
-    $(document).on('change', '#calendar-captcha-provider, #calendar-recaptcha-mode', () => {
+    $(document).on('change', '#calendar-captcha-provider, #calendar-recaptcha-setup input, #calendar-recaptcha-type input, #calendar-protect-booking-requests', () => {
         const provider = document.getElementById('calendar-captcha-provider').value;
-        const mode = document.getElementById('calendar-recaptcha-mode').value;
-        const recaptcha = provider === 'recaptcha' || provider === 'recaptcha-v3';
+        const mode = document.querySelector('#calendar-recaptcha-setup input:checked')?.value;
+        const type = document.querySelector('#calendar-recaptcha-type input:checked')?.value;
+        const recaptcha = provider === 'recaptcha';
         const cloud = recaptcha && mode === 'enterprise';
 
         document.getElementById('calendar-captcha-keys').hidden = provider === 'none';
         document.getElementById('calendar-recaptcha-setup').hidden = !recaptcha;
+        document.getElementById('calendar-recaptcha-type').hidden = !recaptcha;
         document.getElementById('calendar-recaptcha-hosts').hidden = !recaptcha;
         document.getElementById('calendar-captcha-secret').hidden = cloud;
         document.getElementById('calendar-recaptcha-cloud').hidden = !cloud;
-        document.getElementById('calendar-captcha-score').hidden = provider !== 'recaptcha-v3';
+        const scoreBased = recaptcha && type === 'recaptcha-v3';
+        document.getElementById('calendar-captcha-score').hidden = !scoreBased;
+        const bookingSpam = document.getElementById('calendar-booking-spam');
+        if (bookingSpam) {
+            const protection = document.getElementById('calendar-protect-booking-requests');
+            bookingSpam.hidden = provider === 'none' || protection.getAttribute('aria-checked') !== 'true';
+        }
     });
 {% endjs %}
 
 {% css %}
-    .calendar-spam-protection > p,
     .calendar-spam-protection .instructions {
         max-inline-size: 85ch;
     }
@@ -126,15 +227,64 @@
         gap: 24px;
     }
 
+    #calendar-booking-spam:not([hidden]) {
+        display:grid;
+        gap:24px;
+    }
+
+    #calendar-booking-spam:has(#calendar-booking-captcha-behavior [data-value="1"][aria-pressed="true"]) .calendar-booking-captcha-error {
+        display:none;
+    }
+
+    .calendar-failure-icon {
+        display:block;
+        width:14px;
+        height:14px;
+        flex:none;
+    }
+
+    .calendar-spam-protection > hr { margin-block:24px; }
+    .calendar-spam-section { display:grid; gap:16px; }
+    .calendar-spam-section > h2,
+    .calendar-spam-section .field,
     .calendar-spam-fields .field {
         margin-block: 0;
     }
 
-    .cp-icon:has(> svg[class*="calendar-captcha-provider-logo"]) {
-        --icon-size: 1rem;
+    .calendar-spam-section > h2 {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
     }
 
-    .cp-icon > svg[class*="calendar-captcha-google-cloud"] {
-        background: url("{{ googleCloudLogoUrl }}") center / contain no-repeat;
+    .calendar-spam-section-icon {
+        flex: none;
+        inline-size: 1em;
+        block-size: 1em;
+    }
+
+    .calendar-spam-section-icon svg {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+        fill: currentColor;
+    }
+
+    #calendar-booking-protection-heading .calendar-spam-section-icon {
+        color: var(--calendar-scheduling-type-color);
+    }
+
+    #calendar-event-protection-heading .calendar-spam-section-icon {
+        color: var(--calendar-events-type-color);
+    }
+
+    #calendar-captcha-provider + .selectize-control.single > .selectize-input {
+        display: flex;
+        align-items: center;
+        min-block-size: 2.3125rem;
+    }
+
+    .cp-icon:has(> svg[class*="calendar-captcha-provider-logo"]) {
+        --icon-size: 1rem;
     }
 {% endcss %}

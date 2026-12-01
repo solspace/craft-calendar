@@ -1,0 +1,106 @@
+{% import '_includes/forms' as forms %}
+{% set resourceLabels = craft.calendar.bookingResourceLabels %}
+{% set filters = {calendarIds: calendarSelection, search: search} %}
+{% set returnUrl = cpUrl('calendar/bookings/spam', filters|merge({page: page})) %}
+    <div class="request-pane calendar-index-pane">
+        <div class="request-table-scroll">
+            <table class="data fullwidth big request-table booking-spam-table">
+                <thead><tr>
+                    <th scope="col" class="checkbox-cell">{{ forms.checkbox({
+                        id: 'spam-select-all',
+                        disabled: true,
+                        inputAttributes: {aria: {label: 'Select all requests on this page'|t('calendar')}},
+                    }) }}</th>
+                    <th scope="col">{{ 'Customer'|t('calendar') }}</th>
+                    <th scope="col">{{ resourceLabels.singular }}</th>
+                    <th scope="col">{{ 'Requested Time'|t('calendar') }}</th>
+                    <th scope="col">{{ 'Submitted'|t('calendar') }}</th>
+                    <th scope="col">{{ 'Spam reason'|t('calendar') }}</th>
+                    <th scope="col" class="request-actions-column">{{ 'Actions'|t('app') }}</th>
+                </tr></thead>
+                <tbody>
+                {% for row in rows %}
+                    {% set calendar = calendars[row.calendarId] %}
+                    {% set timezone = calendar.schedulingSettings.timezone %}
+                    {% set permissions = bookingPermissions[row.calendarId] %}
+                    {% set unavailable = unavailableSpamIds[row.id] ?? false %}
+                    <tr>
+                        <td class="checkbox-cell">{{ forms.checkbox({
+                            id: 'spam-select-' ~ row.id,
+                            name: 'spamIds[]',
+                            value: row.id,
+                            disabled: not (permissions.create or permissions.delete),
+                            inputAttributes: {
+                                form: 'spam-bulk-actions',
+                                data: {'spam-select': true, 'spam-restore': permissions.create and not unavailable ? '1' : '0', 'spam-unavailable': unavailable ? '1' : '0', 'spam-discard': permissions.delete ? '1' : '0'},
+                                aria: {label: 'Select request for {customer}'|t('calendar', {customer: row.customerName})},
+                            },
+                        }) }}</td>
+                        <td>
+                            <button type="button" class="request-customer" data-spam-review="{{ row.id }}" aria-haspopup="dialog">{{ row.customerName }}</button>
+                            <div class="light request-secondary">{{ row.customerEmail }}</div>
+                        </td>
+                        <td><span class="request-calendar"><span class="color-indicator" style="background-color:{{ calendar.color }}" aria-hidden="true"></span>{{ calendar.name }}</span></td>
+                        <td class="request-time">{{ row.startDate|date('medium', timezone) }}<br>{{ row.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }} – {{ row.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }} <span class="light">{{ row.startDate|calendarTimezoneAbbreviation(timezone) }}</span>
+                            {% if unavailable %}<div class="request-availability request-warning spam-slot-warning" title="{{ 'The requested time is no longer available.'|t('calendar') }}"><span data-icon="alert" aria-hidden="true"></span>{{ 'Unavailable'|t('calendar') }}</div>{% endif %}
+                        </td>
+                        <td>{{ row.dateCreated|date('medium') }}</td>
+                        <td>{{ row.reason }}</td>
+                        <td>
+                            <div class="request-actions">
+                                <button type="button" class="btn" data-spam-review="{{ row.id }}" aria-haspopup="dialog"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('eye') }}</span>{{ 'Review'|t('calendar') }}</button>
+                                {% if permissions.create %}
+                                    <form method="post" id="booking-spam-restore-{{ row.id }}" data-spam-row-action>
+                                        {{ csrfInput() }}
+                                        {{ actionInput('calendar/bookings/restore-spam') }}
+                                        {{ hiddenInput('spamId', row.id) }}
+                                        {{ hiddenInput('start') }}
+                                        {{ redirectInput(returnUrl) }}
+                                        <button type="submit" class="btn {{ unavailable ? 'request-action-reschedule' : 'request-action-confirm' }}" title="{{ 'Restore to Requests'|t('calendar') }}"{% if unavailable %} data-spam-review="{{ row.id }}" aria-haspopup="dialog"{% endif %}><span class="request-action-icon" aria-hidden="true">{{ iconSvg('rotate-left') }}</span><span data-spam-restore-label>{{ 'Restore'|t('app') }}</span></button>
+                                    </form>
+                                {% endif %}
+                                {% if permissions.delete %}
+                                    <form method="post" id="booking-spam-discard-{{ row.id }}" data-spam-row-action>
+                                        {{ csrfInput() }}
+                                        {{ actionInput('calendar/bookings/discard-spam') }}
+                                        {{ hiddenInput('spamId', row.id) }}
+                                        {{ redirectInput(returnUrl) }}
+                                        <button type="submit" class="btn booking-decline-btn" data-discard-spam><span class="request-action-icon" aria-hidden="true">{{ iconSvg('trash') }}</span> {{ 'Discard'|t('app') }}</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="7" class="request-empty"><p class="light">{{ 'No spam booking requests found.'|t('calendar') }}</p></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="footer calendar-index-footer">
+            <div class="flex pagination">
+                <nav class="flex flex-nowrap" aria-label="{{ 'Spam'|t('calendar') }}">
+                    {% for direction, available in {prev: page > 1, next: page < lastPage} %}
+                        {% set label = direction == 'prev' ? 'Previous Page' : 'Next Page' %}
+                        {% if available %}
+                            <a class="page-link {{ direction }}-page" href="{{ cpUrl('calendar/bookings/spam', filters|merge({page: direction == 'prev' ? page - 1 : page + 1})) }}" aria-label="{{ label|t('app') }}"></a>
+                        {% else %}
+                            <button type="button" class="page-link {{ direction }}-page disabled" disabled aria-label="{{ label|t('app') }}"></button>
+                        {% endif %}
+                    {% endfor %}
+                </nav>
+                {% include 'calendar/_components/_index-page-range' with {pageSize: constant('Solspace\\Calendar\\Library\\Scheduling\\BookingSpam::PAGE_SIZE')} %}
+            </div>
+            <form method="post" id="spam-bulk-actions" class="request-actions request-bulk-actions" aria-label="{{ 'Selected requests'|t('calendar') }}" hidden>
+                {{ csrfInput() }}
+                {{ redirectInput(returnUrl) }}
+                <span class="spam-bulk-warning" data-spam-unavailable-selection role="status" hidden>
+                    <span data-icon="alert" aria-hidden="true"></span>
+                    <span>{{ 'Bulk restore blocked. Choose new times individually.'|t('calendar') }}</span>
+                </span>
+                <span class="light" data-spam-selection-count role="status"></span>
+                <button type="submit" name="action" value="calendar/bookings/restore-spam" class="btn request-action-confirm" data-spam-bulk-restore disabled><span class="request-action-icon" aria-hidden="true">{{ iconSvg('rotate-left') }}</span> {{ 'Restore selected'|t('calendar') }}</button>
+                <button type="submit" name="action" value="calendar/bookings/discard-spam" class="btn booking-decline-btn" data-discard-spam data-spam-bulk-discard disabled><span class="request-action-icon" aria-hidden="true">{{ iconSvg('trash') }}</span> {{ 'Discard selected'|t('calendar') }}</button>
+            </form>
+        </div>
+    </div>

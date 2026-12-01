@@ -92,7 +92,7 @@ class BaseController extends Controller
         }
 
         if ($calendar->getIsScheduling()) {
-            throw new BadRequestHttpException(Calendar::t('Use Bookings to manage scheduling calendars.'));
+            throw new BadRequestHttpException(Calendar::t('Use Bookings to manage booking calendars.'));
         }
 
         if (!$calendar->getSiteSettingsForSite($siteId)) {

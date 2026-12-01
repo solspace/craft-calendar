@@ -1,0 +1,64 @@
+{% macro icon(option, siteUrl) %}
+    {% if option.framework is defined %}
+        <img class="demo-preference-icon" src="{{ siteUrl }}assets/demo/images/frameworks/{{ option.framework }}.svg" width="18" height="18" alt="">
+    {% else %}
+        {# Match the Dark Mode for Craft 5 appearance picker. #}
+        <svg class="demo-preference-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            {% if option.icon == 'light' %}
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>
+            {% elseif option.icon == 'dark' %}
+                <path d="M20.9 13.1A9 9 0 0 1 10.9 3a9 9 0 1 0 10 10.1Z"/>
+            {% else %}
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/>
+            {% endif %}
+        </svg>
+    {% endif %}
+{% endmacro %}
+
+{% import _self as preferences %}
+{% set groups = {
+    framework: {
+        label: 'CSS framework'|t('calendar'),
+        current: framework,
+        options: {
+            tailwind: {label: 'Tailwind 4', framework: 'tailwind'},
+            bootstrap: {label: 'Bootstrap 5', framework: 'bootstrap'},
+        },
+    },
+    theme: {
+        label: 'Color mode'|t('calendar'),
+        current: 'auto',
+        options: {
+            light: {label: 'Light'|t('calendar'), icon: 'light'},
+            dark: {label: 'Dark'|t('calendar'), icon: 'dark'},
+            auto: {label: 'Auto'|t('calendar'), icon: 'auto'},
+        },
+    },
+} %}
+
+<div class="demo-preferences">
+    {% for type, group in groups %}
+        <details class="demo-preference" name="calendar-demo-preferences">
+            <summary class="demo-preference-trigger">
+                <span class="{{ framework == 'bootstrap' ? 'visually-hidden' : 'sr-only' }}">{{ group.label }}</span>
+                {% for value, option in group.options %}
+                    <span class="demo-preference-choice" data-{{ type }}-current="{{ value }}"{% if value != group.current %} hidden{% endif %}>
+                        {{ preferences.icon(option, siteUrl) }}{{ option.label }}
+                    </span>
+                {% endfor %}
+                <span class="fas fa-chevron-down demo-preference-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="demo-preference-menu">
+                {% for value, option in group.options %}
+                    <button class="demo-preference-option" type="button" data-{{ type }}-choice="{{ value }}" aria-pressed="{{ value == group.current ? 'true' : 'false' }}">
+                        {{ preferences.icon(option, siteUrl) }}
+                        <span>{{ option.label }}</span>
+                        <span class="fas fa-check demo-preference-check" aria-hidden="true"></span>
+                    </button>
+                {% endfor %}
+            </div>
+        </details>
+    {% endfor %}
+</div>

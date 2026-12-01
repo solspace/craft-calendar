@@ -36,8 +36,24 @@ const tokens = (value: string, pattern: RegExp) =>
   [...value.matchAll(pattern)].map(([token]) => token).sort();
 
 // These labels are identifiers, product names, or words legitimately shared with English.
+const sharedIdentifiers = [
+  "BCC",
+  "CC",
+  "Google Cloud",
+  "reCAPTCHA",
+  "SolspaceAI",
+  "SolspaceAI: {detail}",
+  "{count} {label}",
+  "{customer}: {message}",
+];
 const sharedWords: Record<string, string[]> = {
   de: [
+    "Optional",
+    "Status: A–Z",
+    "Status: Z–A",
+    "Filter",
+    "Status",
+    "Website",
     "Calendar",
     "Slug",
     "Mo",
@@ -71,6 +87,14 @@ const sharedWords: Record<string, string[]> = {
     "Code",
   ],
   nl: [
+    "Status: A–Z",
+    "Status: Z–A",
+    "Enterprise API",
+    "Filter",
+    "Status",
+    "Type",
+    "Website",
+    "{count} routes",
     "Week",
     "Slug",
     "April",
@@ -99,6 +123,12 @@ const sharedWords: Record<string, string[]> = {
     "Code",
   ],
   fr: [
+    "{duration} minutes",
+    "Notifications",
+    "Exception",
+    "Notes",
+    "Type",
+    "{count} routes",
     "Calendar",
     "Slug",
     "Date",
@@ -117,6 +147,7 @@ const sharedWords: Record<string, string[]> = {
     "Code",
   ],
   it: [
+    "Email",
     "Calendar",
     "Slug",
     "Novembre",
@@ -132,6 +163,7 @@ const sharedWords: Record<string, string[]> = {
     "Community",
   ],
   lv: [
+    "Enterprise API",
     "Apr",
     "Aug",
     "Craft Discord",
@@ -160,7 +192,10 @@ describe("control-panel translation catalogs", () => {
         );
         expect(tokens(value, /<[^>]+>/g), `${language}: ${key}`).toEqual(tokens(key, /<[^>]+>/g));
         if (value === key)
-          expect(sharedWords[language], `${language}: untranslated ${key}`).toContain(key);
+          expect(
+            [...sharedIdentifiers, ...sharedWords[language]],
+            `${language}: untranslated ${key}`,
+          ).toContain(key);
       }
     });
   }

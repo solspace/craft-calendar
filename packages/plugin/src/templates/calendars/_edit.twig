@@ -297,7 +297,7 @@
     </div>
     </div>
 
-    <div data-calendar-type="scheduling" {{ not calendar.isScheduling ? 'hidden' }}>
+    <div data-calendar-type="booking" {{ not calendar.isScheduling ? 'hidden' }}>
         {% include 'calendar/calendars/_scheduling' %}
     </div>
 
@@ -306,7 +306,7 @@
 
 {% js %}
     function updateCalendarType() {
-        const type = document.querySelector('input[name="type"]:checked').value;
+        const type = document.querySelector('input[name="type"]:checked, input[type="hidden"][name="type"]').value;
         document.querySelectorAll('[data-calendar-type]').forEach(section => {
             section.hidden = section.dataset.calendarType !== type;
             // Hidden event settings can contain required inputs. Retain their values for saving.
@@ -317,8 +317,10 @@
             section.querySelectorAll('[data-was-required]').forEach(input => input.required = !section.hidden);
         });
     }
-    document.querySelectorAll('input[name="type"]').forEach(input => input.addEventListener('change', updateCalendarType));
+    document.querySelectorAll('input[type="radio"][name="type"]').forEach(input => input.addEventListener('change', updateCalendarType));
     updateCalendarType();
+
+    {% include 'calendar/calendars/_scheduling-pickers-js' %}
 
     var customFieldData = {{ customFields|json_encode|raw }};
     {% if not calendar.handle %}new Craft.HandleGenerator('#name', '#handle');{% endif %}
@@ -353,21 +355,19 @@
 
 {% css %}
     {% include 'calendar/calendars/_scheduling-css' %}
+    {% include 'calendar/_components/_choice-cards-css' %}
     .modal.fitted.calendar-add-layout-tab { width: 420px; max-width: calc(100vw - 32px); }
     .calendar-add-layout-tab label { display: block; margin-bottom: 6px; font-weight: 600; }
-    .calendar-type-picker { margin-bottom: 28px; border: 0; padding: 0; }
-    .calendar-type-picker legend { font-weight: 600; margin-bottom: 10px; }
-    .calendar-type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .calendar-type-card { display: flex; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid var(--hairline-color, #d8dee5); border-radius: 8px; cursor: pointer; }
-    .calendar-type-card:has(input:checked) { border-color: var(--link-color, #2563eb); background: color-mix(in srgb, var(--link-color, #2563eb) 12%, var(--pane-bg, white)); }
-    .calendar-type-heading { display: flex; align-items: center; gap: 8px; }
-    .calendar-type-heading > span { display: inline-flex; align-items: center; flex: none; }
-    .calendar-type-heading svg { display: block; width: 15px; height: 15px; fill: currentColor; }
-    .calendar-type-card input { margin-top: 3px; accent-color: var(--blue-600, #2563eb); }
-    .calendar-type-card small { display: block; margin-top: 5px; color: var(--text-color, #536171); line-height: 1.5; }
-    .calendar-type-picker.is-locked .calendar-type-card { cursor: default; }
-    .calendar-type-picker.is-locked .calendar-type-card:not(:has(input:checked)) { opacity: .55; }
-    .calendar-type-help { margin-top: 10px; color: var(--text-color, #536171); font-size: 13px; line-height: 1.5; }
+    .calendar-type-picker .choice-instructions { margin-block-start: 0; }
+    .calendar-type-picker #calendar-type-tip { margin-block-start: 12px; }
+    .calendar-type-picker .calendar-choice-card[data-choice-type="events"] .choice-icon { color: var(--calendar-events-type-color); }
+    .calendar-type-picker .calendar-choice-card[data-choice-type="booking"] .choice-icon { color: var(--calendar-scheduling-type-color); }
+    .calendar-type-picker.is-locked .calendar-choice-card:has(input:checked) { opacity: 1; }
+    .calendar-type-picker.is-locked .calendar-choice-card input[type="radio"]:disabled {
+        appearance: auto;
+        accent-color: auto;
+        background: none;
+        border: 0;
+    }
     [data-calendar-type][hidden] { display: none; }
-    @media (max-width: 600px) { .calendar-type-options { grid-template-columns: 1fr; } }
 {% endcss %}

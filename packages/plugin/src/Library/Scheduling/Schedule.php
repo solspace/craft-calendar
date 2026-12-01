@@ -119,7 +119,7 @@ class Schedule
                 foreach ($options as $slot) {
                     $slots[$minute]['options'][] = $slot + ['calendar' => $calendar];
                 }
-                $slots[$minute]['height'] = max($slots[$minute]['height'] ?? 0, $calendar->getSchedulingSettings()->increment);
+                $slots[$minute]['height'] = max($slots[$minute]['height'] ?? 0, $calendar->getSchedulingSettings()->getEffectiveIncrement());
             }
         }
         ksort($slots);

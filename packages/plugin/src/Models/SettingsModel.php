@@ -14,6 +14,7 @@ class SettingsModel extends Model
     public const DEFAULT_ALL_DAY = false;
     public const DEFAULT_SHOW_DISABLED_EVENTS = true;
     public const DEFAULT_VIEW = Calendar::VIEW_OVERVIEW;
+    public const CP_FEATURES = ['events', 'bookings'];
     public const DEFAULT_CALENDAR_VIEW = 'month';
     public const CALENDAR_VIEWS = ['day', 'week', 'month', 'year', 'agenda'];
     public const DEFAULT_IS_DRAG_AND_DROP_ENABLED = true;
@@ -49,6 +50,10 @@ class SettingsModel extends Model
 
     public ?string $defaultView = null;
 
+    public array|string|null $cpFeatures = null;
+
+    public string $cpFeatureMode = 'all';
+
     public string $defaultCalendarView = self::DEFAULT_CALENDAR_VIEW;
 
     public array|string $enabledCalendarViews = self::CALENDAR_VIEWS;
@@ -69,6 +74,8 @@ class SettingsModel extends Model
     public ?string $captchaSiteKey = null;
     public ?string $captchaSecretKey = null;
     public bool $captchaProtectBookings = true;
+    public bool $captchaQuarantineBookings = false;
+    public string $bookingCaptchaErrorMessage = '';
     public bool $captchaProtectEvents = false;
     public string $recaptchaVerificationMode = 'legacy';
     public string $recaptchaProjectId = '';
@@ -99,6 +106,7 @@ class SettingsModel extends Model
     public string $defaultBookingScheduleLayout = 'combined';
 
     public bool $showBookingRequestBadge = false;
+    public ?string $bookingNavBadge = null;
 
     public ?int $firstDayOfWeek = null;
 
@@ -181,13 +189,67 @@ class SettingsModel extends Model
         ];
     }
 
+    public function getEnabledCpFeatures(bool $isPro = true): array
+    {
+        if (!$isPro) {
+            return ['events'];
+        }
+
+        if (null === $this->cpFeatures) {
+            return \in_array($this->cpFeatureMode, self::CP_FEATURES, true) ? [$this->cpFeatureMode] : self::CP_FEATURES;
+        }
+
+        // An empty checkbox group posts an empty string.
+        $selected = (array) $this->cpFeatures;
+
+        return array_values(array_filter(self::CP_FEATURES, static fn (string $feature) => \in_array($feature, $selected, true)));
+    }
+
+    public function validateCpFeatures(string $attribute): void
+    {
+        if (null === $this->cpFeatures) {
+            return;
+        }
+
+        if ('' === $this->cpFeatures || [] === $this->cpFeatures) {
+            $this->addError($attribute, Calendar::t('Select at least one Calendar feature.'));
+
+            return;
+        }
+
+        if (!\is_array($this->cpFeatures) || \count($this->getEnabledCpFeatures()) !== \count($this->cpFeatures)) {
+            $this->addError($attribute, Calendar::t('Select valid Calendar features.'));
+        }
+    }
+
+    public function isCpFeatureEnabled(string $feature, bool $isPro = true): bool
+    {
+        return \in_array($feature, $this->getEnabledCpFeatures($isPro), true);
+    }
+
+    public function getCpDefaultView(bool $isPro = true): string
+    {
+        return match ($this->defaultView) {
+            Calendar::VIEW_CALENDARS => Calendar::VIEW_CALENDARS,
+            Calendar::VIEW_EVENTS => $this->isCpFeatureEnabled('events', $isPro) ? Calendar::VIEW_EVENTS : Calendar::VIEW_BOOKINGS,
+            Calendar::VIEW_BOOKINGS => $this->isCpFeatureEnabled('bookings', $isPro) ? Calendar::VIEW_BOOKINGS : Calendar::VIEW_OVERVIEW,
+            default => $this->isCpFeatureEnabled('events', $isPro) ? Calendar::VIEW_OVERVIEW : Calendar::VIEW_BOOKINGS,
+        };
+    }
+
     public function getBookingDefaultPath(): string
     {
         return match ($this->defaultBookingView) {
             'requests' => 'calendar/bookings/requests',
             'schedule' => 'calendar/bookings/schedule',
+            'spam' => 'calendar/bookings/spam',
             default => 'calendar/bookings',
         };
+    }
+
+    public function getBookingNavBadge(): string
+    {
+        return $this->bookingNavBadge ?? ($this->showBookingRequestBadge ? 'requests' : 'none');
     }
 
     public function getBookingScheduleLayout(mixed $requestedLayout = null): string
@@ -318,6 +380,13 @@ class SettingsModel extends Model
         return $this->captchaProvider ?? $this->bookingCaptchaProvider;
     }
 
+    public function getCustomBookingCaptchaErrorMessage(): ?string
+    {
+        $message = $this->captchaQuarantineBookings ? '' : trim((string) App::parseEnv($this->bookingCaptchaErrorMessage));
+
+        return '' === $message ? null : $message;
+    }
+
     public function getCaptchaSiteKey(): string
     {
         return trim((string) App::parseEnv($this->captchaSiteKey ?? $this->bookingCaptchaSiteKey));
@@ -382,14 +451,17 @@ class SettingsModel extends Model
     {
         return array_merge(parent::defineRules(), [
             [['bookingPageLabel', 'bookingResourceLabelSingular', 'bookingResourceLabelPlural'], 'string', 'max' => 100],
-            [['defaultBookingView'], 'in', 'range' => ['requests', 'bookings', 'schedule'], 'skipOnEmpty' => false],
+            [['cpFeatures'], 'validateCpFeatures', 'skipOnEmpty' => false],
+            [['defaultBookingView'], 'in', 'range' => ['requests', 'bookings', 'schedule', 'spam'], 'skipOnEmpty' => false],
             [['defaultBookingScheduleLayout'], 'in', 'range' => ['combined', 'calendars'], 'skipOnEmpty' => false],
             [['showBookingRequestBadge'], 'boolean'],
+            [['bookingNavBadge'], 'in', 'range' => ['events-today', 'requests', 'spam', 'both', 'none'], 'skipOnEmpty' => false, 'when' => static fn ($model) => null !== $model->bookingNavBadge],
             [['bookingDefaults'], 'validateBookingDefaults', 'skipOnEmpty' => false],
             [['captchaProvider', 'bookingCaptchaProvider'], 'in', 'range' => ['none', 'turnstile', 'hcaptcha', 'recaptcha', 'recaptcha-v3'], 'skipOnEmpty' => false, 'when' => static fn ($model, $attribute) => null !== $model->{$attribute}],
             [['captchaSiteKey', 'captchaSecretKey', 'bookingCaptchaSiteKey', 'bookingCaptchaSecretKey'], 'string', 'max' => 8192],
             [['captchaProvider', 'bookingCaptchaProvider'], 'validateCaptchaKeys', 'skipOnEmpty' => false],
-            [['captchaProtectBookings', 'captchaProtectEvents'], 'boolean'],
+            [['captchaProtectBookings', 'captchaProtectEvents', 'captchaQuarantineBookings'], 'boolean'],
+            [['bookingCaptchaErrorMessage'], 'string', 'max' => 1000],
             [['recaptchaVerificationMode'], 'in', 'range' => ['legacy', 'enterprise'], 'skipOnEmpty' => false],
             [['recaptchaProjectId', 'recaptchaApiKey', 'recaptchaAllowedHostnames'], 'string', 'max' => 8192],
             [['recaptchaMinimumScore'], 'number', 'min' => 0, 'max' => 1, 'skipOnEmpty' => false],

@@ -37,7 +37,7 @@ class BookingFormTest extends TestCase
         };
         $this->bookings = $this->createMock(BookingsService::class);
         $calendars = $this->createMock(CalendarsService::class);
-        $this->calendar = new CalendarModel(['id' => 7, 'name' => 'Meeting room', 'type' => CalendarModel::TYPE_SCHEDULING]);
+        $this->calendar = new CalendarModel(['id' => 7, 'name' => 'Meeting room', 'type' => CalendarModel::TYPE_BOOKING]);
         $this->calendar->scheduling = ['timezone' => 'America/Winnipeg', 'maximumAdvance' => 30];
         $calendars->method('getCalendarById')->willReturn($this->calendar);
         $calendars->method('getCalendarByHandle')->willReturn($this->calendar);

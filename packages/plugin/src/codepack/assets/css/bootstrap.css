@@ -1,4 +1,4 @@
-@import url("./calendar.css?v=5");
+@import url("./calendar.css?v=31");
 
 /* Bootstrap loads its components and utilities from the CDN. Only demo-specific
    additions belong here; the calendar's own styles live in calendar.css. */
@@ -6,26 +6,49 @@
     min-height: 4rem;
 }
 
-.demo-nav-select {
-    width: auto;
-    min-width: 7rem;
-    padding-block: .25rem;
-}
-
 .navbar .vr {
     align-self: center;
     height: 1.25rem;
 }
 
-.navbar .nav-link.active {
-    position: relative;
+@media (min-width: 1200px) and (max-width: 1279.98px) {
+    .navbar-expand-xl > .container-fluid {
+        padding-inline: .75rem !important;
+    }
+
+    .navbar-expand-xl .navbar-brand {
+        margin-inline-end: .5rem;
+    }
+
+    .navbar-expand-xl .navbar-nav {
+        gap: .125rem !important;
+    }
+
+    .navbar-expand-xl .navbar-nav .vr {
+        margin-inline: .25rem !important;
+    }
 }
 
-.navbar .nav-link.active::after {
-    content: "";
-    position: absolute;
-    inset-inline: .5rem;
-    bottom: 0;
-    height: 2px;
-    background: #93c5fd;
+:is(.btn-outline-secondary, .btn-outline-primary, .btn-outline-danger) {
+    --bs-btn-color: var(--demo-outline-accent, var(--bs-emphasis-color));
+    --bs-btn-bg: var(--bs-tertiary-bg);
+    --bs-btn-border-color: color-mix(in srgb, var(--demo-outline-accent, var(--bs-secondary-color)) 45%, var(--bs-border-color));
+    --bs-btn-hover-color: var(--bs-btn-color);
+    --bs-btn-hover-bg: var(--bs-secondary-bg);
+    --bs-btn-hover-border-color: var(--demo-outline-accent, var(--bs-secondary-color));
+    --bs-btn-active-color: var(--bs-btn-color);
+    --bs-btn-active-bg: var(--bs-secondary-bg);
+    --bs-btn-active-border-color: var(--bs-btn-hover-border-color);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+    --bs-btn-disabled-color: var(--bs-secondary-color);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--bs-border-color);
+}
+
+.btn-outline-primary {
+    --demo-outline-accent: var(--bs-primary-text-emphasis);
+}
+
+.btn-outline-danger {
+    --demo-outline-accent: var(--bs-danger-text-emphasis);
 }

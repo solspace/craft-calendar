@@ -1,0 +1,45 @@
+{% import "_includes/forms" as forms %}
+
+{% set multiple = multiple ?? false %}
+{% set input %}
+    {% if multiple %}
+        {{ hiddenInput(name, '') }}
+    {% endif %}
+    <div class="calendar-choice-cards{{ compact|default(false) ? ' is-compact' }}" role="{{ multiple ? 'group' : 'radiogroup' }}" aria-labelledby="{{ id }}-label" aria-describedby="{{ id }}-instructions">
+        {% for choice in options %}
+            {% set choiceId = id ~ '-' ~ loop.index %}
+            <label class="calendar-choice-card"{% if choice.feature is defined %} data-feature="{{ choice.feature }}"{% endif %}>
+                {% set checked = multiple ? choice.value in values : choice.value == value %}
+                <input type="{{ multiple ? 'checkbox' : 'radio' }}" name="{{ multiple ? name ~ '[]' : name }}" value="{{ choice.value }}"{{ checked ? ' checked' }}
+                       aria-labelledby="{{ choiceId }}-title" aria-describedby="{{ choiceId }}-help">
+                <span class="choice-heading">
+                    <span class="choice-icon" aria-hidden="true">
+                        {{ iconSvg(choice.icon) }}
+                    </span>
+                    <span id="{{ choiceId }}-title">{{ choice.label }}</span>
+                </span>
+                <span id="{{ choiceId }}-help">
+                    {% if choice.descriptor is defined %}
+                        <span class="choice-descriptor">{{ choice.descriptor }}</span>
+                    {% endif %}
+                    {% if choice.recommended ?? false %}
+                        <span class="calendar-score-recommended">{{ 'Recommended'|t('calendar') }}</span>
+                    {% endif %}
+                    <span class="choice-instructions">{{ choice.instructions }}</span>
+                </span>
+            </label>
+        {% endfor %}
+    </div>
+{% endset %}
+
+{{ forms.field({
+    id: id,
+    label: label,
+    labelId: id ~ '-label',
+    instructions: instructions,
+    errors: errors ?? [],
+}, input) }}
+
+{% css %}
+    {% include 'calendar/_components/_choice-cards-css' %}
+{% endcss %}

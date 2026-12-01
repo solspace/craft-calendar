@@ -1,0 +1,20 @@
+{% if event.id %}
+    <label class="event-editor-label" for="event-calendar">{{ 'Calendar'|t }}</label>
+    <input type="hidden" name="calendarId" value="{{ event.calendarId }}">
+    <input id="event-calendar" type="text" class="{{ framework == 'bootstrap' ? 'form-control' : 'demo-input' }}" value="{{ event.calendar.name }}" readonly>
+{% else %}
+    {% include 'demo/_event_select' with {
+        framework: framework,
+        id: 'event-calendar',
+        label: 'Calendar'|t,
+        field: 'calendar-selector',
+        name: 'calendarId',
+        value: event.calendarId,
+        options: allowedCalendars|map(calendar => {value: calendar.id, label: calendar.name, color: calendar.color}),
+        searchable: true,
+        helpId: 'event-calendar-help',
+    } only %}
+    <div id="event-calendar-help" class="{{ framework == 'bootstrap' ? 'form-text' : 'demo-help' }}">
+        {{ 'Changing the calendar reloads this new event with the selected calendar’s settings.'|t }}
+    </div>
+{% endif %}

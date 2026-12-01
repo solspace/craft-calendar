@@ -43,7 +43,7 @@ class BookingDefaultsTest extends TestCase
             self::assertSame(0, $settings->getBookingDefaults()->minimumNotice);
             self::assertSame(90, $settings->getBookingDefaults()->maximumAdvance);
         }
-        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => []]);
+        $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => []]);
         self::assertSame(30, $calendar->getSchedulingSettings()->duration);
         self::assertSame(15, $calendar->getSchedulingSettings()->increment);
         self::assertSame(0, $calendar->getSchedulingSettings()->minimumNotice);
@@ -60,7 +60,7 @@ class BookingDefaultsTest extends TestCase
         ]]);
         $calendar = CalendarModel::create($settings->getBookingDefaults());
         self::assertFalse($calendar->getIsScheduling());
-        $calendar->type = CalendarModel::TYPE_SCHEDULING;
+        $calendar->type = CalendarModel::TYPE_BOOKING;
         self::assertSame(60, $calendar->getSchedulingSettings()->duration);
         self::assertFalse($calendar->getSchedulingSettings()->requireApproval);
         self::assertSame('staff@example.com', $calendar->getSchedulingSettings()->notificationEmail);
@@ -72,7 +72,7 @@ class BookingDefaultsTest extends TestCase
         self::assertSame('09:00', $calendar->getSchedulingSettings()->hours[0]['start']);
         self::assertSame(90, CalendarModel::create($settings->getBookingDefaults())->getSchedulingSettings()->duration);
 
-        $reloaded = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_SCHEDULING, 'scheduling' => $calendar->scheduling]);
+        $reloaded = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => $calendar->scheduling]);
         self::assertSame($calendar->scheduling, $reloaded->scheduling);
         self::assertSame(60, $reloaded->getSchedulingSettings()->duration);
         $duplicate = new CalendarModel(['type' => $reloaded->type, 'scheduling' => $reloaded->scheduling]);
@@ -176,18 +176,34 @@ class BookingDefaultsTest extends TestCase
     {
         $root = __DIR__.'/../../../src/templates/';
         $twig = new Environment(new ArrayLoader([
-            'defaults' => str_replace(['{% css %}', '{% endcss %}'], ['{% block styles %}', '{% endblock %}'], file_get_contents($root.'settings/_booking_defaults.twig')),
+            'defaults' => str_replace(
+                ['{% css %}', '{% endcss %}', '{% js %}', '{% endjs %}'],
+                ['{% block styles %}', '{% endblock %}', '{% verbatim %}', '{% endverbatim %}'],
+                file_get_contents($root.'settings/_booking_defaults.twig'),
+            ),
             'calendar/calendars/_scheduling-css' => file_get_contents($root.'calendars/_scheduling-css.twig'),
             'scheduling' => file_get_contents($root.'calendars/_scheduling.twig'),
             'calendar/calendars/_weekly-hours' => file_get_contents($root.'calendars/_weekly-hours.twig'),
-            'calendar/calendars/_booking-rules' => file_get_contents($root.'calendars/_booking-rules.twig'),
+            'calendar/calendars/_booking-rules' => str_replace(
+                ['{% js %}', '{% endjs %}'],
+                ['{% verbatim %}', '{% endverbatim %}'],
+                file_get_contents($root.'calendars/_booking-rules.twig'),
+            ),
+            'calendar/calendars/_optional-booking-rule' => file_get_contents($root.'calendars/_optional-booking-rule.twig'),
+            'calendar/calendars/_booking-rules-preview' => file_get_contents($root.'calendars/_booking-rules-preview.twig'),
             'calendar/layouts/_settings' => '{% block content %}{% endblock %}{% block styles %}{% endblock %}',
             '_includes/forms' => <<<'TWIG'
                 {% macro errorList(errors) %}{% for error in errors %}<error>{{ error }}</error>{% endfor %}{% endmacro %}
                 {% macro editableTableField(config) %}<field name="{{ config.name }}">{{ config.rows|json_encode }}</field>{% if config.cols.day is defined %}<weekdays>{{ config.cols.day.options|json_encode|raw }}</weekdays>{% endif %}{% endmacro %}
-                {% macro textField(config) %}<input name="{{ config.name }}" value="{{ config.value }}">{% for error in config.errors|default([]) %}<error>{{ error }}</error>{% endfor %}{% endmacro %}
+                {% macro textField(config) %}<input name="{{ config.name }}" value="{{ config.value }}">{{ config.tip|default('')|raw }}{% for error in config.errors|default([]) %}<error>{{ error }}</error>{% endfor %}{% endmacro %}
+                {% macro field(config, template) %}
+                    {% include template|slice(9) with config|merge({labelledBy: config.id ~ '-label', describedBy: config.id ~ '-instructions'}) only %}
+                    {% for error in config.errors %}<error>{{ error }}</error>{% endfor %}
+                {% endmacro %}
+                {% macro lightswitch(config) %}{% endmacro %}
+                {% macro text(config) %}<input name="{{ config.name }}" value="{{ config.value }}">{% endmacro %}
                 {% macro lightswitchField(config) %}<input name="{{ config.name }}" value="{{ config.on ? 1 : 0 }}">{% endmacro %}
-                {% macro selectField(config) %}<input name="{{ config.name }}">{% endmacro %}
+                {% macro selectizeField(config) %}<input name="{{ config.name }}">{% endmacro %}
                 {% macro dateField(config) %}<input name="{{ config.name }}">{% endmacro %}
                 TWIG,
         ]), ['strict_variables' => true]);
@@ -195,6 +211,7 @@ class BookingDefaultsTest extends TestCase
         foreach (['actionInput', 'redirectInput', 'csrfInput'] as $function) {
             $twig->addFunction(new TwigFunction($function, static fn () => ''));
         }
+        $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => '/admin/'.$path));
         $settings = new SettingsModel(['bookingDefaults' => ['duration' => 45, 'hours' => []]]);
         $scheduling = $settings->getBookingDefaults();
         $scheduling->addError('duration', 'Invalid duration');
@@ -202,11 +219,15 @@ class BookingDefaultsTest extends TestCase
             'settings' => $settings, 'scheduling' => $scheduling, 'schedulingHours' => [],
             'calendar' => new CalendarModel(), 'schedulingExceptions' => [],
             'schedulingDates' => ['availableFrom' => null, 'availableUntil' => null],
-            'timezoneOptions' => [], 'craft' => ['app' => ['timeZone' => 'UTC']],
+            'timezoneOptions' => [],
+            'currentUser' => ['admin' => true],
+            'craft' => ['app' => ['timeZone' => 'UTC', 'config' => ['general' => ['allowAdminChanges' => true]]]],
         ];
         $output = $twig->render('defaults', $variables);
         self::assertStringContainsString('name="settings[bookingDefaults][duration]" value="45"', $output);
         self::assertStringContainsString('name="settings[bookingDefaults][hours]"', $output);
+        self::assertStringContainsString('name="settings[bookingDefaults][buffer]"', $output);
+        self::assertStringContainsString('name="settings[bookingDefaults][minimumNotice]"', $output);
         self::assertSame(1, preg_match('/<weekdays>(.*?)<\/weekdays>/s', $output, $matches));
         $weekdays = json_decode($matches[1], true, 512, \JSON_THROW_ON_ERROR);
         self::assertSame([7, 1, 2, 3, 4, 5, 6], array_column($weekdays, 'value'));
@@ -214,6 +235,8 @@ class BookingDefaultsTest extends TestCase
         self::assertStringContainsString('name="settings[bookingDefaults][requireApproval]"', $output);
         self::assertStringContainsString('Invalid duration', $output);
         self::assertStringContainsString('Changes here do not affect existing calendars.', $output);
+        self::assertStringContainsString('Staff emails use the Admin notification template.', $output);
+        self::assertStringContainsString('href="/admin/calendar/bookings/notifications#notification-admin"', $output);
         foreach (['allowGuests', 'active', 'availableFrom', 'exceptions', 'timezone'] as $attribute) {
             self::assertStringNotContainsString('settings[bookingDefaults]['.$attribute.']', $output);
         }
@@ -223,6 +246,10 @@ class BookingDefaultsTest extends TestCase
         self::assertStringContainsString($matches[0], $output);
         self::assertStringContainsString('name="scheduling[allowGuests]"', $output);
         self::assertStringNotContainsString('settings[bookingDefaults]', $output);
+        $variables['currentUser'] = ['admin' => false];
+        $output = $twig->render('scheduling', $variables);
+        self::assertStringContainsString('Staff emails use the Admin notification template.', $output);
+        self::assertStringNotContainsString('href="/admin/calendar/bookings/notifications', $output);
     }
 
     private function normalize(array $data): array

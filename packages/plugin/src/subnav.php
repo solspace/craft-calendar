@@ -4,25 +4,31 @@ use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 
-$subnav['overview'] = [
-    'label' => Calendar::t('Events'),
-    'url' => 'calendar/overview',
-];
+$subnav = [];
+$plugin = Calendar::getInstance();
+$settings = $plugin->settings->getSettingsModel();
+$isPro = $plugin->isPro();
 
-if (PermissionHelper::canAccessEvents()) {
-    $subnav['events'] = [
-        'label' => Calendar::t('Event List'),
-        'url' => 'calendar/events',
+if ($settings->isCpFeatureEnabled('events', $isPro)) {
+    $subnav['overview'] = [
+        'label' => Calendar::t('Events'),
+        'url' => 'calendar/overview',
     ];
+
+    if (PermissionHelper::canAccessEvents()) {
+        $subnav['events'] = [
+            'label' => Calendar::t('Event List'),
+            'url' => 'calendar/events',
+        ];
+    }
 }
 
-if (Calendar::getInstance()->bookings->getManageableCalendars()) {
-    $bookingSettings = Calendar::getInstance()->settings->getSettingsModel();
+if ($settings->isCpFeatureEnabled('bookings', $isPro) && $plugin->bookings->getManageableCalendars()) {
     $subnav['bookings'] = [
-        'label' => $bookingSettings->getBookingLabel(),
+        'label' => $settings->getBookingLabel(),
         // Craft matches the subnav URL against the current path to determine selection.
         'url' => 'calendar/bookings',
-        'linkAttributes' => ['href' => UrlHelper::cpUrl($bookingSettings->getBookingDefaultPath())],
+        'linkAttributes' => ['href' => UrlHelper::cpUrl($settings->getBookingDefaultPath())],
     ];
 }
 

@@ -1,0 +1,25 @@
+{% set resourceLabels = craft.calendar.bookingResourceLabels %}
+{% set timezone = calendar.schedulingSettings.timezone %}
+<div class="request-review-header">
+    <div class="request-review-avatar" aria-hidden="true">{{ booking.customerName|trim|slice(0, 1)|upper }}</div>
+    <div class="request-review-customer">
+        <h2>{{ booking.customerName }}</h2>
+        {% if spam %}<span class="light">{{ booking.customerEmail }}</span>
+        {% else %}<a href="mailto:{{ booking.customerEmail }}">{{ booking.customerEmail }}</a>{% endif %}
+    </div>
+    <span class="request-review-status">{% if not spam %}<span class="status booking-requested" aria-hidden="true"></span>{% endif %}{{ (spam ? 'Spam' : 'Requested')|t('calendar') }}</span>
+</div>
+<dl class="request-summary">
+    <div class="request-summary-time">
+        <dt><span data-icon="calendar" aria-hidden="true"></span>{{ 'Requested Time'|t('calendar') }}</dt>
+        <dd><span class="request-summary-date">{{ booking.startDate|date('medium', timezone) }}</span><strong>{{ booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }} – {{ booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }}</strong><span class="light request-summary-timezone" title="{{ timezone }}">{{ booking.startDate|calendarTimezoneAbbreviation(timezone) }}</span></dd>
+    </div>
+    <div>
+        <dt>{{ resourceLabels.singular }}</dt>
+        <dd class="request-summary-calendar"><span class="color-indicator" style="background:{{ calendar.color }}" aria-hidden="true"></span><strong>{{ calendar.name }}</strong></dd>
+    </div>
+    <div>
+        <dt>{{ 'Submitted'|t('calendar') }}</dt>
+        <dd><span class="request-summary-date">{{ booking.dateCreated|date('medium') }}</span><span class="light">{{ booking.dateCreated|time(bookingTimeFormat)|calendarTimeLabel }}</span></dd>
+    </div>
+</dl>

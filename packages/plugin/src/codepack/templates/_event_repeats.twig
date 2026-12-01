@@ -1,0 +1,15 @@
+{% include 'demo/_event_select' with {
+    framework: framework,
+    id: 'event-repeat-type',
+    label: 'Repeats'|t,
+    field: 'repeat-type',
+    value: event.repeatType ?? 'NEVER',
+    options: [
+        {value: 'NEVER', label: 'Never'|t},
+        {value: 'DAILY', label: 'Every Day'|t, icon: 'day'},
+        {value: 'WEEKLY', label: 'Every Week'|t, icon: 'week'},
+        {value: 'MONTHLY', label: 'Every Month'|t, icon: 'month'},
+        {value: 'YEARLY', label: 'Every Year'|t, icon: 'year'},
+        {value: 'CUSTOM', label: 'Custom Rule'|t, icon: 'custom'},
+    ],
+} only %}

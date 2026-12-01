@@ -34,6 +34,14 @@ class AvailabilityTest extends TestCase
         self::assertSame(['08:00–08:30', '08:15–08:45', '08:30–09:00'], array_column($slots, 'label'));
     }
 
+    public function testMatchingBookingDurationSpacesStartTimesAtTheCurrentDuration(): void
+    {
+        $settings = ['increment' => 0, 'hours' => [['day' => 1, 'start' => '08:00', 'end' => '09:00']]];
+        self::assertSame(['08:00–08:30', '08:30–09:00'], array_column($this->slots($settings), 'label'));
+        $settings['duration'] = 20;
+        self::assertSame(['08:00–08:20', '08:20–08:40', '08:40–09:00'], array_column($this->slots($settings), 'label'));
+    }
+
     public function testStaffPickerCanIncludeOccupiedSlotsWithoutBypassingBuffersOrExceptions(): void
     {
         $settings = (new SchedulingSettings([
@@ -96,6 +104,21 @@ class AvailabilityTest extends TestCase
         $busy = [['start' => '2026-10-12T14:00:00Z', 'end' => '2026-10-12T14:30:00Z', 'buffer' => 15]];
         $slots = $this->slots(['buffer' => 15, 'hours' => [['day' => 1, 'start' => '08:00', 'end' => '10:30']]], $busy);
         self::assertSame(['08:00–08:30', '08:15–08:45', '09:45–10:15'], array_column($slots, 'label'));
+    }
+
+    public function testOverlapSuspendsTheGapAtOpeningAndExceptionBoundaries(): void
+    {
+        $settings = [
+            'buffer' => 15,
+            'hours' => [['day' => 1, 'start' => '08:00', 'end' => '10:00']],
+            'exceptions' => [['dateFrom' => '2026-10-12', 'dateTo' => '2026-10-12', 'type' => 'block', 'start' => '08:30', 'end' => '09:00']],
+        ];
+
+        self::assertSame(['09:00–09:30', '09:15–09:45'], array_column($this->slots($settings), 'label'));
+        self::assertSame(
+            ['08:00–08:30', '09:00–09:30', '09:15–09:45', '09:30–10:00'],
+            array_column($this->slots($settings + ['allowOverlap' => true]), 'label'),
+        );
     }
 
     public function testOverlapOptionDoesNotIgnoreClosures(): void

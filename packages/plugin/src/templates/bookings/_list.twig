@@ -4,7 +4,7 @@
 {% set rowStatusOptions = [] %}
 {% for value, label in statusOptions %}{% set rowStatusOptions = rowStatusOptions|merge([{value, label, data: {status: statusColors[value]}}]) %}{% endfor %}
 {% if trashed %}<p class="light booking-trash-note">{{ 'Trashed bookings do not reserve time. They can be restored until Craft permanently deletes them.'|t('calendar') }}</p>{% endif %}
-<div class="booking-list-pane">
+<div class="booking-list-pane calendar-index-pane">
 <div class="booking-table-scroll">
     <table class="data fullwidth big booking-table">
         <thead><tr>
@@ -44,7 +44,7 @@
                 <td class="booking-status-cell">
                     {% if trashed or not permissions.status %}<span class="booking-calendar"><span class="status {{ statusColors[booking.bookingStatus] }}" aria-hidden="true"></span>{{ statusOptions[booking.bookingStatus] }}</span>{% else %}
                     <div class="booking-status-control" data-booking-id="{{ booking.id }}">
-                        {{ forms.selectize({id: 'booking-status-' ~ booking.id, value: booking.bookingStatus, options: rowStatusOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown booking-picker-dropdown', searchField: [], extraPlugins: false}, inputAttributes: {data: {'saved-status': booking.bookingStatus}, aria: {label: 'Status for {customer}'|t('calendar', {customer: booking.customerName})}}}) }}
+                        {{ forms.selectize({id: 'booking-status-' ~ booking.id, value: booking.bookingStatus, options: rowStatusOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-picker-dropdown', searchField: [], extraPlugins: false}, inputAttributes: {data: {'saved-status': booking.bookingStatus}, aria: {label: 'Status for {customer}'|t('calendar', {customer: booking.customerName})}}}) }}
                         <span class="spinner hidden" aria-hidden="true"></span>
                     </div>
                     {% endif %}
@@ -57,13 +57,13 @@
         </tbody>
     </table>
 </div>
-<div class="booking-footer footer">
+<div class="booking-footer footer calendar-index-footer">
     <div class="booking-footer-count flex pagination">
         <nav class="flex flex-nowrap" aria-label="{{ '{element} pagination'|t('app', {element: craft.calendar.bookingLabel}) }}">
             {% if page > 1 %}<a class="page-link prev-page" href="{{ cpUrl('calendar/bookings', {calendarIds: calendarSelection, bookingStatus, search, sort, view: bookingListView, page: page - 1}) }}" title="{{ 'Previous Page'|t('app') }}" aria-label="{{ 'Previous Page'|t('app') }}"></a>{% else %}<button type="button" class="page-link prev-page disabled" disabled aria-label="{{ 'Previous Page'|t('app') }}"></button>{% endif %}
             {% if page * 50 < total %}<a class="page-link next-page" href="{{ cpUrl('calendar/bookings', {calendarIds: calendarSelection, bookingStatus, search, sort, view: bookingListView, page: page + 1}) }}" title="{{ 'Next Page'|t('app') }}" aria-label="{{ 'Next Page'|t('app') }}"></a>{% else %}<button type="button" class="page-link next-page disabled" disabled aria-label="{{ 'Next Page'|t('app') }}"></button>{% endif %}
         </nav>
-        <span class="light" role="status" aria-live="polite">{{ '{count, plural, =1{1 booking} other{# bookings}}'|t('calendar', {count: total}) }}</span>
+        {% include 'calendar/_components/_index-page-range' with {pageSize: 50, bookingRange: true} %}
         <span class="visually-hidden" data-booking-selection-count role="status" aria-live="polite"></span>
     </div>
     <div class="booking-bulk-actions hidden" role="group" aria-label="{{ 'Selected bookings'|t('calendar') }}">

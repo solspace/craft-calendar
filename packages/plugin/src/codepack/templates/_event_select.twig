@@ -1,0 +1,75 @@
+{% set inputClass = framework == 'bootstrap' ? 'form-control' : 'demo-input' %}
+{% set selectClass = framework == 'bootstrap' ? 'form-select' : 'demo-select' %}
+{% import _self as icons %}
+{% set textOnly = textOnly ?? false %}
+
+{% macro schedule(icon) %}
+    {# Match the schedule glyphs in the control-panel event editor. #}
+    <svg class="event-editor-picker-cadence" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        {% if icon in ['day', 'week', 'month'] %}
+            <rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6h12M5 2v2m6-2v2"/>
+        {% endif %}
+        {% if icon == 'day' %}
+            <circle cx="5.25" cy="9" r="1" fill="currentColor" stroke="none"/>
+        {% elseif icon == 'week' %}
+            <rect x="4.2" y="8.5" width="7.6" height="2.2" rx=".6" fill="currentColor" stroke="none"/>
+        {% elseif icon == 'month' %}
+            <path d="M5 8.5h.1m2.9 0h.1m2.9 0h.1M5 11.2h.1m2.9 0h.1m2.9 0h.1" stroke-width="1.8"/>
+        {% elseif icon == 'year' %}
+            <rect x="1.75" y="1.75" width="5" height="5" rx=".8"/><rect x="9.25" y="1.75" width="5" height="5" rx=".8"/>
+            <rect x="1.75" y="9.25" width="5" height="5" rx=".8"/><rect x="9.25" y="9.25" width="5" height="5" rx=".8"/>
+        {% elseif icon == 'custom' %}
+            <path d="M2 3.5h3m3 0h6M2 8h7m3 0h2M2 12.5h4m3 0h5"/>
+            <circle cx="6.5" cy="3.5" r="1.5"/><circle cx="10.5" cy="8" r="1.5"/><circle cx="7.5" cy="12.5" r="1.5"/>
+        {% endif %}
+    </svg>
+{% endmacro %}
+
+{% if label is defined %}
+    <label id="{{ id }}-label" class="event-editor-label" for="{{ id }}"{{ (hideLabel ?? false) ? ' hidden' }}>{{ label }}</label>
+{% endif %}
+<div class="event-editor-picker{{ textOnly ? ' event-editor-picker--text' }}" data-event-picker>
+    <select id="{{ id }}" class="{{ selectClass }}" data-{{ field }}
+        {% if name is defined %}name="{{ name }}"{% endif %}{% if helpId is defined %} aria-describedby="{{ helpId }}"{% endif %}>
+        {% for option in options %}
+            <option value="{{ option.value }}" {{ option.value == value ? 'selected' }}>{{ option.label }}</option>
+        {% endfor %}
+    </select>
+    <button id="{{ id }}-trigger" type="button" class="event-editor-picker-trigger {{ selectClass }}" data-picker-trigger hidden
+        aria-expanded="false" aria-controls="{{ id }}-options" aria-labelledby="{{ id }}-label {{ id }}-current"
+        {% if helpId is defined %}aria-describedby="{{ helpId }}"{% endif %}>
+        {% if not textOnly %}
+            <span class="event-editor-picker-icon" data-picker-current-icon aria-hidden="true"></span>
+        {% endif %}
+        <span id="{{ id }}-current" class="event-editor-picker-name" data-picker-current-label></span>
+        <span class="fas fa-chevron-down event-editor-picker-chevron" aria-hidden="true"></span>
+    </button>
+    <div id="{{ id }}-options" class="event-editor-picker-panel" data-picker-panel hidden>
+        {% if searchable ?? false %}
+            <input type="search" class="{{ inputClass }} event-editor-picker-search" data-picker-search
+                placeholder="{{ 'Search calendars'|t }}" aria-label="{{ 'Search calendars'|t }}" autocomplete="off">
+        {% endif %}
+        <div class="event-editor-picker-results">
+            {% for option in options %}
+                <button type="button" class="event-editor-picker-option" data-picker-option="{{ option.value }}">
+                    {% if not textOnly %}
+                        <span class="event-editor-picker-icon" data-picker-icon aria-hidden="true">
+                            {% if option.color is defined %}
+                                <span class="event-detail-calendar-dot" style="--calendar-color: {{ option.color }};"></span>
+                            {% elseif option.icon is defined %}
+                                {{ icons.schedule(option.icon) }}
+                            {% endif %}
+                        </span>
+                    {% endif %}
+                    <span data-picker-label{% if option.pluralLabel is defined %} data-picker-singular="{{ option.label }}" data-picker-plural="{{ option.pluralLabel }}"{% endif %}>{{ option.label }}</span>
+                    {% if not textOnly %}
+                        <span class="fas fa-check event-editor-picker-check" aria-hidden="true"></span>
+                    {% endif %}
+                </button>
+            {% endfor %}
+            {% if searchable ?? false %}
+                <p class="event-editor-picker-empty" data-picker-empty role="status" hidden>{{ 'No matching calendars.'|t }}</p>
+            {% endif %}
+        </div>
+    </div>
+</div>

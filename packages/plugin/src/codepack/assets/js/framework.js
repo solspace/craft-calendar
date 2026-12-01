@@ -34,15 +34,14 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
-    const select = document.querySelector('[data-framework-select]');
-    if (select) {
-      select.value = framework;
-      select.addEventListener('change', function () {
+    document.querySelectorAll('[data-framework-choice]').forEach(function (choice) {
+      choice.addEventListener('click', function () {
+        if (choice.dataset.frameworkChoice === framework) return;
         const url = new URL(window.location.href);
-        url.searchParams.set('framework', select.value);
+        url.searchParams.set('framework', choice.dataset.frameworkChoice);
         window.location.assign(url);
       });
-    }
+    });
 
     // Make regular links, keyboard activation, and open-in-new-tab retain the
     // chosen framework. Also handles content added later by the mini calendar.

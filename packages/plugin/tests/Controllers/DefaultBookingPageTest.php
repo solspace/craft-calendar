@@ -23,7 +23,10 @@ class DefaultBookingPageTest extends TestCase
 
         try {
             foreach ([true, false] as $canManage) {
-                foreach (['bookings', 'schedule', 'requests', 'invalid'] as $bookingView) {
+                foreach ([
+                    ['all', 'bookings'], ['all', 'schedule'], ['all', 'requests'], ['all', 'spam'], ['all', 'invalid'],
+                    ['events', 'requests'], ['bookings', 'requests'],
+                ] as [$featureMode, $bookingView]) {
                     $request = $this->createMock(Request::class);
                     $request->method('getQueryParam')->with('site')->willReturn('secondary');
                     $request->method('getIsConsoleRequest')->willReturn(true);
@@ -74,18 +77,20 @@ class DefaultBookingPageTest extends TestCase
                         }
                     };
                     $bookings = $this->createMock(BookingsService::class);
-                    $bookings->expects(self::exactly(2))->method('getManageableCalendars')->willReturn($canManage ? [7 => new CalendarModel(['id' => 7, 'type' => CalendarModel::TYPE_SCHEDULING])] : []);
+                    $bookings->expects(self::exactly('events' === $featureMode ? 0 : 2))->method('getManageableCalendars')->willReturn($canManage ? [7 => new CalendarModel(['id' => 7, 'type' => CalendarModel::TYPE_BOOKING])] : []);
                     $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+                    $plugin->edition = Calendar::EDITION_PRO;
                     $plugin->setComponents(['bookings' => $bookings]);
                     Calendar::setInstance($plugin);
-                    $settings = new SettingsModel(['defaultBookingView' => $bookingView, 'bookingPageLabel' => 'Appointments']);
+                    $settings = new SettingsModel(['defaultBookingView' => $bookingView, 'bookingPageLabel' => 'Appointments', 'cpFeatureMode' => $featureMode]);
                     $settings->defaultView = Calendar::VIEW_BOOKINGS;
                     $service = $this->createMock(SettingsService::class);
                     $service->method('getSettingsModel')->willReturn($settings);
                     $plugin->set('settings', $service);
                     $subnav = [];
                     $subnav = include __DIR__.'/../../src/subnav.php';
-                    if ($canManage) {
+                    self::assertSame('bookings' !== $featureMode, isset($subnav['overview'], $subnav['events']));
+                    if ($canManage && 'events' !== $featureMode) {
                         self::assertSame('Appointments', $subnav['bookings']['label']);
                         self::assertSame('calendar/bookings', $subnav['bookings']['url']);
                         self::assertSame('https://example.test/admin/'.$settings->getBookingDefaultPath(), $subnav['bookings']['linkAttributes']['href']);
@@ -95,7 +100,12 @@ class DefaultBookingPageTest extends TestCase
                     $controller = $this->getMockBuilder(SettingsController::class)->disableOriginalConstructor()->onlyMethods(['getSettingsService', 'redirect'])->getMock();
                     $controller->method('getSettingsService')->willReturn($service);
                     $response = $this->createMock(Response::class);
-                    $controller->expects(self::once())->method('redirect')->with('https://example.test/admin/calendar/'.($canManage ? substr($settings->getBookingDefaultPath(), 9) : 'overview').'?site=secondary')->willReturn($response);
+                    $landingPath = match (true) {
+                        $canManage && 'events' !== $featureMode => $settings->getBookingDefaultPath(),
+                        'bookings' === $featureMode => 'calendar/settings/diagnostics',
+                        default => 'calendar/overview',
+                    };
+                    $controller->expects(self::once())->method('redirect')->with('https://example.test/admin/'.$landingPath.'?site=secondary')->willReturn($response);
                     self::assertSame($response, $controller->actionDefaultView());
                 }
             }

@@ -118,7 +118,7 @@ class EventsApiController extends BaseController
             $message = implode(' ', $event->getErrorSummary(true)) ?: Calendar::t('Could not save event');
 
             if ($request->getAcceptsJson()) {
-                return $this->asFailure($message);
+                return $this->asFailure($message, ['errors' => $event->getErrors()]);
             }
 
             \Craft::$app->session->setError($message);
@@ -133,10 +133,18 @@ class EventsApiController extends BaseController
         if ($request->getAcceptsJson()) {
             $transformer = new FullCalTransformer();
 
-            return $this->asJson([
+            $data = [
                 'success' => true,
                 'event' => $transformer->fromElement($event),
-            ]);
+            ];
+
+            if ($request->getBodyParam('redirect')) {
+                $data['redirect'] = $this->getPostedRedirectUrl($event);
+                \Craft::$app->session->setNotice(Calendar::t('Event saved.'));
+                \Craft::$app->session->setFlash('calendar_event_saved', true);
+            }
+
+            return $this->asJson($data);
         }
 
         \Craft::$app->session->setNotice(Calendar::t('Event saved.'));

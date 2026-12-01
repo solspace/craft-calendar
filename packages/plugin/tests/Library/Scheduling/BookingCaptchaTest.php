@@ -6,6 +6,7 @@ use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Library\Scheduling\BookingCaptcha;
+use Solspace\Calendar\Library\SpamProtection\CaptchaResult;
 use Solspace\Calendar\Models\SettingsModel;
 
 /** @coversNothing */
@@ -43,6 +44,67 @@ class BookingCaptchaTest extends TestCase
             $captcha = new BookingCaptcha($client);
             self::assertTrue($captcha->verify($settings, 'valid-token', '192.0.2.1'));
             self::assertStringNotContainsString('private-key', json_encode($captcha->getClientConfig($settings)));
+        }
+    }
+
+    public function testOnlyVerifiedLowScoresQualifyForQuarantine(): void
+    {
+        $settings = $this->settings('recaptcha-v3');
+        $settings->recaptchaAllowedHostnames = 'example.test';
+        $valid = ['success' => true, 'action' => 'calendar_booking', 'hostname' => 'example.test', 'score' => 0.2];
+
+        foreach ([
+            [200, $valid, CaptchaResult::LowScore],
+            [200, ['score' => 0.5] + $valid, CaptchaResult::Passed],
+            [200, ['score' => -0.1] + $valid, CaptchaResult::Rejected],
+            [200, ['action' => 'calendar_event'] + $valid, CaptchaResult::Rejected],
+            [200, ['hostname' => 'another.test'] + $valid, CaptchaResult::Rejected],
+            [200, ['success' => false, 'error-codes' => ['timeout-or-duplicate']] + $valid, CaptchaResult::Rejected],
+            [503, $valid, CaptchaResult::Rejected],
+        ] as [$status, $payload, $expected]) {
+            $client = $this->createMock(ClientInterface::class);
+            $client->method('request')->willReturn(new Response($status, [], json_encode($payload)));
+            self::assertSame($expected, (new BookingCaptcha($client))->assess($settings, 'token'));
+        }
+    }
+
+    public function testAllProvidersDistinguishAnInvalidTokenFromOtherVerificationFailures(): void
+    {
+        foreach ([
+            ['turnstile', CaptchaResult::TurnstileRejected],
+            ['hcaptcha', CaptchaResult::HcaptchaRejected],
+            ['recaptcha', CaptchaResult::RecaptchaRejected],
+            ['recaptcha-v3', CaptchaResult::RecaptchaRejected],
+        ] as [$provider, $rejected]) {
+            foreach ([
+                [['invalid-input-response'], $rejected],
+                [['timeout-or-duplicate'], CaptchaResult::Rejected],
+                [['expired-input-response'], CaptchaResult::Rejected],
+                [['already-seen-response'], CaptchaResult::Rejected],
+                [['internal-error'], CaptchaResult::Rejected],
+                [['invalid-input-response', 'invalid-input-secret'], CaptchaResult::Rejected],
+            ] as [$codes, $expected]) {
+                $client = $this->createMock(ClientInterface::class);
+                $client->method('request')->willReturn(new Response(200, [], json_encode(['success' => false, 'error-codes' => $codes])));
+                $captcha = new BookingCaptcha($client);
+                $assessment = $captcha->assess($this->settings($provider), 'token');
+                self::assertSame($expected, $assessment);
+                self::assertSame($expected === $rejected, $assessment->canQuarantine());
+            }
+        }
+
+        $cloud = new SettingsModel([
+            'captchaProvider' => 'recaptcha',
+            'captchaSiteKey' => 'public-key',
+            'recaptchaVerificationMode' => 'enterprise',
+            'recaptchaProjectId' => 'test-project',
+            'recaptchaApiKey' => 'api-key',
+        ]);
+        foreach (['MALFORMED', 'EXPIRED', 'BROWSER_ERROR', 'KEY_MISMATCH', 'DUPE'] as $reason) {
+            $client = $this->createMock(ClientInterface::class);
+            $client->method('request')->willReturn(new Response(200, [], json_encode(['tokenProperties' => ['valid' => false, 'invalidReason' => $reason]])));
+            $assessment = (new BookingCaptcha($client))->assess($cloud, 'token');
+            self::assertSame('MALFORMED' === $reason ? CaptchaResult::RecaptchaRejected : CaptchaResult::Rejected, $assessment);
         }
     }
 

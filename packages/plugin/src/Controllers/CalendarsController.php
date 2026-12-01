@@ -63,10 +63,14 @@ class CalendarsController extends BaseController
 
         $plugin = Calendar::getInstance();
         $calendarType = \Craft::$app->request->getQueryParam('type', 'all');
-        if (!\in_array($calendarType, ['all', CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_SCHEDULING], true)) {
+        if (!\in_array($calendarType, ['all', CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_BOOKING], true)) {
             $calendarType = 'all';
         }
         $calendars = $this->getCalendarService()->getAllCalendars();
+        if ($plugin->isLite()) {
+            $calendars = array_filter($calendars, static fn (CalendarModel $calendar) => !$calendar->getIsScheduling());
+            $calendarType = 'all';
+        }
         if ('all' !== $calendarType) {
             $calendars = array_filter($calendars, static fn (CalendarModel $calendar) => $calendar->type === $calendarType);
         }
@@ -108,7 +112,11 @@ class CalendarsController extends BaseController
     {
         PermissionHelper::requirePermission(Calendar::PERMISSION_CREATE_CALENDARS);
 
-        $calendar = CalendarModel::create($this->getSettingsService()->getSettingsModel()->getBookingDefaults());
+        $settings = $this->getSettingsService()->getSettingsModel();
+        $calendar = CalendarModel::create($settings->getBookingDefaults());
+        if (!$settings->isCpFeatureEnabled('events', Calendar::getInstance()->isPro())) {
+            $calendar->type = CalendarModel::TYPE_BOOKING;
+        }
 
         $layout = new FieldLayout();
         $layout->type = Event::class;
@@ -131,6 +139,9 @@ class CalendarsController extends BaseController
         }
 
         PermissionHelper::requireCalendarEditPermissions($calendar);
+        if ($calendar->getIsScheduling()) {
+            Calendar::getInstance()->requirePro();
+        }
 
         return $this->renderEditTemplate($calendar, $calendar->name);
     }
@@ -241,6 +252,9 @@ class CalendarsController extends BaseController
             $postedCalendar = $this->getCalendarService()->getCalendarById($postedCalendarId);
             if ($postedCalendar) {
                 PermissionHelper::requireCalendarEditPermissions($postedCalendar);
+                if ($postedCalendar->getIsScheduling()) {
+                    Calendar::getInstance()->requirePro();
+                }
             } else {
                 PermissionHelper::requirePermission(Calendar::PERMISSION_EDIT_CALENDARS);
             }
@@ -254,8 +268,12 @@ class CalendarsController extends BaseController
             $calendar->uid = CraftStringHelper::UUID();
         }
 
+        $type = (string) $request->getBodyParam('type', $calendar->type);
+        if (CalendarModel::TYPE_BOOKING === $type) {
+            Calendar::getInstance()->requirePro();
+        }
         $calendar->name = $request->post('name');
-        $calendar->type = (string) $request->getBodyParam('type', $calendar->type);
+        $calendar->type = $type;
         if ($calendar->getIsScheduling()) {
             $data = (array) $request->getBodyParam('scheduling', []);
             $settings = $calendar->getSchedulingSettings();
@@ -508,6 +526,9 @@ class CalendarsController extends BaseController
 
         PermissionHelper::requirePermission(Calendar::PERMISSION_DELETE_CALENDARS);
         PermissionHelper::requireCalendarEditPermissions($calendar);
+        if ($calendar->getIsScheduling()) {
+            Calendar::getInstance()->requirePro();
+        }
 
         if ($this->getCalendarService()->deleteCalendarById($calendarId)) {
             return $this->asJson(['success' => true]);

@@ -7,6 +7,7 @@ use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\Helpers\DateHelper;
 use Solspace\Calendar\Library\Scheduling\Schedule;
 use Solspace\Calendar\Models\CalendarModel;
+use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Models\SettingsModel;
 use Solspace\Calendar\Twig\Extensions\CalendarGlobalExtension;
 use Twig\Environment;
@@ -21,29 +22,65 @@ class SchedulingTemplateTest extends TestCase
     {
         $twig = new Environment(new ArrayLoader([
             'picker' => file_get_contents(__DIR__.'/../../../src/templates/calendars/_type-picker.twig'),
-            '_includes/forms' => '{% macro errorList(errors) %}{% endmacro %}',
+            '_includes/forms' => <<<'TWIG'
+                {% macro errorList(errors) %}{% endmacro %}
+                {% macro field(config, input) %}
+                    <div id="{{ config.id }}-field" class="field{{ config.first ? ' first' }}" role="{{ config.fieldset ? 'group' }}" aria-labelledby="{{ config.id }}-label">
+                        <div class="heading"><legend id="{{ config.id }}-label">{{ config.label }}</legend></div>
+                        <div class="input">{{ input|raw }}</div>
+                        {% if config.tip %}<p class="notice has-icon">{{ config.tip }}</p>{% endif %}
+                    </div>
+                {% endmacro %}
+                TWIG,
         ]), ['strict_variables' => true]);
+        $twig->addGlobal('craft', ['calendar' => ['pro' => true]]);
         $twig->addFilter(new TwigFilter('t', static fn ($message, $category, $params = []) => strtr($message, array_combine(array_map(static fn ($key) => '{'.$key.'}', array_keys($params)), $params))));
 
         $twig->addFunction(new TwigFunction('iconSvg', static fn ($icon) => '<svg data-icon="'.$icon.'"></svg>', ['is_safe' => ['html']]));
-        foreach ([CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_SCHEDULING] as $type) {
+        foreach ([CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_BOOKING] as $type) {
             foreach ([[null, false], [1, false], [1, true]] as [$id, $locked]) {
                 $calendar = new CalendarModel(['id' => $id, 'type' => $type]);
                 $output = $twig->render('picker', ['calendar' => $calendar, 'calendarTypeLocked' => $locked]);
                 $dom = new \DOMDocument();
                 @$dom->loadHTML($output);
                 $xpath = new \DOMXPath($dom);
+                self::assertSame('Calendar Type', $xpath->query('//*[@id="calendar-type-label"]')->item(0)->textContent);
+                self::assertSame(1, $xpath->query('//*[@role="group"][@aria-labelledby="calendar-type-label"]//input[@type="radio"][@checked]')->length);
                 self::assertSame($locked ? 2 : 0, $xpath->query('//input[@type="radio"][@disabled]')->length);
                 self::assertSame($type, $xpath->query('//input[@type="radio"][@checked]')->item(0)->getAttribute('value'));
                 $hidden = $xpath->query('//input[@type="hidden"][@name="type"]');
                 self::assertSame($locked ? 1 : 0, $hidden->length);
+                $infoTips = $xpath->query('//*[@id="calendar-type-field"]/div[@class="input"]/following-sibling::p[@class="notice has-icon"]');
+                self::assertSame($id ? 1 : 0, $infoTips->length);
                 if ($locked) {
                     self::assertSame($type, $hidden->item(0)->getAttribute('value'));
-                    self::assertStringContainsString('including items in Trash', $output);
+                    self::assertStringContainsString('including items in Trash', $infoTips->item(0)->textContent);
                 } elseif ($id) {
-                    self::assertStringContainsString('while this calendar is empty', $output);
+                    self::assertStringContainsString('while this calendar is empty', $infoTips->item(0)->textContent);
                 }
             }
+        }
+
+        foreach ([
+            [true, ['events'], CalendarModel::TYPE_EVENTS, null, false],
+            [true, ['bookings'], CalendarModel::TYPE_BOOKING, null, false],
+            [true, ['events'], CalendarModel::TYPE_BOOKING, 1, true],
+            [true, ['bookings'], CalendarModel::TYPE_EVENTS, 1, false],
+            [false, ['events', 'bookings'], CalendarModel::TYPE_EVENTS, null, false],
+        ] as [$pro, $features, $type, $id, $locked]) {
+            $output = $twig->render('picker', [
+                'calendar' => new CalendarModel(['id' => $id, 'type' => $type]),
+                'calendarTypeLocked' => $locked,
+                'craft' => ['calendar' => ['pro' => $pro, 'enabledCpFeatures' => $features]],
+            ]);
+            $dom = new \DOMDocument();
+            @$dom->loadHTML($output);
+            $xpath = new \DOMXPath($dom);
+            self::assertSame(0, $xpath->query('//*[@id="calendar-type-field"]')->length);
+            self::assertSame(0, $xpath->query('//input[@type="radio"][@name="type"]')->length);
+            $hidden = $xpath->query('//input[@type="hidden"][@name="type"]');
+            self::assertSame(1, $hidden->length);
+            self::assertSame($type, $hidden->item(0)->getAttribute('value'));
         }
     }
 
@@ -97,7 +134,7 @@ class SchedulingTemplateTest extends TestCase
             foreach (['day', 'week'] as $scheduleView) {
                 foreach ([[7], [7, 8]] as $calendarIds) {
                     $calendarSelection = \count($calendarIds) === 2 ? 'all' : '7';
-                    $calendars = [7 => ['id' => 7, 'name' => 'Meeting room', 'color' => '#2563eb', 'schedulingSettings' => ['timezone' => 'America/Winnipeg', 'increment' => 15, 'duration' => 30]], 8 => ['id' => 8, 'name' => 'Studio', 'color' => '#008a5b', 'schedulingSettings' => ['timezone' => 'Asia/Tokyo', 'increment' => 30, 'duration' => 30]]];
+                    $calendars = [7 => ['id' => 7, 'name' => 'Meeting room', 'color' => '#2563eb', 'schedulingSettings' => new SchedulingSettings(['timezone' => 'America/Winnipeg', 'increment' => 0, 'duration' => 30])], 8 => ['id' => 8, 'name' => 'Studio', 'color' => '#008a5b', 'schedulingSettings' => new SchedulingSettings(['timezone' => 'Asia/Tokyo', 'increment' => 30, 'duration' => 30])]];
                     $columns = array_map(static fn ($id) => ['calendar' => $calendars[$id], 'bookings' => [['booking' => (object) ['id' => $id + 93, 'bookingStatus' => 7 === $id ? 'requested' : 'confirmed', 'customerName' => 'Customer', 'startDate' => new \DateTimeImmutable('2026-10-12T08:30:00-05:00'), 'endDate' => new \DateTimeImmutable('2026-10-12T09:00:00-05:00'), 'cpEditUrl' => 'calendar/bookings/'.($id + 93)], 'minute' => 510, 'length' => 30, 'label' => '8:30am - 9am', 'lane' => 0]], 'lanes' => 1, 'slots' => [480 => [['start' => '2026-10-12T08:00:00-05:00', 'label' => '8am - 8:30am', 'length' => 30]]]], $calendarIds);
                     $variables = [
                         'view' => $view,
@@ -113,7 +150,7 @@ class SchedulingTemplateTest extends TestCase
                         'displayTimezone' => 'America/Winnipeg',
                         'scheduleTimezone' => 'auto', 'automaticTimezone' => 'America/Winnipeg', 'timezoneOptions' => [['value' => 'America/Winnipeg', 'label' => 'Central Time'], ['value' => 'Asia/Tokyo', 'label' => 'Japan Time']],
                         'calendars' => $calendars,
-                        'days' => [['date' => new \DateTimeImmutable('2026-10-12T00:00:00-05:00'), 'columns' => $columns, 'combined' => ['bookings' => array_map(static fn ($column) => $column['bookings'][0] + ['calendar' => $column['calendar'], 'lanes' => 1], $columns), 'overflow' => [], 'slots' => [480 => ['height' => 15, 'options' => array_map(static fn ($column) => $column['slots'][480][0] + ['calendar' => $column['calendar']], $columns)]]]]],
+                        'days' => [['date' => new \DateTimeImmutable('2026-10-12T00:00:00-05:00'), 'columns' => $columns, 'combined' => ['bookings' => array_map(static fn ($column) => $column['bookings'][0] + ['calendar' => $column['calendar'], 'lanes' => 1], $columns), 'overflow' => [], 'slots' => [480 => ['height' => 30, 'options' => array_map(static fn ($column) => $column['slots'][480][0] + ['calendar' => $column['calendar']], $columns)]]]]],
                         'date' => '2026-10-12',
                         'previous' => '2026-10-05',
                         'next' => '2026-10-19',
@@ -148,7 +185,7 @@ class SchedulingTemplateTest extends TestCase
                     self::assertStringContainsString('calendarIds='.$calendarSelection.'&amp;view='.$scheduleView.'&amp;layout='.$scheduleLayout.'&amp;date=2026-10-05', $output);
                     self::assertStringContainsString('calendarIds='.$calendarSelection.'&amp;view='.$scheduleView.'&amp;layout='.$scheduleLayout.'&amp;date=2026-10-19', $output);
                     self::assertStringContainsString('calendar/bookings/new?calendarId=7&amp;start=2026-10-12T08%3A00%3A00-05%3A00', $output);
-                    self::assertStringContainsString('top:384px;--slot-height:24px;height:12px;', $output);
+                    self::assertStringContainsString('top:384px;--slot-height:24px;height:24px;', $output);
                     self::assertStringContainsString('class="booking-hour-label">00:00</div>', $output);
                     self::assertStringContainsString('class="booking-hour-label">23:00</div>', $output);
                     self::assertStringContainsString('class="sel" aria-current="page">Schedule', $output);
@@ -251,36 +288,86 @@ class SchedulingTemplateTest extends TestCase
         $twig = new Environment(new ArrayLoader([
             'scheduling' => $source,
             'calendar/calendars/_weekly-hours' => file_get_contents(__DIR__.'/../../../src/templates/calendars/_weekly-hours.twig'),
-            'calendar/calendars/_booking-rules' => file_get_contents(__DIR__.'/../../../src/templates/calendars/_booking-rules.twig'),
+            'calendar/calendars/_booking-rules' => str_replace(
+                ['{% js %}', '{% endjs %}'],
+                ['{% verbatim %}', '{% endverbatim %}'],
+                file_get_contents(__DIR__.'/../../../src/templates/calendars/_booking-rules.twig'),
+            ),
+            'calendar/calendars/_optional-booking-rule' => file_get_contents(__DIR__.'/../../../src/templates/calendars/_optional-booking-rule.twig'),
+            'calendar/calendars/_booking-rules-preview' => file_get_contents(__DIR__.'/../../../src/templates/calendars/_booking-rules-preview.twig'),
             '_includes/forms' => <<<'TWIG'
-                {% macro selectField(config) %}<timezone>{{ config.options|json_encode|raw }}</timezone>{% endmacro %}
+                {% macro selectizeField(config) %}<timezone data-search="{{ config.selectizeOptions.searchField|join(',') }}">{{ config.options|json_encode|raw }}</timezone>{% endmacro %}
                 {% macro errorList(errors) %}{% endmacro %}
                 {% macro editableTableField(config) %}{% endmacro %}
-                {% macro textField(config) %}{% endmacro %}
+                {% macro textField(config) %}<input type="{{ config.type }}" name="{{ config.name }}" value="{{ config.value }}" min="{{ config.min|default(0) }}" data-unit="{{ config.suffix|default('') }}" max="{{ config.max|default('') }}"{% for name, value in config.inputAttributes.data|default([]) %} data-{{ name }}="{{ value }}"{% endfor %}>{% endmacro %}
+                {% macro field(config, template) %}
+                    {% include template|slice(9) with config|merge({labelledBy: config.id ~ '-label', describedBy: config.id ~ '-instructions'}) only %}
+                {% endmacro %}
+                {% macro lightswitch(config) %}<button aria-controls="{{ config.containerAttributes.aria.controls }}" aria-checked="{{ config.on ? 'true' : 'false' }}"></button>{% endmacro %}
+                {% macro text(config) %}<input type="number" name="{{ config.name }}" value="{{ config.value }}" min="{{ config.min }}" max="{{ config.max|default('') }}"{% for name, value in config.inputAttributes.data|default([]) %} data-{{ name }}="{{ value }}"{% endfor %}>{% endmacro %}
                 {% macro lightswitchField(config) %}{% endmacro %}
                 {% macro dateField(config) %}{% endmacro %}
                 TWIG,
         ]), ['strict_variables' => true]);
         $twig->addFilter(new TwigFilter('t', static fn ($message, $category, $params = []) => strtr($message, array_combine(array_map(static fn ($key) => '{'.$key.'}', array_keys($params)), $params))));
 
-        foreach ([CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_SCHEDULING] as $type) {
+        $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => '/admin/'.$path));
+
+        foreach ([CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_BOOKING] as $type) {
             $calendar = new CalendarModel(['id' => 1, 'type' => $type]);
+            $scheduling = $calendar->getSchedulingSettings();
+            $scheduling->duration = CalendarModel::TYPE_BOOKING === $type ? 35 : 30;
+            $scheduling->increment = CalendarModel::TYPE_BOOKING === $type ? 0 : 15;
+            $scheduling->buffer = CalendarModel::TYPE_BOOKING === $type ? 15 : 0;
+            $scheduling->minimumNotice = CalendarModel::TYPE_BOOKING === $type ? 4 : 0;
             $output = $twig->render('scheduling', [
                 'calendar' => $calendar,
-                'scheduling' => $calendar->getSchedulingSettings(),
+                'scheduling' => $scheduling,
                 'schedulingDates' => ['availableFrom' => null, 'availableUntil' => null],
                 'schedulingHours' => [],
                 'schedulingExceptions' => [],
                 'timezoneOptions' => $options,
+                'currentUser' => null,
                 'craft' => ['app' => ['timeZone' => 'America/Winnipeg']],
             ]);
 
-            self::assertSame(1, preg_match('/<timezone>(.*?)<\/timezone>/s', $output, $matches));
+            self::assertSame(1, preg_match('/<timezone data-search="text,value">(.*?)<\/timezone>/s', $output, $matches));
             $rendered = json_decode($matches[1], true, 512, \JSON_THROW_ON_ERROR);
             $expected = $options;
             unset($expected[DateHelper::FLOATING_TIMEZONE]);
             self::assertSame($expected, $rendered);
             self::assertContains('America/Winnipeg', array_column($rendered, 'value'));
+            $dom = new \DOMDocument();
+            @$dom->loadHTML($output);
+            $xpath = new \DOMXPath($dom);
+            foreach ([
+                'duration' => ['Booking Duration', 'minutes', '1440'],
+                'increment' => ['Start Time Spacing', 'minutes', '1440'],
+                'buffer' => ['Gap After Bookings', 'minutes', '1440'],
+                'minimumNotice' => ['Minimum Notice', 'hours', '8760'],
+                'maximumAdvance' => ['Advance Booking Window', 'days', '730'],
+            ] as $key => [$label, $unit, $max]) {
+                $input = $xpath->query('//input[@data-booking-rule="'.$key.'"]')->item(0);
+                self::assertSame($label, $input->getAttribute('data-rule-label'));
+                self::assertSame($unit, $input->getAttribute('data-rule-unit'));
+                self::assertSame($max, $input->getAttribute('max'));
+            }
+            foreach (['duration' => $scheduling->duration, 'increment' => $scheduling->increment] as $key => $value) {
+                $field = $xpath->query('//input[@name="scheduling['.$key.']"][@type="number"]')->item(0);
+                self::assertSame((string) $value, $field->getAttribute('value'));
+                self::assertSame(0 === $value ? '0' : '1', $field->getAttribute('min'));
+                self::assertSame('minutes', $field->getAttribute('data-unit'));
+            }
+            foreach (['buffer' => $scheduling->buffer, 'minimumNotice' => $scheduling->minimumNotice] as $key => $value) {
+                $amountId = 'calendar-rule-'.$key.'-amount';
+                $toggle = $xpath->query('//button[@aria-controls="'.$amountId.'"]')->item(0);
+                $amount = $xpath->query('//*[@id="'.$amountId.'"]')->item(0);
+                $input = $xpath->query('.//input[@name="scheduling['.$key.']"]', $amount)->item(0);
+                self::assertSame($value > 0 ? 'true' : 'false', $toggle->getAttribute('aria-checked'));
+                self::assertSame(0 === $value, $amount->hasAttribute('hidden'));
+                self::assertSame((string) $value, $input->getAttribute('value'));
+                self::assertSame($value > 0 ? '1' : '0', $input->getAttribute('min'));
+            }
         }
     }
 }

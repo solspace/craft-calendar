@@ -275,7 +275,7 @@
         form.querySelector("[data-exceptions]").hidden = !repeats;
         form.querySelector("[data-count-field]").hidden = recurrence.repeatEnd.value !== "AFTER";
         form.querySelector("[data-until-field]").hidden = recurrence.repeatEnd.value !== "ON_DATE";
-        customRule.querySelectorAll("input, select").forEach((field) => {
+        customRule.querySelectorAll("input, select, [data-picker-trigger]").forEach((field) => {
             field.disabled = customRule.hidden;
         });
         if (!customRule.hidden) updateCustomRuleVisibility();
@@ -284,7 +284,7 @@
 
         if (complexRuleLocked) {
             form.querySelector("[data-complex-rule-warning]").hidden = false;
-            form.querySelectorAll(".event-editor-card input, .event-editor-card select, .event-editor-card button").forEach((field) => {
+            form.querySelectorAll("[data-event-schedule] :is(input, select, button)").forEach((field) => {
                 field.disabled = true;
             });
         }
@@ -485,6 +485,112 @@
         renderLists();
     }
 
+    function initEventPicker(picker) {
+        const select = picker.querySelector("select");
+        const trigger = picker.querySelector("[data-picker-trigger]");
+        const panel = picker.querySelector("[data-picker-panel]");
+        const search = picker.querySelector("[data-picker-search]");
+        const interval = select === recurrence?.frequency ? recurrence.interval : null;
+        const empty = picker.querySelector("[data-picker-empty]");
+        const label = picker.querySelector("[data-picker-current-label]");
+        const icon = picker.querySelector("[data-picker-current-icon]");
+        const options = [...picker.querySelectorAll("[data-picker-option]")];
+        const labelText = (option) => option.querySelector("[data-picker-label]").textContent;
+        const visibleOptions = () => options.filter((option) => !option.hidden && !option.disabled);
+
+        function updateSelection() {
+            if (interval) {
+                const plural = Number(interval.value) > 1;
+                for (const optionLabel of picker.querySelectorAll("[data-picker-plural]")) {
+                    optionLabel.textContent = plural ? optionLabel.dataset.pickerPlural : optionLabel.dataset.pickerSingular;
+                }
+            }
+            const selected = options.find((option) => option.dataset.pickerOption === select.value);
+            for (const option of options) {
+                if (option === selected) option.setAttribute("aria-current", "true");
+                else option.removeAttribute("aria-current");
+            }
+            label.textContent = selected ? labelText(selected) : "";
+            if (icon) {
+                const selectedIcon = selected?.querySelector("[data-picker-icon]")?.firstElementChild;
+                icon.replaceChildren();
+                if (selectedIcon) icon.append(selectedIcon.cloneNode(true));
+            }
+            trigger.disabled = select.disabled;
+        }
+
+        function filterOptions() {
+            const query = search.value.trim().toLocaleLowerCase();
+            for (const option of options) {
+                option.hidden = !labelText(option).toLocaleLowerCase().includes(query);
+            }
+            empty.hidden = visibleOptions().length > 0;
+        }
+
+        function setOpen(open, returnFocus = false) {
+            trigger.setAttribute("aria-expanded", String(open));
+            panel.hidden = !open;
+            if (open) {
+                (search ?? options.find((option) => option.dataset.pickerOption === select.value) ?? options[0]).focus();
+            } else {
+                if (search) {
+                    search.value = "";
+                    filterOptions();
+                }
+                if (returnFocus) trigger.focus();
+            }
+        }
+
+        trigger.addEventListener("click", () => setOpen(panel.hidden));
+        select.addEventListener("change", updateSelection);
+        interval?.addEventListener("input", updateSelection);
+        interval?.addEventListener("change", updateSelection);
+        search?.addEventListener("input", filterOptions);
+        for (const option of options) {
+            option.addEventListener("click", () => {
+                const value = option.dataset.pickerOption;
+                setOpen(false, true);
+                if (select.value === value) return;
+                select.value = value;
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+        }
+        document.addEventListener("click", (event) => {
+            if (!panel.hidden && !picker.contains(event.target)) setOpen(false);
+        });
+        picker.addEventListener("focusout", (event) => {
+            if (!panel.hidden && event.relatedTarget && !picker.contains(event.relatedTarget)) setOpen(false);
+        });
+        picker.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !panel.hidden) {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false, true);
+            } else if (event.key === "Enter" && search && event.target === search) {
+                event.preventDefault();
+                visibleOptions()[0]?.click();
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                if (panel.hidden) {
+                    setOpen(true);
+                    return;
+                }
+                const visible = visibleOptions();
+                if (!visible.length) return;
+                const current = visible.indexOf(document.activeElement);
+                const next = event.key === "ArrowDown"
+                    ? (current + 1) % visible.length
+                    : (current <= 0 ? visible.length - 1 : current - 1);
+                visible[next]?.focus();
+            }
+        });
+
+        updateSelection();
+        form.querySelector(`label[for="${select.id}"]`).htmlFor = trigger.id;
+        select.hidden = true;
+        trigger.hidden = false;
+    }
+
     const calendarSelector = form.querySelector("[data-calendar-selector]");
     calendarSelector?.addEventListener("change", () => {
         const url = new URL(window.location.href);
@@ -534,7 +640,7 @@
         field.addEventListener("input", () => fields.endDate.setCustomValidity(""));
     });
     form.querySelectorAll("input, select").forEach((field) => {
-        if (!field.matches("[data-calendar-selector], [data-all-day]")) {
+        if (!field.matches("[data-calendar-selector], [data-all-day], [data-picker-search]")) {
             field.addEventListener("change", () => {
                 if (field.matches("[data-start-date], [data-start-time]")) fixedDatesDirty = true;
                 if (field.matches("[data-start-date], [data-start-time]")) {
@@ -609,16 +715,129 @@
         });
     }
 
-    form.addEventListener("submit", (event) => {
-        synchronize();
-        if (fields.end.value <= fields.start.value) {
-            event.preventDefault();
-            fields.endDate.setCustomValidity(config.labels.endMustBeAfterStart);
-            fields.endDate.reportValidity();
-        } else {
-            fields.endDate.setCustomValidity("");
+    const feedback = form.querySelector("[data-event-feedback]");
+    const submit = form.querySelector('button[type="submit"]');
+    const fieldErrors = new Map();
+    let errorId = 0;
+    let submitting = false;
+    form.noValidate = true;
+
+    function clearFieldError(field) {
+        const error = fieldErrors.get(field);
+        if (!error) return;
+        error.message.remove();
+        error.control.removeAttribute("aria-invalid");
+        if (error.describedBy) error.control.setAttribute("aria-describedby", error.describedBy);
+        else error.control.removeAttribute("aria-describedby");
+        fieldErrors.delete(field);
+    }
+
+    function markField(field, text) {
+        const picker = field.closest("[data-event-picker]");
+        const control = picker?.querySelector("[data-picker-trigger]:not([hidden])") ?? field;
+        if (control.matches(":disabled") || !control.getClientRects().length) return false;
+        const message = document.createElement("span");
+        message.className = "event-editor-field-error";
+        message.id = "event-field-error-" + ++errorId;
+        message.textContent = text;
+        const describedBy = control.getAttribute("aria-describedby");
+        control.setAttribute("aria-invalid", "true");
+        control.setAttribute("aria-describedby", [describedBy, message.id].filter(Boolean).join(" "));
+        (picker ?? field).after(message);
+        fieldErrors.set(field, { control, message, describedBy });
+        return true;
+    }
+
+    function showFailure(text) {
+        feedback.textContent = text;
+        feedback.hidden = false;
+        feedback.focus();
+    }
+
+    function showServerErrors(payload) {
+        const controls = {
+            start: fields.startDate,
+            startDate: fields.startDate,
+            end: fields.endDate,
+            endDate: fields.endDate,
+            until: recurrence?.untilDate,
+            repeatType: recurrence?.repeatType,
+            repeatEndType: recurrence?.repeatEnd,
+            rrule: recurrence?.repeatType,
+        };
+        const remaining = [];
+        for (const [name, errors] of Object.entries(payload.errors ?? {})) {
+            const field = Object.hasOwn(controls, name) ? controls[name]
+                : form.elements.namedItem(name) ?? form.elements.namedItem("fields[" + name.replace(/^field:/, "") + "]");
+            const message = Array.isArray(errors) ? errors.join(" ") : String(errors);
+            if (!(field instanceof HTMLElement) || !markField(field, message)) remaining.push(message);
         }
-    });
+        if (remaining.length || !fieldErrors.size) showFailure(remaining.join(" ") || payload.message || config.labels.saveFailed);
+        else fieldErrors.values().next().value.control.focus();
+    }
+
+    for (const name of ["input", "change"]) {
+        form.addEventListener(name, (event) => clearFieldError(event.target));
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (submitting) return;
+        fieldErrors.forEach((_, field) => clearFieldError(field));
+        feedback.hidden = true;
+        synchronize();
+
+        for (const field of form.elements) {
+            if (field.willValidate && !field.validity.valid) markField(field, field.validationMessage);
+        }
+        if (!fieldErrors.size && fields.end.value <= fields.start.value) {
+            markField(fields.endDate, config.labels.endMustBeAfterStart);
+            if (!fieldErrors.size) {
+                showFailure(config.labels.endMustBeAfterStart);
+                return;
+            }
+        }
+        if (fieldErrors.size) {
+            fieldErrors.values().next().value.control.focus();
+            return;
+        }
+
+        submitting = true;
+        submit.disabled = true;
+        form.setAttribute("aria-busy", "true");
+        const captchaRoot = form.querySelector("[data-calendar-captcha]");
+        const captcha = captchaRoot?.calendarCaptcha;
+        let redirecting = false;
+        try {
+            if (captchaRoot && (!captcha || !await captcha.prepare())) {
+                showFailure(captchaRoot.querySelector(".calendar-captcha-message")?.textContent || config.labels.checkSpamProtection);
+                return;
+            }
+            const response = await fetch(form.getAttribute("action") || window.location.href, {
+                method: "POST",
+                body: new FormData(form),
+                headers: { Accept: "application/json" },
+                credentials: "same-origin",
+            });
+            const payload = await response.json();
+            if (response.ok && payload.success && payload.redirect) {
+                window.location.assign(payload.redirect);
+                redirecting = true;
+            } else {
+                captcha?.reset();
+                showServerErrors(payload);
+            }
+        } catch (_) {
+            captcha?.reset();
+            showFailure(config.labels.saveFailed);
+        } finally {
+            if (!redirecting) {
+                submitting = false;
+                submit.disabled = false;
+                form.removeAttribute("aria-busy");
+            }
+        }
+    }, true);
 
     hydrateRecurrence();
     if (fields.allDay.checked && fields.startDate.value && fields.endDate.value <= fields.startDate.value && !config.scheduleLocked) {
@@ -629,4 +848,5 @@
         endDirty = true;
     }
     synchronize();
+    form.querySelectorAll("[data-event-picker]").forEach(initEventPicker);
 })();

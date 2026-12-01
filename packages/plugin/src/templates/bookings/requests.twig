@@ -14,13 +14,12 @@
             {value: 'available', label: 'Available'|t('calendar'), icon: 'check', color: 'var(--success-color,#27833e)'},
             {value: 'unavailable', label: 'Needs attention'|t('calendar'), icon: 'alert', color: 'var(--warning-color,#b45309)'},
         ],
-        selectizeOptions: {dropdownClass: 'selectize-dropdown request-availability-dropdown', searchField: [], extraPlugins: false},
+        selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown request-availability-dropdown', searchField: [], extraPlugins: false},
         inputAttributes: {aria: {label: 'Availability'|t('calendar')}},
     }) }}
     <div class="texticon request-search"><span class="texticon-icon search icon" aria-hidden="true"></span>{{ forms.text({type: 'search', name: 'search', value: search, placeholder: 'Search name or email'|t('calendar'), inputAttributes: {aria: {label: 'Search name or email'|t('calendar')}}}) }}</div>
     <input type="hidden" name="sort" value="{{ sort }}">
     <span class="spinner hidden" aria-hidden="true"></span>
-    <a class="btn" data-request-clear href="{{ cpUrl('calendar/bookings/requests') }}">{{ 'Clear'|t('app') }}</a>
 </form>
 {% endblock %}
 {% block main %}<div class="content-grid__main"><div id="content">{{ block('content') }}</div></div>{% endblock %}

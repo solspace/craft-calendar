@@ -22,7 +22,7 @@ class CalendarModel extends Model implements \JsonSerializable
     public const COLOR_LIGHTEN_MULTIPLIER = 0.2;
     public const COLOR_DARKEN_MULTIPLIER = -0.2;
     public const TYPE_EVENTS = 'events';
-    public const TYPE_SCHEDULING = 'scheduling';
+    public const TYPE_BOOKING = 'booking';
 
     public string $type = self::TYPE_EVENTS;
     public array $scheduling = [];
@@ -76,7 +76,7 @@ class CalendarModel extends Model implements \JsonSerializable
 
     public function getIsScheduling(): bool
     {
-        return self::TYPE_SCHEDULING === $this->type;
+        return self::TYPE_BOOKING === $this->type;
     }
 
     public function getSchedulingSettings(): SchedulingSettings
@@ -86,7 +86,7 @@ class CalendarModel extends Model implements \JsonSerializable
 
     public static function typeOptions(): array
     {
-        return [self::TYPE_EVENTS => Calendar::t('Events'), self::TYPE_SCHEDULING => Calendar::t('Scheduling')];
+        return [self::TYPE_EVENTS => Calendar::t('Events'), self::TYPE_BOOKING => Calendar::t('Bookings')];
     }
 
     public function validateScheduling(): void

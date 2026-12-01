@@ -80,10 +80,14 @@
                 };
                 const timeout = setTimeout(() => finish(), 20000);
                 const ready = () => {
+                    const resolveApi = () => {
+                        const api = getApi();
+                        finish(typeof api?.[score ? 'execute' : 'render'] === 'function' ? api : undefined);
+                    };
                     const api = getApi();
-                    if (typeof api?.[score ? 'execute' : 'render'] !== 'function') { finish(); return; }
-                    if (google && typeof api.ready === 'function') api.ready(() => finish(api));
-                    else finish(api);
+                    // Google's loader exposes ready() before the rest of its API is available.
+                    if (google && typeof api?.ready === 'function') api.ready(resolveApi);
+                    else resolveApi();
                 };
                 if (!score && typeof getApi()?.render === 'function') { ready(); return; }
                 if (score && google) script.onload = ready;

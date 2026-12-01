@@ -283,8 +283,14 @@ class CalendarsService extends Component
     public function saveCalendar(CalendarModel $calendar, bool $runValidation = true): bool
     {
         $isNew = !$calendar->id;
+        if ($calendar->getIsScheduling()) {
+            Calendar::getInstance()->requirePro();
+        }
         if (!$isNew) {
             $oldType = (new Query())->select('type')->from(CalendarRecord::TABLE)->where(['id' => $calendar->id])->scalar();
+            if (CalendarModel::TYPE_BOOKING === $oldType) {
+                Calendar::getInstance()->requirePro();
+            }
             if ($oldType !== $calendar->type && $this->hasCalendarContent($calendar->id)) {
                 $calendar->addError('type', Calendar::t('The calendar type cannot be changed while events or bookings exist.'));
 

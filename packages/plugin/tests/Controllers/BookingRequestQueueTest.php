@@ -23,7 +23,7 @@ class BookingRequestQueueTest extends TestCase
         try {
             \Craft::$app = (object) ['loadedModules' => []];
             $service = $this->createMock(BookingsService::class);
-            $service->method('getManageableCalendars')->willReturn([7 => new CalendarModel(['id' => 7, 'type' => 'scheduling'])]);
+            $service->method('getManageableCalendars')->willReturn([7 => new CalendarModel(['id' => 7, 'type' => 'booking'])]);
             $service->expects(self::never())->method('unavailableRequestIds');
             $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
             $plugin->setComponents(['bookings' => $service]);

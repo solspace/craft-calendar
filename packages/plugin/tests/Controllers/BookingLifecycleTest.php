@@ -90,7 +90,7 @@ class BookingLifecycleTest extends TestCase
         $this->booking = $this->getMockBuilder(Booking::class)->disableOriginalConstructor()->onlyMethods(['getCalendar'])->getMock();
         $this->booking->id = 12;
         $this->booking->customerName = 'Customer';
-        $this->booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 7, 'type' => CalendarModel::TYPE_SCHEDULING]));
+        $this->booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 7, 'type' => CalendarModel::TYPE_BOOKING]));
         $this->controller = $this->getMockBuilder(BookingsController::class)->disableOriginalConstructor()->onlyMethods(['asJson'])->getMock();
         $this->controller->request = $this->request;
         $this->controller->method('asJson')->willReturnCallback(static function ($data) {

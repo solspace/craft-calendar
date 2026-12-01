@@ -1,0 +1,4 @@
+{% set options = options|map(choice => choice|merge({
+    icon: include('calendar/spam-protection/_choice-icon', {value: choice.value}, with_context: false),
+})) %}
+{% include 'calendar/_components/_choice-cards' %}

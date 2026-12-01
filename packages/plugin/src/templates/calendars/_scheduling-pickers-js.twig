@@ -1,0 +1,53 @@
+    Garnish.$doc.ready(() => {
+        $('#scheduling-hours, #scheduling-exceptions').each(function() {
+            const $table = $(this);
+            const editableTable = $table.data('editable-table');
+            if (!editableTable) {
+                return;
+            }
+
+            const isException = this.id === 'scheduling-exceptions';
+            const icons = {{ {
+                closed: iconSvg('circle-xmark'),
+                hours: iconSvg('calendar-clock'),
+                block: iconSvg('ban'),
+            }|json_encode|raw }};
+            const render = (option, escape) => isException
+                ? `<span class="calendar-exception-choice"><span class="calendar-exception-icon" aria-hidden="true">${icons[option.value] ?? ''}</span><span>${escape(option.text)}</span></span>`
+                : escape(option.text);
+
+            function initialize($rows) {
+                $rows.find('.select-cell select').each(function() {
+                    const select = this;
+                    $(select).closest('.select').addClass('selectize');
+                    $(select).selectize({
+                        dropdownParent: 'body',
+                        dropdownClass: 'selectize-dropdown calendar-choice-dropdown calendar-scheduling-dropdown',
+                        plugins: ['auto_position', 'selectize-plugin-a11y'],
+                        searchField: [],
+                        selectOnTab: false,
+                        render: {
+                            option: (option, escape) => `<div class="option" role="option">${render(option, escape)}</div>`,
+                            item: (option, escape) => `<div class="item">${render(option, escape)}</div>`,
+                        },
+                        onInitialize() {
+                            const labelledBy = select.getAttribute('aria-labelledby');
+                            if (labelledBy) {
+                                this.$control_input.attr('aria-labelledby', labelledBy);
+                            } else {
+                                this.$control_input.attr('aria-label', Craft.t('calendar', isException ? 'Exception' : 'Weekday'));
+                            }
+                        },
+                    });
+                });
+            }
+
+            initialize($table.find('tbody tr'));
+            editableTable.on('addRow', ({$tr}) => initialize($tr));
+            editableTable.on('deleteRow', ({$tr}) => {
+                $tr.find('.select-cell select').each(function() {
+                    this.selectize?.destroy();
+                });
+            });
+        });
+    });

@@ -48,6 +48,10 @@ class SchedulingSettingsTest extends TestCase
         $settings = new SchedulingSettings();
         self::assertTrue($settings->validate());
         $settings->increment = 0;
+        self::assertTrue($settings->validate());
+        self::assertSame($settings->duration, $settings->getEffectiveIncrement());
+
+        $settings->increment = -1;
         $settings->maximumAdvance = 0;
         $settings->timezone = 'floating';
         self::assertFalse($settings->validate());
@@ -61,36 +65,64 @@ class SchedulingSettingsTest extends TestCase
         $calendar = new CalendarModel();
         self::assertSame(CalendarModel::TYPE_EVENTS, $calendar->type);
         self::assertFalse($calendar->getIsScheduling());
-        $calendar->type = CalendarModel::TYPE_SCHEDULING;
+        $calendar->type = CalendarModel::TYPE_BOOKING;
         self::assertTrue($calendar->getIsScheduling());
     }
 
     public function testBookingPermissionsAreSeparateFromEventPermissions(): void
     {
-        $calendar = new CalendarModel(['type' => CalendarModel::TYPE_SCHEDULING, 'uid' => 'resource-1']);
-        $user = $this->getMockBuilder(User::class)->disableOriginalConstructor()->onlyMethods(['can'])->getMock();
-        $user->admin = false;
-        $user->method('can')->willReturnCallback(static fn ($permission) => Calendar::PERMISSION_EVENTS_FOR_ALL === $permission);
-        self::assertFalse((new BookingsService())->canManage($calendar, $user));
+        $previousApp = \Craft::$app;
+        $previous = Calendar::getInstance();
+        \Craft::$app ??= new class {
+            public array $loadedModules = [];
+        };
+        $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+        $plugin->edition = Calendar::EDITION_PRO;
+        Calendar::setInstance($plugin);
+
+        try {
+            $calendar = new CalendarModel(['type' => CalendarModel::TYPE_BOOKING, 'uid' => 'resource-1']);
+            $user = $this->getMockBuilder(User::class)->disableOriginalConstructor()->onlyMethods(['can'])->getMock();
+            $user->admin = false;
+            $user->method('can')->willReturnCallback(static fn ($permission) => Calendar::PERMISSION_EVENTS_FOR_ALL === $permission);
+            self::assertFalse((new BookingsService())->canManage($calendar, $user));
+        } finally {
+            Calendar::setInstance($previous);
+            \Craft::$app = $previousApp;
+        }
     }
 
     public function testNativeEventSaveCannotBypassSchedulingGuard(): void
     {
         $event = $this->getMockBuilder(Event::class)->disableOriginalConstructor()->onlyMethods(['getCalendar'])->getMock();
-        $event->method('getCalendar')->willReturn(new CalendarModel(['type' => CalendarModel::TYPE_SCHEDULING]));
+        $event->method('getCalendar')->willReturn(new CalendarModel(['type' => CalendarModel::TYPE_BOOKING]));
         self::assertFalse($event->beforeSave(true));
         self::assertTrue($event->hasErrors('calendarId'));
     }
 
     public function testResourcePermissionDoesNotGrantOtherResources(): void
     {
-        $user = $this->getMockBuilder(User::class)->disableOriginalConstructor()->onlyMethods(['can'])->getMock();
-        $user->admin = false;
-        $user->method('can')->willReturnCallback(static fn ($permission) => Calendar::PERMISSION_BOOKINGS_INDIVIDUAL.':resource-1' === $permission);
-        $service = new BookingsService();
-        self::assertTrue($service->canManage(new CalendarModel(['type' => CalendarModel::TYPE_SCHEDULING, 'uid' => 'resource-1']), $user));
-        self::assertFalse($service->canManage(new CalendarModel(['type' => CalendarModel::TYPE_SCHEDULING, 'uid' => 'resource-2']), $user));
-        self::assertFalse($service->canManage(new CalendarModel(['type' => CalendarModel::TYPE_EVENTS, 'uid' => 'resource-1']), $user));
+        $previousApp = \Craft::$app;
+        $previous = Calendar::getInstance();
+        \Craft::$app ??= new class {
+            public array $loadedModules = [];
+        };
+        $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+        $plugin->edition = Calendar::EDITION_PRO;
+        Calendar::setInstance($plugin);
+
+        try {
+            $user = $this->getMockBuilder(User::class)->disableOriginalConstructor()->onlyMethods(['can'])->getMock();
+            $user->admin = false;
+            $user->method('can')->willReturnCallback(static fn ($permission) => Calendar::PERMISSION_BOOKINGS_INDIVIDUAL.':resource-1' === $permission);
+            $service = new BookingsService();
+            self::assertTrue($service->canManage(new CalendarModel(['type' => CalendarModel::TYPE_BOOKING, 'uid' => 'resource-1']), $user));
+            self::assertFalse($service->canManage(new CalendarModel(['type' => CalendarModel::TYPE_BOOKING, 'uid' => 'resource-2']), $user));
+            self::assertFalse($service->canManage(new CalendarModel(['type' => CalendarModel::TYPE_EVENTS, 'uid' => 'resource-1']), $user));
+        } finally {
+            Calendar::setInstance($previous);
+            \Craft::$app = $previousApp;
+        }
     }
 
     public function testBookingInsertIncludesAllRequiredColumnsAndUtcDates(): void

@@ -5,6 +5,11 @@ namespace Solspace\Calendar\Library\Scheduling;
 /** Availability is calculated in local wall time; saved booking times are UTC. */
 class Availability
 {
+    public static function effectiveIncrement(int $increment, int $duration): int
+    {
+        return max(1, 0 === $increment ? $duration : $increment);
+    }
+
     public static function configurationErrors(array $settings): array
     {
         $errors = [];
@@ -38,6 +43,11 @@ class Availability
     }
 
     /** @return array<array{start: string, end: string, label: string, available?: bool}> */
+    public static function effectiveBuffer(array $settings): int
+    {
+        return $settings['allowOverlap'] ? 0 : max(0, (int) $settings['buffer']);
+    }
+
     public static function slots(array $settings, string $date, array $busy = [], ?\DateTimeImmutable $now = null, bool $public = true, bool $firstOnly = false, ?\DateTimeImmutable $notBefore = null, bool $includeBooked = false): array
     {
         // Occupied slots are only exposed to the permission-checked staff picker.
@@ -73,9 +83,9 @@ class Availability
         $slots = [];
         $blocks = self::intervals($blocks);
         $busy = $settings['allowOverlap'] ? [] : self::intervals($busy);
-        $increment = max(1, (int) $settings['increment']) * 60;
+        $increment = self::effectiveIncrement((int) $settings['increment'], (int) $settings['duration']) * 60;
         $duration = max(1, (int) $settings['duration']) * 60;
-        $buffer = max(0, (int) $settings['buffer']) * 60;
+        $buffer = self::effectiveBuffer($settings) * 60;
         $earliest = $now->getTimestamp() + (int) $settings['minimumNotice'] * 3600;
         if ($notBefore) {
             $earliest = $public ? max($earliest, $notBefore->getTimestamp()) : $notBefore->getTimestamp();
@@ -113,7 +123,7 @@ class Availability
         return array_values($firstOnly ? \array_slice($slots, 0, 1, true) : $slots);
     }
 
-    /** Both availability date bounds are inclusive, in the scheduling calendar's timezone. */
+    /** Both availability date bounds are inclusive, in the booking calendar's timezone. */
     public static function dateIsAvailable(array $settings, string $date): bool
     {
         return ($settings['active'] ?? true) && self::validDate($date)

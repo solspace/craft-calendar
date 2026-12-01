@@ -29,18 +29,18 @@
                 {% set dateBoundsHelper = now.diff(month.nextDate)|date('%r%a') %}
                 <h1 class="visually-hidden">Month of {{ month.date.format('F Y') }}</h1>
 
-                <div class="row align-items-center g-2 mb-3">
-                    <div class="col-6 col-md-3 order-1 order-md-0">
+                <div class="calendar-period-header">
+                    <div class="calendar-period-previous">
                         {% if dateBoundsHelper > -365 %}
-                            <a class="btn btn-outline-secondary btn-sm"
+                            <a class="btn btn-outline-secondary btn-sm calendar-period-nav"
                                 href="{{ siteUrl }}demo/month/{{ segment3 == "calendar" ? "calendar/"~segment4~"/" }}{{ month.previousDate.format('Y/m') }}">
                                 <span class="fas fa-arrow-left" aria-hidden="true"></span> {{ month.previousDate.format('F') }}
                             </a>
                         {% endif %}
                     </div>
 
-                    <div class="col-12 col-md-6 order-0 text-center">
-                        <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">
+                    <div class="calendar-period-heading">
+                        <div class="calendar-period-heading-content">
                             {% include "demo/bootstrap/layouts/_month_heading" with {month: month, calendarHandle: calendarHandle} only %}
                             <span class="badge rounded-pill bg-body-tertiary border text-body-secondary fw-normal fs-6">
                                 {{ occurrenceCount }} event{{ occurrenceCount > 1 or occurrenceCount == 0 ? "s" }}
@@ -49,9 +49,9 @@
                         </div>
                     </div>
 
-                    <div class="col-6 col-md-3 order-2 text-end">
+                    <div class="calendar-period-next">
                         {% if dateBoundsHelper < 365 %}
-                            <a class="btn btn-outline-secondary btn-sm"
+                            <a class="btn btn-outline-secondary btn-sm calendar-period-nav"
                                 href="{{ siteUrl }}demo/month/{{ segment3 == "calendar" ? "calendar/"~segment4~"/" }}{{ month.nextDate.format('Y/m') }}">
                                 {{ month.nextDate.format('F') }} <span class="fas fa-arrow-right" aria-hidden="true"></span>
                             </a>

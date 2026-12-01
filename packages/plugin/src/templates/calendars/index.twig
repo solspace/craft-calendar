@@ -5,22 +5,24 @@
 {% set title = "Calendars"|t('calendar') %}
 
 {% block toolbar %}
-    <form id="calendar-index-filters" class="calendar-index-toolbar" method="get" action="{{ cpUrl('calendar/calendars') }}">
-        <input type="hidden" name="sort" value="{{ sort }}">
-        <label for="calendar-type-filter">{{ 'Type'|t('calendar') }}</label>
-        {{ forms.selectize({
-            id: 'calendar-type-filter',
-            name: 'type',
-            value: calendarType,
-            options: [
-                {value: 'all', label: 'All'|t('app')},
-                {value: 'events', label: 'Events'|t('calendar'), icon: 'calendar'},
-                {value: 'scheduling', label: 'Scheduling'|t('calendar'), icon: 'clock'},
-            ],
-            selectizeOptions: {searchField: [], extraPlugins: false},
-        }) }}
-        <noscript><button type="submit" class="btn">{{ 'Apply'|t('app') }}</button></noscript>
-    </form>
+    {% if craft.calendar.pro %}
+        <form id="calendar-index-filters" class="calendar-index-toolbar" method="get" action="{{ cpUrl('calendar/calendars') }}">
+            <input type="hidden" name="sort" value="{{ sort }}">
+            <label for="calendar-type-filter">{{ 'Type'|t('calendar') }}</label>
+            {{ forms.selectize({
+                id: 'calendar-type-filter',
+                name: 'type',
+                value: calendarType,
+                options: [
+                    {value: 'all', label: 'All'|t('app')},
+                    {value: 'events', label: 'Events'|t('calendar'), icon: 'calendar', color: 'var(--calendar-events-type-color)'},
+                    {value: 'booking', label: 'Bookings'|t('calendar'), icon: 'clock', color: 'var(--calendar-scheduling-type-color)'},
+                ],
+                selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown', searchField: [], extraPlugins: false},
+            }) }}
+            <noscript><button type="submit" class="btn">{{ 'Apply'|t('app') }}</button></noscript>
+        </form>
+    {% endif %}
 {% endblock %}
 
 {% block main %}
@@ -30,7 +32,7 @@
 {% endblock %}
 
 {% block content %}
-    <div class="calendar-list-pane">
+    <div class="calendar-list-pane calendar-index-pane">
     <div id="nocalendars"{% if calendars %} class="hidden"{% endif %}>
         <p>{{ (calendarType == 'all' ? 'No calendars exist yet.' : 'No calendars match this type.')|t('calendar') }}</p>
     </div>
@@ -124,6 +126,7 @@
 {% endblock %}
 
 {% css %}
+    {% include 'calendar/_components/_index-table-css' %}
     .calendar-index-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:0; }
     .calendar-index-toolbar label { color:var(--light-text-color, #596673); font-size:12px; }
     .calendar-index-toolbar > .select.selectize { width:160px; }
@@ -134,13 +137,13 @@
     #calendars .calendar-name { display:inline-flex; align-items:center; gap:9px; }
     #calendars .calendar-name .color-indicator { flex:none; margin:0; }
     #calendars .calendar-type {
-        --type-accent:var(--gray-700, #405065);
+        --type-accent:var(--calendar-events-type-color);
         display:inline-flex; align-items:center; gap:6px; padding:3px 8px;
         border:1px solid color-mix(in srgb, var(--type-accent) 26%, var(--pane-bg));
-        border-radius:5px; background:color-mix(in srgb, var(--type-accent) 9%, var(--pane-bg));
+        border-radius:5px; background:color-mix(in srgb, var(--type-accent) 12%, var(--pane-bg));
         color:var(--type-accent); font-size:12px; font-weight:500; line-height:16px; white-space:nowrap;
     }
-    #calendars .calendar-type.scheduling { --type-accent:light-dark(#345a7c, var(--link-color, #82b2e2)); }
+    #calendars .calendar-type.scheduling { --type-accent:var(--calendar-scheduling-type-color); }
     #calendars .calendar-type-icon { display:inline-flex; align-items:center; flex:none; }
     #calendars .calendar-type-icon svg { display:block; width:12px; height:12px; fill:currentColor; }
     #calendars code { font-size:13px; white-space:nowrap; }
@@ -155,7 +158,7 @@
     }
     #calendars .calendar-feed-icon { display:inline-flex; flex:none; }
     #calendars .calendar-feed-icon svg { display:block; width:12px; height:12px; fill:currentColor; }
-    #calendars .calendar-actions-column { width:76px; min-width:76px; box-sizing:content-box; text-align:right; }
+    #calendars .calendar-actions-column { width:100px; min-width:100px; text-align:right; }
     #calendars .calendar-row-actions { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; white-space:nowrap; }
     #calendars .calendar-row-actions > .icon { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; margin:0; border-radius:5px; color:var(--medium-text-color, #596778); cursor:pointer; text-decoration:none; }
     #calendars .calendar-row-actions > .icon:hover { background:var(--gray-100, #edf1f6); color:var(--text-color, #263344); }

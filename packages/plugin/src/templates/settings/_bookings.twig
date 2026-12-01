@@ -45,34 +45,35 @@
             errors: settings.getErrors('bookingResourceLabelPlural'),
         }) }}
 
-        {{ forms.selectField({
+        {% include 'calendar/_components/_choice-cards' with {
             label: "Default Bookings Subpage"|t('calendar'),
             instructions: "Choose the page that opens when you click {label} in the control-panel navigation."|t('calendar', {label: settings.bookingLabel}),
             id: 'defaultBookingView',
             name: 'settings[defaultBookingView]',
             value: settings.defaultBookingView,
-            options: {requests: 'Requests'|t('calendar'), bookings: settings.bookingLabel, schedule: 'Schedule'|t('calendar')},
+            compact: true,
+            options: [
+                {value: 'requests', label: 'Requests'|t('calendar'), icon: 'inbox', instructions: 'Review requests awaiting approval.'|t('calendar')},
+                {value: 'bookings', label: settings.bookingLabel, icon: 'table-list', instructions: 'Find and manage bookings.'|t('calendar')},
+                {value: 'schedule', label: 'Schedule'|t('calendar'), icon: 'calendar-days', instructions: 'See bookings on a calendar grid.'|t('calendar')},
+                {value: 'spam', label: 'Spam'|t('calendar'), icon: 'folder-open', instructions: 'Review requests flagged as spam.'|t('calendar')},
+            ],
             errors: settings.getErrors('defaultBookingView'),
-        }) }}
+        } only %}
 
-        {{ forms.selectField({
+        {% include 'calendar/_components/_choice-cards' with {
             label: "Default Schedule Layout"|t('calendar'),
             instructions: "Choose the layout used when opening the booking schedule. Staff can switch layouts on the Schedule page."|t('calendar'),
             id: 'defaultBookingScheduleLayout',
             name: 'settings[defaultBookingScheduleLayout]',
             value: settings.getBookingScheduleLayout(),
-            options: {combined: 'Combined'|t('calendar'), calendars: settings.bookingResourceLabels.by},
+            compact: true,
+            options: [
+                {value: 'combined', label: 'Combined'|t('calendar'), icon: 'layer-group', instructions: 'Show bookings together on one timeline.'|t('calendar')},
+                {value: 'calendars', label: settings.bookingResourceLabels.by, icon: 'table-columns', instructions: 'Show each calendar in its own column.'|t('calendar')},
+            ],
             errors: settings.getErrors('defaultBookingScheduleLayout'),
-        }) }}
-
-        {{ forms.lightswitchField({
-            label: 'Show Pending Request Badge'|t('calendar'),
-            instructions: 'Show a count beside the plugin’s main navigation item for booking requests awaiting review. Only requests you can manage are counted.'|t('calendar'),
-            id: 'showBookingRequestBadge',
-            name: 'settings[showBookingRequestBadge]',
-            on: settings.showBookingRequestBadge,
-            errors: settings.getErrors('showBookingRequestBadge'),
-        }) }}
+        } only %}
 
     </form>
 

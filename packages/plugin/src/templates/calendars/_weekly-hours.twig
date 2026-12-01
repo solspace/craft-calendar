@@ -3,6 +3,7 @@
 {{ forms.editableTableField({
     label: 'Weekly Opening Hours'|t('calendar'),
     instructions: 'Add an opening period for each available weekday. Add the same weekday twice for a break, or remove it to keep that day closed.'|t('calendar'),
+    fieldClass: 'calendar-weekly-hours',
     id: 'scheduling-hours', name: schedulingPrefix~'[hours]',
     cols: {
         day: {type: 'select', heading: 'Weekday'|t('calendar'), options: [{value: 7, label: 'Sunday'|t('app')}, {value: 1, label: 'Monday'|t('app')}, {value: 2, label: 'Tuesday'|t('app')}, {value: 3, label: 'Wednesday'|t('app')}, {value: 4, label: 'Thursday'|t('app')}, {value: 5, label: 'Friday'|t('app')}, {value: 6, label: 'Saturday'|t('app')}]},

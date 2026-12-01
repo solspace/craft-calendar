@@ -148,7 +148,43 @@ function initTailwindUi() {
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") hidePopover(); });
 }
 
+function initPreferenceMenus() {
+  document.querySelectorAll(".demo-preference").forEach((menu) => {
+    const trigger = menu.querySelector("summary");
+    const options = [...menu.querySelectorAll(".demo-preference-option")];
+    const close = () => {
+      menu.open = false;
+      trigger.focus();
+    };
+
+    options.forEach((option) => option.addEventListener("click", close));
+    document.addEventListener("click", (event) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+    menu.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+    });
+    menu.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && menu.open) {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        return;
+      }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      menu.open = true;
+      const current = options.indexOf(document.activeElement);
+      const next = event.key === "ArrowDown"
+        ? (current + 1) % options.length
+        : (current <= 0 ? options.length - 1 : current - 1);
+      options[next].focus();
+    });
+  });
+}
+
 function initDemoUi() {
+  initPreferenceMenus();
   if (window.calendarDemoFramework === "bootstrap") {
     initBootstrapUi();
   } else {

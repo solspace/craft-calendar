@@ -37,7 +37,7 @@ class CalendarProjectConfig implements BundleInterface
         $id = Db::idByUid(CalendarRecord::TABLE, $uid);
 
         $newType = $event->newValue['type'] ?? CalendarModel::TYPE_EVENTS;
-        if (!\in_array($newType, [CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_SCHEDULING], true)) {
+        if (!\in_array($newType, [CalendarModel::TYPE_EVENTS, CalendarModel::TYPE_BOOKING], true)) {
             throw new InvalidConfigException('Unknown calendar type.');
         }
         if ($id) {
@@ -46,7 +46,7 @@ class CalendarProjectConfig implements BundleInterface
                 throw new InvalidConfigException('The calendar type cannot be changed while events or bookings exist.');
             }
         }
-        if ('scheduling' === $newType) {
+        if (CalendarModel::TYPE_BOOKING === $newType) {
             $settings = new SchedulingSettings($event->newValue['scheduling'] ?? []);
             if (!$settings->validate()) {
                 throw new InvalidConfigException(implode(' ', $settings->getErrorSummary(true)));

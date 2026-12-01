@@ -76,11 +76,11 @@
 {% endblock %}
 
 {% block content %}
-    <header class="rounded-2xl bg-white shadow-sm dark:bg-neutral-900/50 px-4 lg:px-6 py-3 mb-4">
+    <header class="rounded-2xl bg-white shadow-sm dark:bg-zinc-900/50 px-4 lg:px-6 py-3 mb-4">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div class="min-w-0">
                 <h1 class="text-lg font-semibold mb-1">FullCalendar integration demo</h1>
-                <p class="text-sm text-neutral-500 dark:text-neutral-400 m-0">This custom integration connects Calendar events to the third-party FullCalendar JavaScript library. Use the included template and script as a starting point for your own layout and interactions.</p>
+                <p class="text-sm text-neutral-500 dark:text-zinc-400 m-0">This custom integration connects Calendar events to the third-party FullCalendar JavaScript library. Use the included template and script as a starting point for your own layout and interactions.</p>
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">
                 <a class="demo-btn demo-btn-outline demo-btn-sm" href="https://fullcalendar.io/">FullCalendar website</a>
@@ -97,9 +97,9 @@
 
     <div class="flex flex-wrap -mx-3">
         <div class="w-full px-3">
-            <div id="calendar-wrapper" class="rounded-2xl bg-white shadow-sm dark:bg-neutral-900/50 p-4 lg:p-6"></div>
+            <div id="calendar-wrapper" class="rounded-2xl bg-white shadow-sm dark:bg-zinc-900/50 p-4 lg:p-6"></div>
             {% if canCreateEvents %}
-                <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-2 mb-0 px-2">
+                <p class="text-sm text-neutral-500 dark:text-zinc-400 mt-2 mb-0 px-2">
                     <span class="far fa-calendar-plus me-1" aria-hidden="true"></span>
                     {{ 'Select a date or time range to quickly create an event.'|t }}
                 </p>
@@ -140,7 +140,7 @@
                     </div>
                 </dl>
                 <div class="event-repeat-rule" data-event-repeat-row hidden>
-                    <span class="fas fa-redo text-neutral-500 dark:text-neutral-400" aria-hidden="true"></span>
+                    <span class="fas fa-redo text-neutral-500 dark:text-zinc-400" aria-hidden="true"></span>
                     <div>
                         <span class="event-repeat-rule__label">{{ 'Repeats'|t }}</span>
                         <span data-event-repeat></span>
@@ -196,29 +196,30 @@
                             <label class="cursor-pointer" for="event-all-day">{{ 'All Day'|t }}</label>
                         </div>
 
-                        <div data-all-day-fields hidden>
-                            <div class="mb-4">
-                                <label class="block mb-2" for="event-start-date">{{ 'Start Date'|t }}</label>
-                                <input id="event-start-date" class="demo-input" type="date" name="startDate">
-                            </div>
-                            <div class="mb-4">
-                                <label class="block mb-2" for="event-end-date">{{ 'End Date (exclusive)'|t }}</label>
-                                <input id="event-end-date" class="demo-input" type="date" name="endDate">
-                                <small class="demo-help text-neutral-500 dark:text-neutral-400">
-                                    {{ 'All-day events end at midnight before this date.'|t }}
-                                </small>
+                        <div class="mb-4">
+                            <label class="block mb-2" for="event-start-date">{{ 'Starts'|t }}</label>
+                            <div class="event-editor-date-time">
+                                <div class="event-editor-date">
+                                    <input id="event-start-date" class="demo-input" type="date" name="startDate" required>
+                                </div>
+                                <div class="event-editor-time">
+                                    <input id="event-start-time" class="demo-input" type="time" name="startTime" aria-label="{{ 'Start time'|t }}" required>
+                                </div>
                             </div>
                         </div>
-
-                        <div data-timed-fields>
-                            <div class="mb-4">
-                                <label class="block mb-2" for="event-start-datetime">{{ 'Starts'|t }}</label>
-                                <input id="event-start-datetime" class="demo-input" type="datetime-local" name="startDateTime" step="60">
+                        <div class="mb-4">
+                            <label class="block mb-2" for="event-end-date">{{ 'Ends'|t }}</label>
+                            <div class="event-editor-date-time">
+                                <div class="event-editor-date">
+                                    <input id="event-end-date" class="demo-input" type="date" name="endDate" required>
+                                </div>
+                                <div class="event-editor-time">
+                                    <input id="event-end-time" class="demo-input" type="time" name="endTime" aria-label="{{ 'End time'|t }}" required>
+                                </div>
                             </div>
-                            <div class="mb-4">
-                                <label class="block mb-2" for="event-end-datetime">{{ 'Ends'|t }}</label>
-                                <input id="event-end-datetime" class="demo-input" type="datetime-local" name="endDateTime" step="60">
-                            </div>
+                            <small id="event-all-day-help" class="demo-help text-neutral-500 dark:text-zinc-400" hidden>
+                                {{ 'All-day events end at midnight before this date.'|t }}
+                            </small>
                         </div>
 
                         <div class="demo-alert demo-alert-danger calendar-dialog__error" role="alert" aria-live="assertive" data-create-error hidden></div>
@@ -235,5 +236,5 @@
 
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.19/index.global.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.19/locales-all.global.min.js"></script>
-    <script src="{{ siteUrl }}assets/demo/js/full-calendar.js?v=2"></script>
+    <script src="{{ siteUrl }}assets/demo/js/full-calendar.js?v=3"></script>
 {% endblock %}

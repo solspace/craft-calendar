@@ -35,7 +35,7 @@ class RequestQueueTest extends TestCase
                 return $this->db;
             }
         };
-        foreach ([[1, 'scheduling', 'Studio'], [2, 'scheduling', 'Private'], [3, 'events', 'Events']] as [$id, $type, $name]) {
+        foreach ([[1, 'booking', 'Studio'], [2, 'booking', 'Private'], [3, 'events', 'Events']] as [$id, $type, $name]) {
             $this->db->createCommand()->insert('calendar_calendars', compact('id', 'type', 'name'))->execute();
         }
         for ($id = 1; $id <= 122; ++$id) {

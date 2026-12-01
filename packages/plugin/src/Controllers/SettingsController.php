@@ -37,7 +37,8 @@ class SettingsController extends BaseController
     public function actionDefaultView(): Response
     {
         $settings = $this->getSettingsService()->getSettingsModel();
-        $defaultView = $settings->defaultView;
+        $isPro = Calendar::getInstance()->isPro();
+        $defaultView = $settings->getCpDefaultView($isPro);
 
         // Preserve the CP's selected site (if any) across the redirect.
         $siteParams = [];
@@ -57,7 +58,23 @@ class SettingsController extends BaseController
             return $this->redirect(UrlHelper::cpUrl('calendar/calendars', $siteParams));
         }
 
-        return $this->redirect(UrlHelper::cpUrl('calendar/overview', $siteParams));
+        if ($settings->isCpFeatureEnabled('events', $isPro)) {
+            return $this->redirect(UrlHelper::cpUrl('calendar/overview', $siteParams));
+        }
+
+        if (Calendar::VIEW_BOOKINGS !== $defaultView && Calendar::getInstance()->bookings->getManageableCalendars()) {
+            return $this->redirect(UrlHelper::cpUrl($settings->getBookingDefaultPath(), $siteParams));
+        }
+
+        $allowAdminChanges = \Craft::$app->getConfig()->getGeneral()->allowAdminChanges;
+        if ($allowAdminChanges && PermissionHelper::canAccessCalendars()) {
+            return $this->redirect(UrlHelper::cpUrl('calendar/calendars', $siteParams));
+        }
+        if (PermissionHelper::checkPermission(Calendar::PERMISSION_SETTINGS)) {
+            return $this->redirect(UrlHelper::cpUrl($allowAdminChanges ? 'calendar/settings/general' : 'calendar/settings/diagnostics', $siteParams));
+        }
+
+        return $this->redirect(UrlHelper::cpUrl('dashboard', $siteParams));
     }
 
     /**
@@ -99,6 +116,8 @@ class SettingsController extends BaseController
 
     public function actionBookings(): Response
     {
+        Calendar::getInstance()->requirePro();
+
         return $this->provideTemplate('bookings', ['label' => 'Booking Settings']);
     }
 
@@ -107,6 +126,8 @@ class SettingsController extends BaseController
      */
     public function actionBookingDefaults(): Response
     {
+        Calendar::getInstance()->requirePro();
+
         $settings = $this->getSettingsService()->getSettingsModel();
         $scheduling = $settings->getBookingDefaults();
         $hours = $scheduling->getHoursForDisplay();
@@ -285,17 +306,31 @@ class SettingsController extends BaseController
             $postData['guestAccess'] = null;
         }
 
+        if (
+            'recaptcha' === ($postData['captchaProvider'] ?? null)
+            && 'recaptcha-v3' === \Craft::$app->request->post('calendarRecaptchaType')
+        ) {
+            $postData['captchaProvider'] = 'recaptcha-v3';
+        }
+
         if (isset($postData['captchaProvider'], $postData['captchaSiteKey'], $postData['captchaSecretKey'])) {
             // Retire legacy raw keys once the shared settings have been explicitly saved.
             $postData['bookingCaptchaProvider'] = 'none';
             $postData['bookingCaptchaSiteKey'] = $postData['bookingCaptchaSecretKey'] = '';
         }
 
+        $plugin = Calendar::getInstance();
         if (isset($postData['bookingDefaults'])) {
-            $postData['bookingDefaults'] = $this->normalizeBookingDefaults((array) $postData['bookingDefaults']);
+            $defaults = (array) $postData['bookingDefaults'];
+            if (!empty($defaults['allowOverlap']) && !\array_key_exists('buffer', $defaults)) {
+                $defaults['buffer'] = $plugin->getSettings()->getBookingDefaults()->buffer;
+            }
+            $postData['bookingDefaults'] = $this->normalizeBookingDefaults($defaults);
         }
 
-        $plugin = Calendar::getInstance();
+        if ($plugin->isLite()) {
+            unset($postData['cpFeatures'], $postData['cpFeatureMode']);
+        }
         $plugin->setSettings($postData);
 
         $allSettings = $plugin->getSettings()->toArray();

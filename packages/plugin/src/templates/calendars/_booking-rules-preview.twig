@@ -1,0 +1,34 @@
+<aside class="calendar-booking-preview" aria-labelledby="calendar-booking-preview-title">
+    <h3 id="calendar-booking-preview-title">{{ 'Example Schedule'|t('calendar') }}</h3>
+    <p class="calendar-preview-sample-hours light">{{ 'Sample hours: 9 AM–5 PM'|t('calendar') }}</p>
+    <div aria-live="polite" aria-atomic="true">
+        <p data-preview-status>
+            <span data-icon="alert" aria-hidden="true"></span>
+            <span data-preview-status-text>{{ 'Loading preview…'|t('calendar') }}</span>
+        </p>
+        <div data-preview-result hidden>
+            <div data-preview-example hidden>
+                <h4 data-preview-day></h4>
+                <div class="calendar-preview-timeline" data-preview-timeline>
+                    <div class="calendar-preview-ruler" aria-hidden="true" data-preview-ruler></div>
+                    <ul class="calendar-preview-bookings" role="list" data-preview-bookings></ul>
+                </div>
+                <div class="calendar-preview-key light">
+                    <span>{{ 'Example bookings'|t('calendar') }}</span>
+                    <span data-preview-gap-key hidden>{{ 'Gap'|t('calendar') }}</span>
+                    <span data-preview-wait-key hidden>{{ 'Extra wait'|t('calendar') }}</span>
+                    <span data-preview-open-key hidden>{{ 'Open time'|t('calendar') }}</span>
+                </div>
+                <p class="notice has-icon" data-preview-spacing-tip hidden>
+                    <span class="icon" aria-hidden="true"></span>
+                    <span data-preview-spacing-tip-text></span>
+                </p>
+            </div>
+            <p data-preview-empty hidden>{{ 'No bookings fit the example hours within this window.'|t('calendar') }}</p>
+            <dl class="calendar-preview-window">
+                <dt>{{ 'Guest booking window'|t('calendar') }}</dt>
+                <dd data-preview-window></dd>
+            </dl>
+        </div>
+    </div>
+</aside>

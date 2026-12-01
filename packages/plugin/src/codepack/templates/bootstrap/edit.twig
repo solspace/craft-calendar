@@ -37,14 +37,17 @@
 
 {% block content %}
     <div class="row justify-content-center">
-        <div class="col-12 col-xl-9">
-            <h1 class="h4 mb-3">{{ pageTitle }}</h1>
+        <div class="col-12 event-editor">
+            <header class="demo-page-heading">
+                <span class="demo-page-heading-icon" aria-hidden="true"><span class="far fa-calendar-alt"></span></span>
+                <h1>{{ pageTitle }}</h1>
+            </header>
             {% if event %}
                 {% requireEventEditPermissions event %}
                 {% set recurrenceEnabled = craft.calendar.isPro and event.calendar.allowRepeatingEvents %}
                 {% set scheduleLocked = not recurrenceEnabled and event.rrule %}
 
-                <form method="post" class="card border-0 rounded-4 shadow-sm p-3 p-lg-4" data-event-form>
+                <form method="post" class="event-editor-form" data-event-form>
                     {{ csrfInput() }}
                     <input type="hidden" name="action" value="calendar/events-api/save">
                     <input type="hidden" name="redirect" value="{{ url('%prefix%/event/{id}')|hash }}">
@@ -62,6 +65,7 @@
                         <input type="hidden" name="slug" value="{{ event.slug }}">
                     {% endif %}
 
+                    <div class="alert alert-danger" data-event-feedback role="alert" tabindex="-1" hidden></div>
                     {% if errors is defined and errors %}
                         <div class="alert alert-danger" role="alert">
                             <strong>{{ 'Could not save event.'|t }}</strong>
@@ -77,103 +81,89 @@
 
                     <div class="row g-3">
                         <div class="col-md-7">
-                            <label class="form-label fw-semibold" for="event-title">{{ 'Title'|t }}</label>
-                            <input id="event-title" type="text" name="title" value="{{ event.title }}" class="form-control form-control-lg" required>
+                            <label class="event-editor-label" for="event-title">{{ 'Title'|t }}</label>
+                            <input id="event-title" type="text" name="title" value="{{ event.title }}" class="form-control" required>
                         </div>
                         <div class="col-md-5">
-                            <label class="form-label fw-semibold" for="event-calendar" style="--calendar-color: {{ event.calendar.color }};">
-                                <span class="fas fa-calendar-alt calendar-color-icon me-1" aria-hidden="true"></span>{{ 'Calendar'|t }}
-                            </label>
-                            {% if event.id %}
-                                <input type="hidden" name="calendarId" value="{{ event.calendarId }}">
-                                <input id="event-calendar" type="text" class="form-control form-control-lg" value="{{ event.calendar.name }}" readonly>
-                            {% else %}
-                                <select id="event-calendar" name="calendarId" class="form-select form-select-lg" data-calendar-selector aria-describedby="event-calendar-help">
-                                    {% for calendar in allowedCalendars %}
-                                        <option value="{{ calendar.id }}" {{ calendar.id == event.calendarId ? 'selected' }}>{{ calendar.name }}</option>
-                                    {% endfor %}
-                                </select>
-                                <div id="event-calendar-help" class="form-text">
-                                    {{ 'Changing the calendar reloads this new event with the selected calendar’s settings.'|t }}
-                                </div>
-                            {% endif %}
+                            {% include 'demo/_event_calendar' with {framework: 'bootstrap', event: event, allowedCalendars: allowedCalendars} only %}
                         </div>
                     </div>
 
-                    <fieldset class="event-editor-card border-top mt-4 pt-4">
+                    <fieldset class="event-editor-section" data-event-schedule>
                         <legend>{{ 'Schedule'|t }}</legend>
 
-                        <div class="row g-3">
-                            <div class="col-12">
-                                <input type="hidden" name="allDay" value="{{ event.allDay ? 1 : 0 }}" data-all-day-value>
-                                <div class="form-check">
-                                    <input id="event-all-day" class="form-check-input" type="checkbox" data-all-day {{ event.allDay ? 'checked' }} {{ scheduleLocked ? 'disabled' }}>
-                                    <label class="form-check-label" for="event-all-day">{{ 'This is an all-day event'|t }}</label>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold" for="event-start-date">{{ 'Starts'|t }}</label>
-                                <div class="row g-2">
-                                    <div class="col-sm-7">
-                                        <input id="event-start-date" class="form-control" type="date" value="{{ event.getStartDate().format('Y-m-d') }}" data-start-date required {{ scheduleLocked ? 'disabled' }}>
-                                    </div>
-                                    <div class="col-sm-5" data-time-field>
-                                        <input class="form-control" type="time" aria-label="{{ 'Start time'|t }}" value="{{ event.getStartDate().format('H:i') }}" data-start-time required {{ scheduleLocked ? 'disabled' }}>
+                        <div class="event-editor-schedule">
+                            <div class="event-editor-schedule-grid">
+                                <div class="event-editor-all-day">
+                                    <input type="hidden" name="allDay" value="{{ event.allDay ? 1 : 0 }}" data-all-day-value>
+                                    <div class="event-editor-check">
+                                        <input id="event-all-day" class="form-check-input" type="checkbox" data-all-day {{ event.allDay ? 'checked' }} {{ scheduleLocked ? 'disabled' }}>
+                                        <label class="form-check-label" for="event-all-day">{{ 'This is an all-day event'|t }}</label>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold" for="event-end-date">{{ 'Ends'|t }}</label>
-                                <div class="row g-2">
-                                    <div class="col-sm-7">
-                                        <input id="event-end-date" class="form-control" type="date" value="{{ event.getEndDate().format('Y-m-d') }}" data-end-date aria-describedby="event-end-help" required {{ scheduleLocked ? 'disabled' }}>
-                                    </div>
-                                    <div class="col-sm-5" data-time-field>
-                                        <input class="form-control" type="time" aria-label="{{ 'End time'|t }}" value="{{ event.getEndDate().format('H:i') }}" data-end-time required {{ scheduleLocked ? 'disabled' }}>
+                                <div class="event-editor-date-group">
+                                    <label class="event-editor-label" for="event-start-date">{{ 'Starts'|t }}</label>
+                                    <div class="event-editor-date-time">
+                                        <div class="event-editor-date">
+                                            <input id="event-start-date" class="form-control" type="date" value="{{ event.getStartDate().format('Y-m-d') }}" data-start-date required {{ scheduleLocked ? 'disabled' }}>
+                                        </div>
+                                        <div class="event-editor-time" data-time-field>
+                                            <input class="form-control" type="time" aria-label="{{ 'Start time'|t }}" value="{{ event.getStartDate().format('H:i') }}" data-start-time required {{ scheduleLocked ? 'disabled' }}>
+                                        </div>
                                     </div>
                                 </div>
-                                <div id="event-end-help" class="form-text" data-all-day-help hidden>
-                                    {{ 'For all-day events, this is the exclusive end date.'|t }}
+                                <div class="event-editor-date-group">
+                                    <label class="event-editor-label" for="event-end-date">{{ 'Ends'|t }}</label>
+                                    <div class="event-editor-date-time">
+                                        <div class="event-editor-date">
+                                            <input id="event-end-date" class="form-control" type="date" value="{{ event.getEndDate().format('Y-m-d') }}" data-end-date aria-describedby="event-end-help" required {{ scheduleLocked ? 'disabled' }}>
+                                        </div>
+                                        <div class="event-editor-time" data-time-field>
+                                            <input class="form-control" type="time" aria-label="{{ 'End time'|t }}" value="{{ event.getEndDate().format('H:i') }}" data-end-time required {{ scheduleLocked ? 'disabled' }}>
+                                        </div>
+                                    </div>
+                                    <div id="event-end-help" class="form-text" data-all-day-help hidden>
+                                        {{ 'For all-day events, this is the exclusive end date.'|t }}
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </fieldset>
 
                     {% if recurrenceEnabled %}
-                        <fieldset class="event-editor-card border-top mt-4 pt-4">
+                        <fieldset class="event-editor-section" data-event-schedule>
                             <legend>{{ 'Recurrence'|t }}</legend>
 
                             <div class="alert alert-info" data-complex-rule-warning hidden>
                                 {{ 'This event contains multiple RRULE lines. The schedule is preserved but this simplified demo does not edit multi-rule sets.'|t }}
                             </div>
 
-                            <div class="row g-3 mb-4">
-                                <div class="col-md-6">
-                                    <label class="form-label fw-semibold" for="event-repeat-type">{{ 'Repeats'|t }}</label>
-                                    <select id="event-repeat-type" class="form-select" data-repeat-type>
-                                        <option value="NEVER">{{ 'Never'|t }}</option>
-                                        <option value="DAILY">{{ 'Every Day'|t }}</option>
-                                        <option value="WEEKLY">{{ 'Every Week'|t }}</option>
-                                        <option value="MONTHLY">{{ 'Every Month'|t }}</option>
-                                        <option value="YEARLY">{{ 'Every Year'|t }}</option>
-                                        <option value="CUSTOM">{{ 'Custom Rule'|t }}</option>
-                                    </select>
+                            <div class="event-editor-repeat">
+                                <div class="event-editor-date-group">
+                                    {% include 'demo/_event_repeats' with {framework: 'bootstrap', event: event} only %}
                                 </div>
-                                <div class="col-md-6" data-repeat-end-row hidden>
-                                    <label class="form-label fw-semibold" for="event-repeat-end">{{ 'Ends'|t }}</label>
-                                    <div class="row g-2">
-                                        <div class="col">
-                                            <select id="event-repeat-end" class="form-select" data-repeat-end>
-                                                <option value="NEVER">{{ 'Never'|t }}</option>
-                                                <option value="AFTER">{{ 'After a number of occurrences'|t }}</option>
-                                                <option value="ON_DATE">{{ 'On a date'|t }}</option>
-                                            </select>
+                                <div class="event-editor-date-group" data-repeat-end-row hidden>
+                                    <label id="event-repeat-end-label" class="event-editor-label" for="event-repeat-end">{{ 'Ends'|t }}</label>
+                                    <div class="event-editor-repeat-end">
+                                        <div class="event-editor-repeat-method">
+                                            {% include 'demo/_event_select' with {
+                                                framework: 'bootstrap',
+                                                id: 'event-repeat-end',
+                                                field: 'repeat-end',
+                                                value: 'NEVER',
+                                                textOnly: true,
+                                                options: [
+                                                    {value: 'NEVER', label: 'Never'|t},
+                                                    {value: 'AFTER', label: 'After a number of occurrences'|t},
+                                                    {value: 'ON_DATE', label: 'On a date'|t},
+                                                ],
+                                            } only %}
                                         </div>
-                                        <div class="col-4" data-count-field hidden>
-                                            <input class="form-control" type="number" min="1" step="1" value="1" data-count aria-label="{{ 'Occurrences'|t }}">
+                                        <div class="event-editor-repeat-count" data-count-field hidden>
+                                            <input class="form-control" type="number" min="1" step="1" value="1" data-count required aria-label="{{ 'Occurrences'|t }}">
                                         </div>
-                                        <div class="col-sm-5" data-until-field hidden>
-                                            <input class="form-control" type="date" data-until-date aria-label="{{ 'Until date'|t }}">
+                                        <div class="event-editor-repeat-until" data-until-field hidden>
+                                            <input class="form-control" type="date" data-until-date required aria-label="{{ 'Until date'|t }}">
                                         </div>
                                     </div>
                                 </div>
@@ -182,13 +172,22 @@
                             <div class="custom-rule-builder" data-custom-rule hidden>
                                 <div class="custom-rule-builder__lead">
                                     <span>{{ 'Every'|t }}</span>
-                                    <input class="form-control" type="number" min="1" step="1" value="1" data-interval aria-label="{{ 'Interval'|t }}">
-                                    <select id="event-frequency" class="form-select" data-frequency aria-label="{{ 'Frequency'|t }}">
-                                        <option value="DAILY">{{ 'day(s)'|t }}</option>
-                                        <option value="WEEKLY">{{ 'week(s)'|t }}</option>
-                                        <option value="MONTHLY">{{ 'month(s)'|t }}</option>
-                                        <option value="YEARLY">{{ 'year(s)'|t }}</option>
-                                    </select>
+                                    <input class="form-control" type="number" min="1" step="1" value="1" data-interval required aria-label="{{ 'Interval'|t }}">
+                                    {% include 'demo/_event_select' with {
+                                        framework: 'bootstrap',
+                                        id: 'event-frequency',
+                                        field: 'frequency',
+                                        value: 'DAILY',
+                                        textOnly: true,
+                                        label: 'Frequency'|t,
+                                        hideLabel: true,
+                                        options: [
+                                            {value: 'DAILY', label: 'day'|t, pluralLabel: 'days'|t},
+                                            {value: 'WEEKLY', label: 'week'|t, pluralLabel: 'weeks'|t},
+                                            {value: 'MONTHLY', label: 'month'|t, pluralLabel: 'months'|t},
+                                            {value: 'YEARLY', label: 'year'|t, pluralLabel: 'years'|t},
+                                        ],
+                                    } only %}
                                 </div>
 
                                 <div class="custom-rule-panel" data-frequency-panel="DAILY">
@@ -214,11 +213,18 @@
 
                                 <div class="custom-rule-panel" data-frequency-panel="MONTHLY" hidden>
                                     <div class="custom-rule-choice">
-                                        <label for="monthly-rule-mode">{{ 'Repeat on'|t }}</label>
-                                        <select id="monthly-rule-mode" class="form-select" data-monthly-mode>
-                                            <option value="MONTHDAY">{{ 'specific days of the month'|t }}</option>
-                                            <option value="WEEKDAY">{{ 'an ordinal weekday'|t }}</option>
-                                        </select>
+                                        <label id="monthly-rule-mode-label" for="monthly-rule-mode">{{ 'Repeat on'|t }}</label>
+                                        {% include 'demo/_event_select' with {
+                                            framework: 'bootstrap',
+                                            id: 'monthly-rule-mode',
+                                            field: 'monthly-mode',
+                                            value: 'MONTHDAY',
+                                            textOnly: true,
+                                            options: [
+                                                {value: 'MONTHDAY', label: 'specific days of the month'|t},
+                                                {value: 'WEEKDAY', label: 'a weekday like the first Monday'|t},
+                                            ],
+                                        } only %}
                                     </div>
 
                                     <div data-monthly-monthday>
@@ -226,29 +232,12 @@
                                             {% for day in 1..31 %}
                                                 <button type="button" class="rule-matrix__button" data-monthday="{{ day }}" aria-pressed="false">{{ day }}</button>
                                             {% endfor %}
-                                            <button type="button" class="rule-matrix__button rule-matrix__button--wide" data-monthday="-1" aria-pressed="false">{{ 'Last'|t }}</button>
+                                            <button type="button" class="rule-matrix__button" data-monthday="-1" aria-pressed="false">{{ 'Last'|t }}</button>
                                         </div>
                                     </div>
 
                                     <div class="custom-rule-nth" data-monthly-weekday hidden>
-                                        <select class="form-select" data-monthly-position aria-label="{{ 'Position'|t }}">
-                                            <option value="1">{{ 'First'|t }}</option>
-                                            <option value="2">{{ 'Second'|t }}</option>
-                                            <option value="3">{{ 'Third'|t }}</option>
-                                            <option value="4">{{ 'Fourth'|t }}</option>
-                                            <option value="-1">{{ 'Last'|t }}</option>
-                                        </select>
-                                        <select class="form-select" data-monthly-weekday-choice aria-label="{{ 'Weekday'|t }}">
-                                            <option value="MO">{{ 'Monday'|t }}</option>
-                                            <option value="TU">{{ 'Tuesday'|t }}</option>
-                                            <option value="WE">{{ 'Wednesday'|t }}</option>
-                                            <option value="TH">{{ 'Thursday'|t }}</option>
-                                            <option value="FR">{{ 'Friday'|t }}</option>
-                                            <option value="SA">{{ 'Saturday'|t }}</option>
-                                            <option value="SU">{{ 'Sunday'|t }}</option>
-                                            <option value="WD">{{ 'Weekday (Mon-Fri)'|t }}</option>
-                                            <option value="WEK">{{ 'Weekend day (Sat-Sun)'|t }}</option>
-                                        </select>
+                                        {% include 'demo/_event_nth_weekday' with {framework: 'bootstrap', frequency: 'monthly'} only %}
                                     </div>
                                 </div>
 
@@ -274,11 +263,18 @@
                                     </div>
 
                                     <div class="custom-rule-choice">
-                                        <label for="yearly-rule-mode">{{ 'Repeat on'|t }}</label>
-                                        <select id="yearly-rule-mode" class="form-select" data-yearly-mode>
-                                            <option value="MONTHDAY">{{ 'specific dates'|t }}</option>
-                                            <option value="WEEKDAY">{{ 'an ordinal weekday'|t }}</option>
-                                        </select>
+                                        <label id="yearly-rule-mode-label" for="yearly-rule-mode">{{ 'Repeat on'|t }}</label>
+                                        {% include 'demo/_event_select' with {
+                                            framework: 'bootstrap',
+                                            id: 'yearly-rule-mode',
+                                            field: 'yearly-mode',
+                                            value: 'MONTHDAY',
+                                            textOnly: true,
+                                            options: [
+                                                {value: 'MONTHDAY', label: 'specific dates'|t},
+                                                {value: 'WEEKDAY', label: 'a weekday like the first Monday'|t},
+                                            ],
+                                        } only %}
                                     </div>
 
                                     <div data-yearly-monthday>
@@ -286,29 +282,12 @@
                                             {% for day in 1..31 %}
                                                 <button type="button" class="rule-matrix__button" data-yearly-monthday="{{ day }}" aria-pressed="false">{{ day }}</button>
                                             {% endfor %}
-                                            <button type="button" class="rule-matrix__button rule-matrix__button--wide" data-yearly-monthday="-1" aria-pressed="false">{{ 'Last'|t }}</button>
+                                            <button type="button" class="rule-matrix__button" data-yearly-monthday="-1" aria-pressed="false">{{ 'Last'|t }}</button>
                                         </div>
                                     </div>
 
                                     <div class="custom-rule-nth" data-yearly-weekday hidden>
-                                        <select class="form-select" data-yearly-position aria-label="{{ 'Position'|t }}">
-                                            <option value="1">{{ 'First'|t }}</option>
-                                            <option value="2">{{ 'Second'|t }}</option>
-                                            <option value="3">{{ 'Third'|t }}</option>
-                                            <option value="4">{{ 'Fourth'|t }}</option>
-                                            <option value="-1">{{ 'Last'|t }}</option>
-                                        </select>
-                                        <select class="form-select" data-yearly-weekday-choice aria-label="{{ 'Weekday'|t }}">
-                                            <option value="MO">{{ 'Monday'|t }}</option>
-                                            <option value="TU">{{ 'Tuesday'|t }}</option>
-                                            <option value="WE">{{ 'Wednesday'|t }}</option>
-                                            <option value="TH">{{ 'Thursday'|t }}</option>
-                                            <option value="FR">{{ 'Friday'|t }}</option>
-                                            <option value="SA">{{ 'Saturday'|t }}</option>
-                                            <option value="SU">{{ 'Sunday'|t }}</option>
-                                            <option value="WD">{{ 'Weekday (Mon-Fri)'|t }}</option>
-                                            <option value="WEK">{{ 'Weekend day (Sat-Sun)'|t }}</option>
-                                        </select>
+                                        {% include 'demo/_event_nth_weekday' with {framework: 'bootstrap', frequency: 'yearly'} only %}
                                     </div>
                                 </div>
 
@@ -332,28 +311,32 @@
                                 </details>
                             </div>
 
-                            <div class="row g-3">
-                                <div class="col-lg-6">
-                                    <div class="h-100 rounded-3 border bg-body-tertiary p-3">
-                                        <h2 class="h6 mb-1">{{ 'Additional Dates'|t }}</h2>
-                                        <p class="small text-body-secondary mb-3">{{ 'Add one-off dates for this event.'|t }}</p>
-                                        <div class="d-flex flex-wrap gap-2">
-                                            <input class="form-control w-auto" type="date" data-rdate-picker aria-label="{{ 'Additional date'|t }}">
-                                            <button class="btn btn-outline-success" type="button" data-add-rdate>{{ 'Add date'|t }}</button>
+                            <div class="event-editor-fixed-dates">
+                                <div class="event-editor-date-panel">
+                                    <div class="event-editor-date-row">
+                                        <div>
+                                            <h2>{{ 'Additional Dates'|t }}</h2>
+                                            <p>{{ 'Add one-off dates for this event.'|t }}</p>
                                         </div>
-                                        <ul class="fixed-date-list" data-rdate-list></ul>
+                                        <div class="event-editor-date-action">
+                                            <input class="form-control" type="date" data-rdate-picker aria-label="{{ 'Additional date'|t }}">
+                                            <button class="btn btn-outline-secondary" type="button" data-add-rdate><span class="fas fa-plus" aria-hidden="true"></span>{{ 'Add date'|t }}</button>
+                                        </div>
                                     </div>
+                                    <ul class="fixed-date-list" data-rdate-list></ul>
                                 </div>
-                                <div class="col-lg-6" data-exceptions hidden>
-                                    <div class="h-100 rounded-3 border bg-body-tertiary p-3">
-                                        <h2 class="h6 mb-1">{{ 'Excluded Dates'|t }}</h2>
-                                        <p class="small text-body-secondary mb-3">{{ 'Skip dates in the repeat schedule.'|t }}</p>
-                                        <div class="d-flex flex-wrap gap-2">
-                                            <input class="form-control w-auto" type="date" data-exdate-picker aria-label="{{ 'Excluded date'|t }}">
-                                            <button class="btn btn-outline-danger" type="button" data-add-exdate>{{ 'Exclude date'|t }}</button>
+                                <div class="event-editor-date-panel" data-exceptions hidden>
+                                    <div class="event-editor-date-row">
+                                        <div>
+                                            <h2>{{ 'Excluded Dates'|t }}</h2>
+                                            <p>{{ 'Skip dates in the repeat schedule.'|t }}</p>
                                         </div>
-                                        <ul class="fixed-date-list" data-exdate-list></ul>
+                                        <div class="event-editor-date-action">
+                                            <input class="form-control" type="date" data-exdate-picker aria-label="{{ 'Excluded date'|t }}">
+                                            <button class="btn btn-outline-danger" type="button" data-add-exdate><span class="fas fa-minus" aria-hidden="true"></span>{{ 'Exclude date'|t }}</button>
+                                        </div>
                                     </div>
+                                    <ul class="fixed-date-list" data-exdate-list></ul>
                                 </div>
                             </div>
                         </fieldset>
@@ -364,18 +347,18 @@
                     {% endif %}
 
                     {% if event['location'] is defined or event['description'] is defined %}
-                        <section class="border-top mt-4 pt-4" aria-labelledby="event-details-heading">
-                            <h2 id="event-details-heading" class="h6 mb-3">{{ 'Details'|t }}</h2>
+                        <section class="event-editor-section" aria-labelledby="event-details-heading">
+                            <h2 id="event-details-heading" class="event-editor-section-heading">{{ 'Details'|t }}</h2>
                             <div class="row g-3">
                                 {% if event['location'] is defined %}
                                     <div class="col-12">
-                                        <label class="form-label fw-semibold" for="event-location">{{ 'Location'|t }}</label>
+                                        <label class="event-editor-label" for="event-location">{{ 'Location'|t }}</label>
                                         <input id="event-location" type="text" name="fields[location]" value="{{ event.location }}" class="form-control">
                                     </div>
                                 {% endif %}
                                 {% if event['description'] is defined %}
                                     <div class="col-12">
-                                        <label class="form-label fw-semibold" for="event-description">{{ 'Description'|t }}</label>
+                                        <label class="event-editor-label" for="event-description">{{ 'Description'|t }}</label>
                                         <textarea id="event-description" name="fields[description]" class="form-control" rows="4">{{ event.description }}</textarea>
                                     </div>
                                 {% endif %}
@@ -384,9 +367,9 @@
                     {% endif %}
 
                     {% if not event.id %}{{ craft.calendar.captcha('event', {theme: 'auto'}) }}{% endif %}
-                    <div class="d-flex flex-wrap align-items-center gap-2 border-top mt-4 pt-4">
-                        <button type="submit" class="btn btn-primary px-4">{{ 'Save Event'|t }}</button>
+                    <div class="event-editor-actions">
                         <a href="{{ siteUrl }}demo/{{ event.id ? 'event/' ~ event.id : 'month' }}" class="btn btn-outline-secondary">{{ 'Cancel'|t }}</a>
+                        <button type="submit" class="btn btn-primary px-4"><span class="fas fa-check" aria-hidden="true"></span>{{ 'Save Event'|t }}</button>
                     </div>
 
                     <script type="application/json" data-event-config>{{ {
@@ -399,6 +382,8 @@
                         labels: {
                             endMustBeAfterStart: 'End must be after start.'|t,
                             removeDate: 'Remove date'|t,
+                            saveFailed: 'Could not save event.'|t,
+                            checkSpamProtection: 'Please complete the spam protection check and try again.'|t,
                         },
                     }|json_encode(15)|raw }}</script>
                 </form>
@@ -413,5 +398,5 @@
 
 {% block footerJs %}
     {{ parent() }}
-    <script src="{{ siteUrl }}assets/demo/js/event-editor.js?v=2"></script>
+    <script src="{{ siteUrl }}assets/demo/js/event-editor.js?v=6"></script>
 {% endblock %}

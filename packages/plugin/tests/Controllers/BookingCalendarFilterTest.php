@@ -28,7 +28,7 @@ class BookingCalendarFilterTest extends TestCase
 
         try {
             \Craft::$app = (object) ['loadedModules' => []];
-            $calendar = new CalendarModel(['id' => 7, 'type' => CalendarModel::TYPE_SCHEDULING]);
+            $calendar = new CalendarModel(['id' => 7, 'type' => CalendarModel::TYPE_BOOKING]);
             $service = $this->createMock(BookingsService::class);
             $service->method('getManageableCalendars')->willReturn([7 => $calendar]);
             $service->expects(self::exactly(4))->method('availableSlots')->willReturnCallback(static function ($resource, $date, $public, $except, $duration, $includeBooked) use ($calendar) {
@@ -153,6 +153,7 @@ class BookingCalendarFilterTest extends TestCase
         $root = __DIR__.'/../../src/templates/bookings/';
         $twig = new Environment(new ArrayLoader([
             'list' => str_replace(['{% js %}', '{% endjs %}'], ['<script>', '</script>'], file_get_contents($root.'_list.twig')),
+            'calendar/_components/_index-page-range' => file_get_contents($root.'../_components/_index-page-range.twig'),
             'calendar/bookings/_request-warning' => file_get_contents($root.'_request-warning.twig'),
             '_includes/forms' => '{% macro checkbox(config) %}{% endmacro %}{% macro selectize(config) %}{% endmacro %}',
         ]), ['strict_variables' => true]);
@@ -193,6 +194,9 @@ class BookingCalendarFilterTest extends TestCase
         $templates = [];
         foreach (['index', '_list', '_nav', '_filters-js', '_confirm-delete-js', '_confirm-delete-css', '_calendar-picker', '_calendar-picker-css', '_calendar-picker-js', '_request-warning', '_request-warning-css', '_status-colors-css', '_unavailable-row-css'] as $name) {
             $templates['calendar/bookings/'.$name] = str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents($root.'bookings/'.$name.'.twig'));
+        }
+        foreach (['_index-table-css', '_index-page-range'] as $name) {
+            $templates['calendar/_components/'.$name] = file_get_contents($root.'_components/'.$name.'.twig');
         }
         $templates['calendar/layouts/_bookings'] = file_get_contents($root.'layouts/_bookings.twig');
         $templates['calendar/layouts/_layoutWithoutSettings'] = '{% block sidebar %}{% endblock %}{% block toolbar %}{% endblock %}{% block actionButton %}{% endblock %}{% block main %}{% block content %}{% endblock %}{% endblock %}{% block scripts %}{% endblock %}{% block styles %}{% endblock %}';
@@ -245,8 +249,7 @@ class BookingCalendarFilterTest extends TestCase
                     self::assertSame($view, $params['view']);
                     self::assertArrayNotHasKey('calendarId', $params);
                 }
-                $clear = $xpath->query('//a[@data-booking-filter-clear]')->item(0);
-                self::assertSame('all' === $selection, str_contains($clear->getAttribute('class'), 'hidden'));
+                self::assertSame(0, $xpath->query('//a[@data-booking-filter-clear]')->length);
             }
         }
     }

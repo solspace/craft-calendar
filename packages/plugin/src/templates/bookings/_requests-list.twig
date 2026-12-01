@@ -1,6 +1,6 @@
 {% import '_includes/forms' as forms %}
 {% set resourceLabels = craft.calendar.bookingResourceLabels %}
-<div class="request-pane"><div class="request-table-scroll"><table class="data fullwidth big request-table">
+<div class="request-pane calendar-index-pane"><div class="request-table-scroll"><table class="data fullwidth big request-table">
 <thead><tr>
 <th scope="col" class="checkbox-cell">{{ forms.checkbox({id: 'request-select-all', disabled: bookings is empty, inputAttributes: {data: {'request-select-all': true}, aria: {label: 'Select all requests on this page'|t('calendar')}}}) }}</th>
 {% for field, label in {customer: 'Customer', calendar: resourceLabels.singular, date: 'Requested Time', submitted: 'Submitted'} %}
@@ -35,13 +35,13 @@
 <td>
     <div class="request-actions">
         {% if permissions.status %}
+            <button type="button" class="btn" data-request-review><span class="request-action-icon" aria-hidden="true">{{ iconSvg('eye') }}</span> {{ 'Review'|t('calendar') }}</button>
             {% if not unavailable %}
                 <button type="button" class="btn request-action-confirm" data-request-status="confirmed"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('check') }}</span> {{ 'Confirm'|t('calendar') }}</button>
             {% elseif permissions.reschedule %}
                 <button type="button" class="btn request-action-reschedule" data-request-review><span class="request-action-icon" aria-hidden="true">{{ iconSvg('calendar') }}</span> {{ 'Choose a time'|t('calendar') }}</button>
             {% endif %}
-            <button type="button" class="btn" data-request-review><span class="request-action-icon" aria-hidden="true">{{ iconSvg('eye') }}</span> {{ 'Review'|t('calendar') }}</button>
-            <button type="button" class="btn request-action-decline" data-request-status="declined"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('xmark') }}</span> {{ 'Decline'|t('calendar') }}</button>
+            <button type="button" class="btn booking-decline-btn" data-request-status="declined"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('xmark') }}</span> {{ 'Decline'|t('calendar') }}</button>
         {% else %}
             <a class="btn" href="{{ booking.cpEditUrl }}"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('eye') }}</span> {{ 'View Booking'|t('calendar') }}</a>
         {% endif %}
@@ -50,15 +50,16 @@
 </tr>
 {% else %}<tr><td colspan="7" class="request-empty"><p class="light">{{ 'No booking requests found.'|t('calendar') }}</p></td></tr>{% endfor %}
 </tbody></table></div>
-<div class="footer flex pagination">
+<div class="footer calendar-index-footer">
+<div class="flex pagination">
 <nav class="flex flex-nowrap" aria-label="{{ 'Requests'|t('calendar') }}">
 {% for direction, available in {prev: page > 1, next: page * 50 < total} %}
 {% set label = direction == 'prev' ? 'Previous Page' : 'Next Page' %}
 {% if available %}<a class="page-link {{ direction }}-page" href="{{ cpUrl('calendar/bookings/requests', {calendarIds: calendarSelection, availability, search, sort, page: direction == 'prev' ? page - 1 : page + 1}) }}" aria-label="{{ label|t('app') }}"></a>{% else %}<button type="button" class="page-link {{ direction }}-page disabled" disabled aria-label="{{ label|t('app') }}"></button>{% endif %}
-{% endfor %}</nav><span class="light" role="status" aria-live="polite">{{ '{count, plural, =1{1 request} other{# requests}}'|t('calendar', {count: total}) }}</span>
+{% endfor %}</nav>{% include 'calendar/_components/_index-page-range' with {pageSize: 50} %}</div>
 <div class="request-actions request-bulk-actions" data-request-bulk-actions role="group" aria-label="{{ 'Selected requests'|t('calendar') }}" hidden>
     <span class="light" data-request-selected-count role="status"></span>
     <button type="button" class="btn request-action-confirm" data-request-bulk-status="confirmed"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('check') }}</span> {{ 'Confirm selected'|t('calendar') }}</button>
-    <button type="button" class="btn request-action-decline" data-request-bulk-status="declined"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('xmark') }}</span> {{ 'Decline selected'|t('calendar') }}</button>
+    <button type="button" class="btn booking-decline-btn" data-request-bulk-status="declined"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('xmark') }}</span> {{ 'Decline selected'|t('calendar') }}</button>
 </div>
 </div></div>

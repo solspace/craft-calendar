@@ -1,6 +1,6 @@
 data-booking-id="{{ item.booking.id }}"
 data-calendar-id="{{ resource.id }}"
-data-increment="{{ resource.schedulingSettings.increment }}"
+data-increment="{{ resource.schedulingSettings.effectiveIncrement }}"
 data-duration="{{ (item.booking.endDate.timestamp - item.booking.startDate.timestamp) / 60 }}"
 data-customer="{{ item.booking.customerName }}"
 data-calendar-name="{{ resource.name }}"

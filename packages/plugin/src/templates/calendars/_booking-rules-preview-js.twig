@@ -1,0 +1,203 @@
+    document.querySelectorAll('.calendar-booking-rules').forEach(rules => {
+        const fields = rules.querySelector('[data-booking-rule-fields]');
+        const preview = rules.querySelector('.calendar-booking-preview');
+        const form = rules.closest('form');
+        const timezone = form.querySelector('select[name="scheduling[timezone]"]');
+        const get = name => preview.querySelector(`[data-preview-${name}]`);
+        const ruleInputs = fields.querySelectorAll('input[data-booking-rule]');
+        const overlapToggle = fields.querySelector('[data-booking-overlap-field] .lightswitch');
+        const gapInput = fields.querySelector('[data-booking-rule="buffer"]');
+        const allowsOverlap = () => overlapToggle.getAttribute('aria-checked') === 'true';
+
+        function updateGapField() {
+            gapInput.disabled = allowsOverlap();
+            gapInput.closest('.field').hidden = gapInput.disabled;
+        }
+        let timer;
+        let revision = 0;
+
+        function showStatus(message) {
+            get('status-text').textContent = message;
+            get('status').setAttribute('data-error', '');
+            get('status').hidden = false;
+            get('result').hidden = true;
+        }
+
+        function showRuleError(input) {
+            const message = {{ '{rule} must be a whole number between {min} and {max} {unit}.'|t('calendar')|json_encode|raw }};
+            showStatus(Craft.formatMessage(message, {
+                rule: input.dataset.ruleLabel,
+                min: Number(input.min),
+                max: Number(input.max),
+                unit: input.dataset.ruleUnit,
+            }));
+        }
+
+        function showPreview(data, hasMinimumNotice) {
+            const locale = document.documentElement.lang || undefined;
+            // The scheduling engine has already applied the calendar's local timezone.
+            const options = {timeZone: 'UTC'};
+            const time = new Intl.DateTimeFormat(locale, {...options, timeStyle: 'short'});
+            const date = new Intl.DateTimeFormat(locale, {...options, dateStyle: 'medium'});
+            const dateTime = new Intl.DateTimeFormat(locale, {...options, dateStyle: 'medium', timeStyle: 'short'});
+            const wallTime = value => new Date(value.slice(0, 19) + 'Z');
+            const format = (formatter, value) => formatter.format(wallTime(value));
+            const range = (start, end) => time.formatRange(wallTime(start), wallTime(end));
+
+            const lastDay = format(date, data.lastDay);
+            const relativeDayLabels = {today: 'Today at {time}', tomorrow: 'Tomorrow at {time}'};
+            const relativeDayLabel = relativeDayLabels[data.earliestDay];
+            const earliest = relativeDayLabel
+                ? Craft.t('calendar', relativeDayLabel, {time: format(time, data.earliest)})
+                : format(dateTime, data.earliest);
+            get('window').textContent = hasMinimumNotice
+                ? Craft.t('calendar', '{earliest} through {lastDay}', {earliest, lastDay})
+                : Craft.t('calendar', 'Now through {lastDay}', {lastDay});
+            const example = data.example;
+            get('empty').hidden = !!example;
+            get('example').hidden = !example;
+            if (example) {
+                const open = wallTime(example.opens).getTime();
+                const close = wallTime(example.closes).getTime();
+                const hourLength = 60 * 60 * 1000;
+                const position = ms => `${100 * (ms - open) / (close - open)}%`;
+
+                get('day').textContent = format(date, example.opens);
+                get('timeline').style.setProperty('--preview-hours', (close - open) / hourLength);
+                const hourLabels = [];
+                for (let tick = open; tick <= close; tick += hourLength) {
+                    const label = document.createElement('span');
+                    label.textContent = time.format(new Date(tick));
+                    label.style.insetBlockStart = position(tick);
+                    hourLabels.push(label);
+                }
+                get('ruler').replaceChildren(...hourLabels);
+
+                const laneEnds = [];
+                const rows = [];
+                let latestEnd = null;
+                let hasWait = false;
+                for (const booking of example.bookings) {
+                    const start = wallTime(booking.start).getTime();
+                    const end = wallTime(booking.end).getTime();
+                    const occupiedUntil = booking.gapEnd ? wallTime(booking.gapEnd).getTime() : end;
+                    const waitUntil = booking.firstOfferedStart ? wallTime(booking.firstOfferedStart).getTime() : start;
+                    if (latestEnd !== null && latestEnd < waitUntil) {
+                        const wait = document.createElement('li');
+                        wait.className = 'calendar-preview-wait';
+                        wait.style.insetBlockStart = position(latestEnd);
+                        wait.style.insetBlockEnd = `calc(100% - ${position(waitUntil)})`;
+                        const waitLabel = Craft.t('calendar', 'Extra wait, {range}', {
+                            range: time.formatRange(new Date(latestEnd), new Date(waitUntil)),
+                        });
+                        wait.title = waitLabel;
+                        wait.setAttribute('aria-label', waitLabel);
+                        rows.push(wait);
+                        hasWait = true;
+                    }
+                    latestEnd = Math.max(latestEnd ?? occupiedUntil, occupiedUntil);
+
+                    let lane = laneEnds.findIndex(previousEnd => previousEnd <= start);
+                    if (lane < 0) {
+                        lane = laneEnds.length;
+                    }
+                    laneEnds[lane] = occupiedUntil;
+
+                    const row = document.createElement('li');
+                    row.className = 'calendar-preview-booking';
+                    row.style.setProperty('--preview-lane', lane);
+                    row.style.insetBlockStart = position(start);
+                    row.style.insetBlockEnd = `calc(100% - ${position(occupiedUntil)})`;
+
+                    const timeLabel = range(booking.start, booking.end);
+                    const block = document.createElement('span');
+                    block.className = 'calendar-preview-booking-block';
+                    block.style.flexBasis = `${100 * (end - start) / (occupiedUntil - start)}%`;
+                    block.textContent = timeLabel;
+                    block.title = timeLabel;
+                    row.append(block);
+                    if (booking.gapEnd) {
+                        const gap = document.createElement('span');
+                        gap.className = 'calendar-preview-gap-block';
+                        const gapLabel = Craft.t('calendar', 'Gap until {time}', {time: format(time, booking.gapEnd)});
+                        gap.title = gapLabel;
+                        gap.setAttribute('aria-label', gapLabel);
+                        gap.setAttribute('role', 'img');
+                        row.append(gap);
+                    }
+                    rows.push(row);
+                }
+                get('bookings').style.setProperty('--preview-lanes', laneEnds.length);
+                get('bookings').replaceChildren(...rows);
+                get('gap-key').hidden = !example.bookings.some(booking => booking.gapEnd);
+                get('wait-key').hidden = !hasWait;
+                get('open-key').hidden = !example.bookings.some(booking => booking.firstOfferedStart);
+                const showSpacingTip = hasWait && example.suggestedSpacing !== null;
+                get('spacing-tip').hidden = !showSpacingTip;
+                if (showSpacingTip) {
+                    get('spacing-tip-text').textContent = Craft.t('calendar', {{ 'Set Start Time Spacing to {minutes, plural, one {# minute} other {# minutes}} to avoid the extra wait.'|json_encode|raw }}, {
+                        minutes: example.suggestedSpacing,
+                    });
+                }
+            }
+            get('status').hidden = true;
+            get('result').hidden = false;
+        }
+
+        function queuePreview() {
+            clearTimeout(timer);
+            const requestRevision = ++revision;
+            if (rules.closest('[data-calendar-type][hidden]')) {
+                return;
+            }
+
+            timer = setTimeout(async () => {
+                const data = {allowOverlap: allowsOverlap() ? 1 : 0};
+                for (const input of ruleInputs) {
+                    if (input.disabled) {
+                        continue;
+                    }
+                    if (!input.value || !input.validity.valid) {
+                        showRuleError(input);
+                        return;
+                    }
+                    data[input.dataset.bookingRule] = Number(input.value);
+                }
+                if (timezone) {
+                    data.timezone = timezone.value;
+                }
+
+                try {
+                    const response = await Craft.sendActionRequest('POST', 'calendar/booking-rules-preview', {data});
+                    if (requestRevision === revision) {
+                        const invalidInput = Array.from(ruleInputs).find(input => input.dataset.bookingRule === response.data.invalidRule);
+                        if (invalidInput) {
+                            showRuleError(invalidInput);
+                        } else if (response.data.error) {
+                            showStatus(response.data.error);
+                        } else {
+                            showPreview(response.data, Number(data.minimumNotice) > 0);
+                        }
+                    }
+                } catch (error) {
+                    if (requestRevision === revision) {
+                        showStatus(Craft.t('calendar', 'The preview couldn’t load. Edit a booking rule to try again.'));
+                    }
+                }
+            }, 180);
+        }
+
+        fields.addEventListener('input', queuePreview);
+        $(overlapToggle).on('change', () => {
+            updateGapField();
+            queuePreview();
+        });
+        $(timezone).on('change', queuePreview);
+        form.addEventListener('change', event => {
+            if (event.target.matches('input[type="radio"][name="type"]')) {
+                queuePreview();
+            }
+        });
+        updateGapField();
+        queuePreview();
+    });

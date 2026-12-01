@@ -4,7 +4,6 @@
     const results = document.getElementById('booking-results');
     const search = document.getElementById('booking-filter-search');
     const sort = document.getElementById('booking-sort');
-    const clear = form.querySelector('[data-booking-filter-clear]');
     const spinner = form.querySelector('.spinner');
     let timer;
     let composing = false;
@@ -30,7 +29,6 @@
             else url.searchParams.delete(name);
         }
         url.searchParams.delete('page');
-        clear.classList.toggle('hidden', values.get('calendarIds') === 'all' && !['bookingStatus', 'search'].some(name => values.get(name)));
         return url;
     }
 
@@ -253,18 +251,6 @@
     search.addEventListener('compositionstart', () => { composing = true; clearTimeout(timer); });
     search.addEventListener('compositionend', () => { composing = false; searchBookings(); });
     form.addEventListener('submit', event => { event.preventDefault(); filterBookings(); });
-    clear.addEventListener('click', event => {
-        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        syncBookingCalendarPicker('all');
-        ['booking-filter-status'].forEach(id => {
-            const select = document.getElementById(id);
-            if (select.selectize) select.selectize.setValue('', true);
-            else select.value = '';
-        });
-        search.value = '';
-        filterBookings();
-    });
     results.addEventListener('booking-status-changed', () => { warningsDirty = true; });
     results.addEventListener('booking-status-save', event => {
         if (event.detail > 0) { ++warningRevision; warningRequest?.abort(); }

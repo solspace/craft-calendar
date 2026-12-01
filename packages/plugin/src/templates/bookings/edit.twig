@@ -28,7 +28,7 @@
 <div class="booking-picker-controls">
 <div class="booking-calendar-control">
 {% set calendarOptions = [] %}{% for calendar in calendars %}{% if booking.id ? ((bookingPermissions[calendar.id].edit and bookingPermissions[calendar.id].reschedule) or calendar.id == booking.calendarId) : bookingPermissions[calendar.id].create %}{% set calendarOptions = calendarOptions|merge([{value: calendar.id, label: calendar.name, color: calendar.color}]) %}{% endif %}{% endfor %}
-{{ forms.selectizeField({label: resourceLabels.singular, name: 'calendarId', id: 'booking-calendar', options: calendarOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown booking-room-dropdown', searchField: ['text']}, disabled: not canChooseTime, value: booking.calendarId, required: true, errors: booking.getErrors('calendarId')}) }}
+{{ forms.selectizeField({label: resourceLabels.singular, name: 'calendarId', id: 'booking-calendar', options: calendarOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-room-dropdown', searchField: ['text']}, disabled: not canChooseTime, value: booking.calendarId, required: true, errors: booking.getErrors('calendarId')}) }}
 <p class="light" id="booking-timezone" title="{{ timezone }}">{{ 'Times shown in {timezone}.'|t('calendar', {timezone: timezone|calendarTimezoneName}) }}</p>
 </div>
 <div class="booking-date-control">
@@ -258,6 +258,20 @@ loadBookingSlots();
 :is(.booking-status-card, .booking-status-dropdown) {
     --booking-confirmed-accent:var(--fg-success,var(--success-color,#008a5b));
 }
+.booking-status-card.requested {
+    --status-background:light-dark(
+        color-mix(in srgb,var(--yellow-200,#fef08a) 44%,var(--pane-bg,#fff)),
+        color-mix(in srgb,var(--status-color) 10%,var(--pane-bg,#fff))
+    );
+    --status-border:light-dark(
+        var(--yellow-300,#fde047),
+        color-mix(in srgb,var(--status-color) 32%,var(--pane-bg,#fff))
+    );
+    --status-icon-background:light-dark(
+        var(--yellow-200,#fef08a),
+        color-mix(in srgb,var(--status-color) 17%,var(--pane-bg,#fff))
+    );
+}
 .booking-status-card.confirmed {
     --status-color:var(--booking-confirmed-accent);
     --status-background:light-dark(
@@ -300,13 +314,6 @@ loadBookingSlots();
 }
 .booking-status-picker .selectize-input .item > .flex, .booking-status-dropdown .option > .flex { gap:8px; align-items:center; }
 .booking-status-picker .selectize-input .status, .booking-status-dropdown .status { width:10px; height:10px; flex:0 0 10px; margin:0; }
-:root body .selectize-dropdown.booking-status-dropdown .option.selected {
-    color:var(--text-color) !important;
-    background:color-mix(in srgb,var(--link-color) 12%,var(--pane-bg));
-}
-:root body .selectize-dropdown.booking-status-dropdown .option:is(.active:not(.selected),:hover) {
-    background:color-mix(in srgb,var(--link-color) 20%,var(--pane-bg));
-}
 .booking-status-body { padding-inline-start:44px; }
 .booking-status-header .booking-status-meta { flex:1 1 280px; min-width:0; margin:0; font-size:12px; line-height:1.5; color:var(--light-text-color,#596673); }
 .booking-status-body .errors { margin:8px 0 0; }
@@ -332,14 +339,9 @@ loadBookingSlots();
 .booking-slots-options { margin:10px 0; }
 #booking-slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(148px, 1fr)); gap:8px; }
 #booking-slots .booking-slot { min-width:0; width:100%; min-height:34px; height:auto; padding:7px 10px; box-sizing:border-box; justify-content:center; font-size:12px; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; text-align:center; }
-#booking-slots .booking-slot.active {
-    background:var(--enabled-color,#11a697);
-    color:#10221e;
-}
 #booking-slots .booking-slot:disabled { flex-direction:column; gap:2px; background:var(--gray-050,#f3f6fa); color:var(--light-text-color,#596673); box-shadow:inset 0 0 0 1px var(--border-hairline,#e4e9ef); cursor:not-allowed; opacity:1; }
 #booking-slots .booking-slot[hidden] { display:none !important; }
 .booking-slot-booked-label { font-size:10px; line-height:1.2; }
-#booking-slots .booking-slot:focus-visible { outline:2px solid var(--link-color,#2563eb); outline-offset:2px; }
 #booking-slots-retry { margin-bottom:12px; }
 #booking-slots-retry[hidden] { display:none !important; }
 .booking-editor hr { margin:26px 0; }

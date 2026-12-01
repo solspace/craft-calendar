@@ -9,7 +9,9 @@
 .booking-calendar-menu .color.small { width:10px; height:10px; flex:0 0 10px; margin:0; }
 .booking-calendar-menu .booking-calendar-all label { font-weight:600; }
 .booking-calendar-menu hr { margin:5px 4px; }
-.booking-calendar-picker { max-width:240px; }
+.booking-calendar-picker { max-width:240px; align-items:center; gap:8px; }
+.booking-calendar-picker [data-calendar-dot] { flex:0 0 10px; width:10px; height:10px; margin:0; }
+.booking-calendar-picker [data-calendar-dot][hidden] { display:none; }
 .booking-calendar-picker [data-calendar-label] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* Match the Selectize filter triggers to Craft's room-picker menu button. */

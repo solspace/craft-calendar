@@ -1,18 +1,46 @@
 {% import '_includes/forms' as forms %}
 <div class="calendar-scheduling-settings">
+<div class="calendar-booking-fields-notice">
+    <span data-icon="info" aria-hidden="true"></span>
+    <div>
+        {{ 'All bookings share one custom field layout.'|t('calendar') }}
+        {% if currentUser and currentUser.admin and craft.app.config.general.allowAdminChanges %}
+            <a href="{{ cpUrl('calendar/bookings/fields') }}">{{ 'Manage booking fields'|t('calendar') }}</a>
+        {% endif %}
+    </div>
+</div>
 <h2>{{ 'Availability'|t('calendar') }}</h2>
 {{ forms.errorList(calendar.getErrors('scheduling')) }}
 <div class="calendar-scheduling-grid">
 {{ forms.lightswitchField({label: 'Active'|t('calendar'), instructions: 'Turn off to stop new bookings. Existing bookings remain available to manage and cancel.'|t('calendar'), name: 'scheduling[active]', on: scheduling.active}) }}
-{% for key, label in {availableFrom: 'Available From', availableUntil: 'Available Until'} %}
-    {{ forms.dateField({label: label|t('calendar'), instructions: 'Optional first or last bookable date, inclusive, in the scheduling timezone. Leave blank for open-ended availability.'|t('calendar'), name: 'scheduling['~key~']', value: attribute(scheduling, key) ? attribute(schedulingDates, key) : null, errors: scheduling.getErrors(key)}) }}
+{{ forms.selectizeField({
+    label: 'Booking Timezone'|t('calendar'),
+    instructions: 'Opening hours and booking times use this timezone, including daylight saving changes.'|t('calendar'),
+    id: 'booking-timezone',
+    fieldClass: 'calendar-booking-timezone',
+    name: 'scheduling[timezone]',
+    value: calendar.scheduling.timezone ?? craft.app.timeZone,
+    options: timezoneOptions|filter((option, key) => key != 'floating'),
+    selectizeOptions: {
+        dropdownClass: 'selectize-dropdown calendar-choice-dropdown',
+        searchField: ['text', 'value'],
+        extraPlugins: false,
+        placeholder: 'Search timezones'|t('calendar'),
+    },
+    required: true,
+}) }}
+{% for key, definition in {
+    availableFrom: ['Available From', 'First bookable date. Leave blank for no start date.'],
+    availableUntil: ['Available Until', 'Last bookable date. Leave blank for no end date.']
+} %}
+    {{ forms.dateField({label: definition[0]|t('calendar'), instructions: definition[1]|t('calendar'), fieldClass: 'calendar-scheduling-date', name: 'scheduling['~key~']', value: attribute(scheduling, key) ? attribute(schedulingDates, key) : null, errors: scheduling.getErrors(key)}) }}
 {% endfor %}
-{{ forms.selectField({label: 'Scheduling Timezone'|t('calendar'), instructions: 'Opening hours and booking times use this timezone, including daylight saving changes.'|t('calendar'), fieldClass: 'calendar-scheduling-wide', name: 'scheduling[timezone]', value: calendar.scheduling.timezone ?? craft.app.timeZone, options: timezoneOptions|filter((option, key) => key != 'floating'), required: true}) }}
 </div>
 {% include 'calendar/calendars/_weekly-hours' %}
 {{ forms.editableTableField({
     label: 'Availability Exceptions'|t('calendar'),
-    instructions: 'Closed overrides all hours; Custom hours replaces the weekly hours; Block time removes part of a day. For a single day, use the same start and end date.'|t('calendar'),
+    instructions: 'Closed makes the full day unavailable. Custom hours replaces the weekly schedule. Block time makes part of the day unavailable. For a single day, use the same start and end date.'|t('calendar'),
+    fieldClass: 'calendar-availability-exceptions',
     id: 'scheduling-exceptions', name: 'scheduling[exceptions]',
     cols: {
         label: {type: 'singleline', heading: 'Reason'|t('calendar'), placeholder: 'Holiday'|t('calendar')},

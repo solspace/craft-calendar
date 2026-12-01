@@ -21,6 +21,8 @@
     const prefix = root.querySelector("#prefix");
     if (!form || !prefix) return;
 
+    // Craft's hidden action input shadows the form.action property.
+    const postUrl = form.getAttribute("action") || window.location.href;
     const submit = form.querySelector('[type="submit"]');
     const prefixError = root.querySelector("[data-prefix-error]");
     if (prefixError) {
@@ -41,7 +43,7 @@
       "Enter a folder name using letters, numbers, hyphens, underscores, or dots. Start with a letter or number."
     );
     const warning = root.querySelector("[data-existing-templates]");
-    const checkStatus = root.querySelector(".freeform-demo-check-status");
+    const checkStatus = root.querySelector(".calendar-demo-check-status");
     const checkMessage = root.querySelector("[data-destination-status]");
     const retryCheck = root.querySelector("[data-retry-destination]");
     let checkedPrefix = form.dataset.checkedPrefix || prefix.value;
@@ -93,7 +95,7 @@
         data.set("action", "calendar/code-pack/check-destination");
         data.set("prefix", value);
         try {
-          const response = await fetch(form.action, {
+          const response = await fetch(postUrl, {
             method: "POST",
             body: data,
             credentials: "same-origin",
@@ -157,7 +159,7 @@
       progress.focus();
 
       try {
-        const response = await fetch(form.action, {
+        const response = await fetch(postUrl, {
           method: "POST",
           body: data,
           credentials: "same-origin",

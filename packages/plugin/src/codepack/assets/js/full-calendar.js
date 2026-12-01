@@ -43,8 +43,8 @@
         return `${formatUtcDate(date)}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
     }
 
-    function formatDateTimeInput(date) {
-        return formatUtcDateTime(date).slice(0, 16);
+    function formatTimeInput(date) {
+        return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
     }
 
     function serializeEventDate(date, allDay) {
@@ -550,10 +550,9 @@
         const creatorAllDay = document.getElementById("event-all-day");
         const creatorStartDate = document.getElementById("event-start-date");
         const creatorEndDate = document.getElementById("event-end-date");
-        const creatorStartDateTime = document.getElementById("event-start-datetime");
-        const creatorEndDateTime = document.getElementById("event-end-datetime");
-        const creatorAllDayFields = creatorDialog.querySelector("[data-all-day-fields]");
-        const creatorTimedFields = creatorDialog.querySelector("[data-timed-fields]");
+        const creatorStartTime = document.getElementById("event-start-time");
+        const creatorEndTime = document.getElementById("event-end-time");
+        const creatorAllDayHelp = document.getElementById("event-all-day-help");
         const creatorError = creatorDialog.querySelector("[data-create-error]");
         const creatorSubmit = creatorDialog.querySelector("[data-create-submit]");
 
@@ -567,27 +566,19 @@
 
         function updateCreatorMode() {
             const allDay = creatorAllDay.checked;
-            creatorAllDayFields.hidden = !allDay;
-            creatorTimedFields.hidden = allDay;
-            creatorStartDate.required = allDay;
-            creatorEndDate.required = allDay;
-            creatorStartDateTime.required = !allDay;
-            creatorEndDateTime.required = !allDay;
+            for (const field of [creatorStartTime, creatorEndTime]) {
+                field.parentElement.hidden = allDay;
+                field.disabled = allDay;
+                field.required = !allDay;
+            }
+            creatorAllDayHelp.hidden = !allDay;
+            if (allDay) creatorEndDate.setAttribute("aria-describedby", creatorAllDayHelp.id);
+            else creatorEndDate.removeAttribute("aria-describedby");
         }
 
         function synchronizeCreatorFields() {
-            if (creatorAllDay.checked) {
-                creatorStartDate.value = creatorStartDateTime.value.slice(0, 10);
-                creatorEndDate.value = creatorEndDateTime.value.slice(0, 10);
-
-                if (creatorStartDate.value && creatorEndDate.value <= creatorStartDate.value) {
-                    creatorEndDate.value = shiftDate(creatorStartDate.value, 1);
-                }
-            } else {
-                const startTime = creatorStartDateTime.value.slice(11) || "00:00";
-                const endTime = creatorEndDateTime.value.slice(11) || "00:00";
-                creatorStartDateTime.value = `${creatorStartDate.value}T${startTime}`;
-                creatorEndDateTime.value = `${creatorEndDate.value}T${endTime}`;
+            if (creatorAllDay.checked && creatorStartDate.value && creatorEndDate.value <= creatorStartDate.value) {
+                creatorEndDate.value = shiftDate(creatorStartDate.value, 1);
             }
 
             updateCreatorMode();
@@ -620,8 +611,8 @@
             creatorAllDay.checked = selection.allDay;
             creatorStartDate.value = formatUtcDate(selection.start);
             creatorEndDate.value = formatUtcDate(selection.end);
-            creatorStartDateTime.value = formatDateTimeInput(selection.start);
-            creatorEndDateTime.value = formatDateTimeInput(selection.end);
+            creatorStartTime.value = formatTimeInput(selection.start);
+            creatorEndTime.value = formatTimeInput(selection.end);
             updateCreatorMode();
             creatorDialog.showModal();
             window.requestAnimationFrame(() => creatorTitle.focus());
@@ -646,11 +637,11 @@
 
             const allDay = creatorAllDay.checked;
             const start = parseUtcInput(
-                allDay ? creatorStartDate.value : creatorStartDateTime.value,
+                allDay ? creatorStartDate.value : `${creatorStartDate.value}T${creatorStartTime.value}`,
                 allDay,
             );
             const end = parseUtcInput(
-                allDay ? creatorEndDate.value : creatorEndDateTime.value,
+                allDay ? creatorEndDate.value : `${creatorEndDate.value}T${creatorEndTime.value}`,
                 allDay,
             );
 

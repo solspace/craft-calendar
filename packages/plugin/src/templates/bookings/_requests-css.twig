@@ -1,3 +1,4 @@
+{% include 'calendar/_components/_index-table-css' %}
 .booking-request-filters { display:flex; align-items:center; flex-wrap:wrap; gap:10px; width:100%; margin:0; }
 .booking-request-filters > .select.selectize { width:180px; }
 .booking-request-filters .selectize-input .item > .flex,
@@ -29,7 +30,8 @@
     align-items:center;
     gap:8px;
 }
-.request-actions > .btn {
+.request-actions > .btn,
+.request-actions > form > .btn {
     flex:0 0 auto;
     min-height:28px;
     height:auto;
@@ -63,14 +65,14 @@
     background:color-mix(in srgb,var(--reschedule-bg) 90%,var(--reschedule-color));
 }
 .request-actions .request-action-confirm {
-    background:var(--enabled-color,#11a697);
-    color:#10221e;
+    background:light-dark(#a7ddd3,var(--enabled-color,#11a697));
+    color:light-dark(#155c51,#10221e);
     box-shadow:none;
 }
 .request-actions .request-action-confirm:hover {
-    background:color-mix(in srgb,var(--enabled-color,#11a697) 86%,#fff);
+    background:light-dark(#91d2c6,color-mix(in srgb,var(--enabled-color,#11a697) 86%,#fff));
 }
-.request-actions .request-action-decline { color:var(--fg-error,var(--error-color,#cf1124)); }
+{% include 'calendar/bookings/_decline-button-css' %}
 .request-actions .btn:focus-visible { outline:2px solid var(--focus-ring-color,var(--link-color)); outline-offset:2px; }
 
 .request-bulk-actions { margin-inline-start:auto; flex-wrap:wrap; }

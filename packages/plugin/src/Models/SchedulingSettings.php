@@ -7,6 +7,14 @@ use Solspace\Calendar\Library\Scheduling\Availability;
 
 class SchedulingSettings extends Model
 {
+    public const BOOKING_RULE_LIMITS = [
+        'duration' => [1, 1440],
+        'increment' => [0, 1440],
+        'buffer' => [0, 1440],
+        'minimumNotice' => [0, 8760],
+        'maximumAdvance' => [1, 730],
+    ];
+
     public bool $active = true;
     public ?string $availableFrom = null;
     public ?string $availableUntil = null;
@@ -30,6 +38,11 @@ class SchedulingSettings extends Model
         ['day' => 6, 'start' => '08:00', 'end' => '21:00'],
     ];
     public array $exceptions = [];
+
+    public function getEffectiveIncrement(): int
+    {
+        return Availability::effectiveIncrement($this->increment, $this->duration);
+    }
 
     /** Show Sunday first, preserving split-period order and the saved configuration. */
     public function getHoursForDisplay(): array
@@ -59,10 +72,11 @@ class SchedulingSettings extends Model
         return [
             [['timezone'], 'required'],
             [['timezone'], 'in', 'range' => \DateTimeZone::listIdentifiers()],
-            [['duration', 'increment'], 'integer', 'min' => 1, 'max' => 1440],
-            [['buffer'], 'integer', 'min' => 0, 'max' => 1440],
-            [['minimumNotice'], 'integer', 'min' => 0, 'max' => 8760],
-            [['maximumAdvance'], 'integer', 'min' => 1, 'max' => 730],
+            ...array_map(
+                static fn (string $rule, array $range) => [[$rule], 'integer', 'min' => $range[0], 'max' => $range[1]],
+                array_keys(self::BOOKING_RULE_LIMITS),
+                array_values(self::BOOKING_RULE_LIMITS),
+            ),
             [['notificationEmail'], 'email'],
             [['hours'], 'validateAvailability', 'skipOnEmpty' => false],
         ];

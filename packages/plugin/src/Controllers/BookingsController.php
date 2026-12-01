@@ -16,9 +16,11 @@ use Solspace\Calendar\Library\Scheduling\BookingConflictException;
 use Solspace\Calendar\Library\Scheduling\BookingHistory;
 use Solspace\Calendar\Library\Scheduling\BookingNotifications;
 use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
+use Solspace\Calendar\Library\Scheduling\BookingSpam;
 use Solspace\Calendar\Library\Scheduling\RequestQueue;
 use Solspace\Calendar\Library\Scheduling\Schedule;
 use Solspace\Calendar\Library\SpamProtection\Captcha;
+use Solspace\Calendar\Library\SpamProtection\CaptchaResult;
 use Solspace\Calendar\Models\BookingNotificationSettings;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Records\CalendarRecord;
@@ -31,6 +33,13 @@ use yii\web\TooManyRequestsHttpException;
 class BookingsController extends BaseController
 {
     protected array|bool|int $allowAnonymous = ['slots', 'request'];
+
+    public function beforeAction($action): bool
+    {
+        Calendar::getInstance()->requirePro();
+
+        return parent::beforeAction($action);
+    }
 
     public function actionIndex(): Response
     {
@@ -147,10 +156,96 @@ class BookingsController extends BaseController
             $view = \Craft::$app->getView();
             $html = $view->renderTemplate('calendar/bookings/_requests-list', $variables, View::TEMPLATE_MODE_CP);
 
-            return $this->asJson(['html' => $html, 'headHtml' => $view->getHeadHtml(), 'bodyHtml' => $view->getBodyHtml(), 'requestCount' => $requestCount]);
+            return $this->asJson([
+                'html' => $html,
+                'headHtml' => $view->getHeadHtml(),
+                'bodyHtml' => $view->getBodyHtml(),
+                'requestCount' => $requestCount,
+                'navBadgeCount' => Calendar::getInstance()->getBookingNavBadgeCount(array_keys($calendars), $requestCount),
+            ]);
         }
 
         return $this->renderTemplate('calendar/bookings/requests', $variables);
+    }
+
+    public function actionSpam(): Response
+    {
+        $calendars = $this->manageableCalendars();
+        $request = \Craft::$app->request;
+
+        try {
+            $calendarIds = Schedule::calendarIds($calendars, $request->getQueryParam('calendarIds', 'all'));
+        } catch (\OutOfBoundsException) {
+            throw new ForbiddenHttpException();
+        } catch (\InvalidArgumentException) {
+            throw new BadRequestHttpException();
+        }
+        $search = $request->getQueryParam('search', '');
+        if (!\is_string($search)) {
+            throw new BadRequestHttpException();
+        }
+
+        $search = trim($search);
+        $result = (new BookingSpam())->page($calendarIds, $search, max(1, (int) $request->getQueryParam('page', 1)));
+        \Craft::$app->response->headers->set('Cache-Control', 'no-store');
+
+        $variables = $this->variables() + $result + [
+            'calendarIds' => $calendarIds,
+            'calendarSelection' => \count($calendarIds) === \count($calendars) ? 'all' : implode(',', $calendarIds),
+            'search' => $search,
+            'unavailableSpamIds' => Calendar::getInstance()->bookings->unavailableRequestTimes($result['rows'], $calendars, batchDates: true),
+        ];
+        if ($request->getAcceptsJson()) {
+            return $this->asJson([
+                'html' => \Craft::$app->getView()->renderTemplate('calendar/bookings/_spam-list', $variables, View::TEMPLATE_MODE_CP),
+            ]);
+        }
+
+        return $this->renderTemplate('calendar/bookings/spam', $variables);
+    }
+
+    public function actionReviewSpam(): Response
+    {
+        $calendars = $this->manageableCalendars();
+        $row = $this->spamDetails($calendars);
+        $calendar = $calendars[$row['calendarId']];
+        $bookings = Calendar::getInstance()->bookings;
+
+        return $this->asCpScreen()->title(Calendar::t('Review Request'))
+            ->contentTemplate('calendar/bookings/_spam-review', [
+                'booking' => $row,
+                'calendar' => $calendar,
+                'unavailable' => isset($bookings->unavailableRequestTimes([$row], $calendars)[$row['id']]),
+                'canRestore' => $bookings->can($calendar, 'create'),
+                'bookingTimeFormat' => 'icu:'.DateFormatHelper::get(DateFormatHelper::TYPE_TIME, length: 'short'),
+                'publicFields' => $bookings->getPublicFields(),
+            ])
+        ;
+    }
+
+    public function actionSpamSlots(): Response
+    {
+        $calendars = $this->manageableCalendars('create');
+        $row = $this->spamDetails($calendars);
+        $date = \Craft::$app->request->getRequiredQueryParam('date');
+        if (!\is_string($date) || !Availability::validDate($date)) {
+            throw new BadRequestHttpException();
+        }
+        $duration = BookingSpam::duration($row['startDate'], $row['endDate']);
+
+        return $this->asJson([
+            'slots' => null === $duration ? [] : Calendar::getInstance()->bookings->availableSlots($calendars[$row['calendarId']], $date, public: false, duration: $duration),
+        ]);
+    }
+
+    public function actionRestoreSpam(): ?Response
+    {
+        return $this->reviewSpam(true);
+    }
+
+    public function actionDiscardSpam(): ?Response
+    {
+        return $this->reviewSpam(false);
     }
 
     public function actionReviewRequest(): Response
@@ -575,13 +670,21 @@ class BookingsController extends BaseController
         $spamSettings = Calendar::getInstance()->settings->getSettingsModel();
         $captchaConfig = $captcha->getClientConfig($spamSettings);
         $token = $request->getBodyParam('captchaToken', $request->getBodyParam('bookingCaptchaToken', $captchaConfig ? $request->getBodyParam($captchaConfig['responseField']) : null));
-        if (!$captcha->verify($spamSettings, $token, $request->getUserIP(), userAgent: $request->getUserAgent())) {
-            $booking->addError('bookingCaptchaToken', Calendar::t('Please complete the spam protection check and try again.'));
+        $assessment = $captcha->assess($spamSettings, $token, $request->getUserIP(), userAgent: $request->getUserAgent());
+        $quarantine = $assessment->canQuarantine() && $spamSettings->captchaQuarantineBookings;
+        if (CaptchaResult::Passed !== $assessment && !$quarantine) {
+            $booking->addError(
+                'bookingCaptchaToken',
+                $spamSettings->getCustomBookingCaptchaErrorMessage() ?? Calendar::t('Please complete the spam protection check and try again.'),
+            );
         }
         $postedFields = (array) $request->getBodyParam('fields', []);
-        foreach (Calendar::getInstance()->bookings->getPublicFields() as $element) {
+        $publicValues = [];
+        foreach (Calendar::getInstance()->bookings->getPublicFields() as $uid => $element) {
             $handle = $element->getField()->handle;
-            $booking->setFieldValue($handle, $postedFields[$handle] ?? null);
+            $value = $postedFields[$handle] ?? null;
+            $publicValues[$uid] = $value;
+            $booking->setFieldValue($handle, $value);
             if ($element->required && $element->getField()->isValueEmpty($booking->getFieldValue($handle), $booking)) {
                 $booking->addError('field:'.$handle, Calendar::t('{field} is required.', ['field' => $element->getField()->name]));
             }
@@ -601,7 +704,10 @@ class BookingsController extends BaseController
         if (!$available) {
             $booking->addError('startDate', Calendar::t('This time is no longer available. Please choose another time.'));
         }
-        if (!$available || $booking->hasErrors() || !Calendar::getInstance()->bookings->save($booking)) {
+        if ($quarantine && !$booking->hasErrors() && $booking->validate() && (new BookingSpam())->quarantine($booking, $publicValues, $assessment)) {
+            return $this->asSuccess(Calendar::t('Your booking request has been received. Your time is reserved only after confirmation.'), ['confirmed' => false]);
+        }
+        if ($quarantine || !$available || $booking->hasErrors() || !Calendar::getInstance()->bookings->save($booking)) {
             return $this->asFailure(Calendar::t('Could not submit booking.'), ['errors' => $booking->getErrors()], ['booking' => $booking]);
         }
 
@@ -753,6 +859,82 @@ class BookingsController extends BaseController
             'calendar' => $calendar, 'calendarId' => $calendarId, 'calendarIds' => $calendarIds, 'calendarSelection' => $calendarSelection, 'displayTimezone' => $zone->getName(), 'scheduleTimezone' => $scheduleTimezone, 'automaticTimezone' => $automaticTimezone, 'timezoneOptions' => $timezoneOptions, 'days' => $days, 'date' => $date, 'scheduleView' => $scheduleView, 'scheduleLayout' => $scheduleLayout,
             'previous' => $start->modify('day' === $scheduleView ? '-1 day' : '-7 days')->format('Y-m-d'), 'next' => $end->format('Y-m-d'),
         ]);
+    }
+
+    private function spamDetails(array $calendars): array
+    {
+        $id = filter_var(\Craft::$app->request->getRequiredQueryParam('spamId'), \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (false === $id) {
+            throw new BadRequestHttpException();
+        }
+        \Craft::$app->response->headers->set('Cache-Control', 'no-store');
+
+        return (new BookingSpam())->details($id, array_keys($calendars))
+            ?? throw new NotFoundHttpException(Calendar::t('This spam request is no longer available.'));
+    }
+
+    private function reviewSpam(bool $restore): ?Response
+    {
+        $this->requireCpRequest();
+        $this->requirePostRequest();
+        $request = \Craft::$app->request;
+        $selected = $request->getBodyParam('spamIds');
+        $start = $restore && null === $selected ? $request->getBodyParam('start', '') : '';
+        if (!\is_string($start)) {
+            throw new BadRequestHttpException();
+        }
+        $replacement = '' !== $start ? $this->parseStart($start) : null;
+        $ids = $selected ?? [$request->getRequiredBodyParam('spamId')];
+        if (!\is_array($ids) || !$ids || \count($ids) > BookingSpam::PAGE_SIZE) {
+            throw new BadRequestHttpException();
+        }
+        $validated = [];
+        foreach ($ids as $id) {
+            $id = filter_var($id, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (false === $id) {
+                throw new BadRequestHttpException();
+            }
+            $validated[$id] = $id;
+        }
+
+        $calendars = $this->manageableCalendars($restore ? 'create' : 'delete');
+        $spam = new BookingSpam();
+        // Authorize all selected requests before changing any of them.
+        $rows = $spam->find(array_values($validated), array_keys($calendars));
+        if (\count($rows) !== \count($validated)) {
+            throw new NotFoundHttpException();
+        }
+
+        $errors = [];
+        foreach ($rows as $row) {
+            $error = $restore
+                ? $spam->restore($row, $replacement)
+                : ($spam->discard($row) ? null : Calendar::t('This spam request is no longer available.'));
+            if (null !== $error) {
+                $errors[] = $error;
+            }
+        }
+        $session = \Craft::$app->session;
+        if (null === $selected) {
+            if ($errors) {
+                $session->setError($errors[0]);
+            } else {
+                $session->setNotice(Calendar::t($restore ? 'Request restored to Requests.' : 'Spam request discarded.'));
+            }
+        } else {
+            $completed = \count($rows) - \count($errors);
+            $message = Calendar::t($restore
+                ? '{count, plural, one{# request restored to Requests.} other{# requests restored to Requests.}}'
+                : '{count, plural, one{# spam request discarded.} other{# spam requests discarded.}}', ['count' => $completed]);
+            if ($errors) {
+                $message .= ' '.Calendar::t('{count, plural, one{# request could not be processed.} other{# requests could not be processed.}}', ['count' => \count($errors)]);
+                $session->setError($message.' '.implode(' ', array_unique($errors)));
+            } else {
+                $session->setNotice($message);
+            }
+        }
+
+        return $this->redirectToPostedUrl(default: UrlHelper::cpUrl('calendar/bookings/spam'));
     }
 
     private function renderEdit(Booking $booking): Response

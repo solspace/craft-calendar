@@ -3,6 +3,7 @@
 namespace Solspace\Tests\Unit\Calendar\Models;
 
 use PHPUnit\Framework\TestCase;
+use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Models\SettingsModel;
 
 /**
@@ -16,7 +17,16 @@ class SettingsModelTest extends TestCase
     {
         $settings = new SettingsModel();
         self::assertFalse($settings->showBookingRequestBadge);
+        self::assertSame('none', $settings->getBookingNavBadge());
         $settings->setAttributes(['showBookingRequestBadge' => '1']);
+        self::assertSame('requests', $settings->getBookingNavBadge());
+        foreach (['events-today', 'requests', 'spam', 'both', 'none'] as $mode) {
+            $settings->setAttributes(['bookingNavBadge' => $mode]);
+            self::assertTrue($settings->validate(['bookingNavBadge']));
+            self::assertSame($mode, (new SettingsModel($settings->toArray()))->getBookingNavBadge());
+        }
+        $settings->bookingNavBadge = 'unknown';
+        self::assertFalse($settings->validate(['bookingNavBadge']));
         self::assertTrue($settings->validate(['showBookingRequestBadge']));
         self::assertTrue((new SettingsModel($settings->toArray()))->showBookingRequestBadge);
         $settings->setAttributes(['showBookingRequestBadge' => '0']);
@@ -49,6 +59,39 @@ class SettingsModelTest extends TestCase
         self::assertFalse($loaded->validate(['bookingResourceLabelPlural']));
     }
 
+    public function testControlPanelFeaturesDefaultToAllAndFilterTheLandingPage(): void
+    {
+        $settings = new SettingsModel();
+        $settings->defaultView = Calendar::VIEW_BOOKINGS;
+        self::assertSame(SettingsModel::CP_FEATURES, $settings->getEnabledCpFeatures());
+        self::assertSame(Calendar::VIEW_BOOKINGS, $settings->getCpDefaultView());
+
+        $settings->setAttributes(['cpFeatures' => ['events']]);
+        self::assertTrue($settings->validate(['cpFeatures']));
+        self::assertSame(['events'], (new SettingsModel($settings->toArray()))->getEnabledCpFeatures());
+        self::assertSame(Calendar::VIEW_OVERVIEW, $settings->getCpDefaultView());
+
+        $settings->setAttributes(['cpFeatures' => ['bookings']]);
+        $settings->defaultView = Calendar::VIEW_EVENTS;
+        self::assertTrue($settings->validate(['cpFeatures']));
+        self::assertSame(['bookings'], $settings->getEnabledCpFeatures());
+        self::assertSame(Calendar::VIEW_BOOKINGS, $settings->getCpDefaultView());
+        self::assertSame(['events'], $settings->getEnabledCpFeatures(false));
+        self::assertSame(Calendar::VIEW_EVENTS, $settings->getCpDefaultView(false));
+
+        $legacy = new SettingsModel(['cpFeatureMode' => 'bookings']);
+        self::assertSame(['bookings'], $legacy->getEnabledCpFeatures());
+        $legacy->setAttributes(['cpFeatures' => ['events', 'bookings']]);
+        self::assertTrue($legacy->validate(['cpFeatures']));
+        self::assertSame(SettingsModel::CP_FEATURES, (new SettingsModel($legacy->toArray()))->getEnabledCpFeatures());
+
+        foreach (['', [], ['unknown'], ['events', 'events']] as $invalidSelection) {
+            $settings->setAttributes(['cpFeatures' => $invalidSelection]);
+            self::assertFalse($settings->validate(['cpFeatures']));
+            self::assertNotEmpty($settings->getErrors('cpFeatures'));
+        }
+    }
+
     public function testBookingSubpageDefaultsAndValidation(): void
     {
         $settings = new SettingsModel();
@@ -62,6 +105,10 @@ class SettingsModelTest extends TestCase
         $settings->setAttributes(['defaultBookingView' => 'requests']);
         self::assertSame('requests', $settings->toArray()['defaultBookingView']);
         self::assertSame('calendar/bookings/requests', $settings->getBookingDefaultPath());
+        self::assertTrue($settings->validate(['defaultBookingView']));
+        $settings->setAttributes(['defaultBookingView' => 'spam']);
+        self::assertSame('spam', $settings->toArray()['defaultBookingView']);
+        self::assertSame('calendar/bookings/spam', $settings->getBookingDefaultPath());
         self::assertTrue($settings->validate(['defaultBookingView']));
         foreach (['invalid', ''] as $value) {
             $settings->defaultBookingView = $value;

@@ -47,7 +47,7 @@ class BookingHistoryTest extends TestCase
         $this->db->createCommand('CREATE TABLE calendar_calendars (id INTEGER PRIMARY KEY, type TEXT, scheduling TEXT)')->execute();
         $this->db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY, calendarId INTEGER, startDate TEXT, endDate TEXT, customerName TEXT, customerEmail TEXT, notes TEXT, bookingStatus TEXT, buffer INTEGER, statusChangedAt TEXT, statusChangedById INTEGER, statusChangedByName TEXT, statusChangeSource TEXT)')->execute();
         $settings = (new SchedulingSettings(['timezone' => 'America/Winnipeg']))->toArray();
-        $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'scheduling', 'scheduling' => json_encode($settings)])->execute();
+        $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'booking', 'scheduling' => json_encode($settings)])->execute();
         $this->db->createCommand()->insert('elements', ['id' => 42])->execute();
         $this->db->createCommand()->insert('calendar_bookings', ['id' => 42, 'calendarId' => 1, 'startDate' => '2026-10-12 14:00:00', 'endDate' => '2026-10-12 14:30:00', 'customerName' => 'Customer', 'customerEmail' => 'customer@example.com', 'notes' => 'Original notes', 'bookingStatus' => 'confirmed', 'buffer' => 0, 'statusChangedAt' => '2026-10-11 06:56:00', 'statusChangedById' => 7, 'statusChangedByName' => 'Kelsey', 'statusChangeSource' => 'user'])->execute();
         $cache = new ArrayCache();
@@ -97,6 +97,7 @@ class BookingHistoryTest extends TestCase
         };
         $calendars = $this->createMock(CalendarsService::class);
         $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+        $plugin->edition = Calendar::EDITION_PRO;
         $plugin->setComponents(['calendars' => $calendars]);
         Calendar::setInstance($plugin);
         $service = $this->getMockBuilder(BookingsService::class)->onlyMethods(['canManage', 'can', 'save'])->getMock();
@@ -168,7 +169,7 @@ class BookingHistoryTest extends TestCase
         foreach ($row as $key => $value) {
             $booking->{$key} = \in_array($key, ['startDate', 'endDate', 'statusChangedAt'], true) && $value ? new \DateTimeImmutable($value, new \DateTimeZone('UTC')) : $value;
         }
-        $booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 1, 'type' => 'scheduling', 'scheduling' => ['timezone' => 'America/Winnipeg']]));
+        $booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 1, 'type' => 'booking', 'scheduling' => ['timezone' => 'America/Winnipeg']]));
 
         return $booking;
     }

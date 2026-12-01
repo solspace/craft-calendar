@@ -70,8 +70,8 @@
             if (current === latest) times.removeAttribute('aria-busy');
         }
     }
-    date.addEventListener('click', () => {
-        if (submitting || date.matches(':disabled') || typeof date.showPicker !== 'function') return;
+    date.addEventListener('click', (event) => {
+        if (event.defaultPrevented || submitting || date.matches(':disabled') || typeof date.showPicker !== 'function') return;
         try {
             date.showPicker();
         } catch (_) {
@@ -94,7 +94,7 @@
         event.preventDefault();
         if (submitting) return;
         if (!form.querySelector('[name="start"]:checked')) { showError(labels.choose); return; }
-        if (!captchaReady()) { showError(captchaLabels.check); return; }
+        if (!captchaReady()) { showError({{ (bookingCaptchaErrorMessage ?? null)|json_encode|raw }} || captchaLabels.check); return; }
         if (!form.reportValidity()) return;
         const body = new FormData(form);
         submitting = true;

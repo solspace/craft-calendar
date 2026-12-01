@@ -200,9 +200,14 @@ class DiagnosticsService extends Component
 
         $bookingConfiguration = [
             $row(Calendar::t('Bookings Label'), $model->getBookingLabel()),
-            $row(Calendar::t('Default Bookings Subpage'), 'schedule' === $model->defaultBookingView ? Calendar::t('Schedule') : $model->getBookingLabel()),
+            $row(Calendar::t('Default Bookings Subpage'), match ($model->defaultBookingView) {
+                'requests' => Calendar::t('Requests'),
+                'schedule' => Calendar::t('Schedule'),
+                'spam' => Calendar::t('Spam'),
+                default => $model->getBookingLabel(),
+            }),
             $row(Calendar::t('Default Schedule Layout'), 'combined' === $model->getBookingScheduleLayout() ? Calendar::t('Combined') : Calendar::t('By Calendar')),
-            $row(Calendar::t('Booking Date Storage'), Calendar::t('UTC instants'), 'none', Calendar::t('Booking times are converted to UTC for storage and displayed in the scheduling calendar’s timezone.')),
+            $row(Calendar::t('Booking Date Storage'), Calendar::t('UTC instants'), 'none', Calendar::t('Booking times are converted to UTC for storage and displayed in the booking calendar’s timezone.')),
             $booleanRow(Calendar::t('Automatic Queue Processing'), $general->runQueueAutomatically, note: Calendar::t('Booking notifications use Craft’s queue. An external queue worker can process jobs when automatic processing is disabled.')),
         ];
         $provider = $model->getCaptchaProvider();
@@ -274,7 +279,7 @@ class DiagnosticsService extends Component
             $allCalendars = $plugin->calendars->getAllCalendars();
             $statistics[] = $row(Calendar::t('Calendars'), \count($allCalendars));
             $statistics[] = $row(Calendar::t('Event Calendars'), \count(array_filter($allCalendars, static fn ($calendar) => !$calendar->getIsScheduling())));
-            $bookingStatistics[] = $row(Calendar::t('Scheduling Calendars'), \count(array_filter($allCalendars, static fn ($calendar) => $calendar->getIsScheduling())));
+            $bookingStatistics[] = $row(Calendar::t('Booking Calendars'), \count(array_filter($allCalendars, static fn ($calendar) => $calendar->getIsScheduling())));
             $calendarSites = [];
             foreach ($plugin->calendarSites->getAllSiteSettings() as $site) {
                 $calendarSites[$site->calendarId][] = $site->getSite()?->name ?? (string) $site->siteId;
@@ -503,7 +508,8 @@ class DiagnosticsService extends Component
             $rows[] = $booleanRow('Allow Guest Bookings', $settings->allowGuests);
         }
         foreach (['duration' => 'Booking Duration (Minutes)', 'increment' => 'Start-Time Interval (Minutes)', 'buffer' => 'Buffer After Booking (Minutes)', 'minimumNotice' => 'Minimum Notice (Hours)', 'maximumAdvance' => 'Maximum Advance (Days)'] as $attribute => $label) {
-            $rows[] = $ruleRow($label, $settings->{$attribute}, $attribute);
+            $value = 'increment' === $attribute && 0 === $settings->increment ? $settings->getEffectiveIncrement() : $settings->{$attribute};
+            $rows[] = $ruleRow($label, $value, $attribute);
         }
         $rows[] = $booleanRow('Allow Overlapping Bookings', $settings->allowOverlap);
         $rows[] = $booleanRow('Require Approval', $settings->requireApproval);
