@@ -58,6 +58,7 @@
 - Added `OccurrencesService` and `SeriesService` for editing occurrences and series from PHP.
 
 ### Changed
+- Simplified the Feed Me mapping screen for Calendar events. It shows supported match fields, explains date and status defaults, and keeps separately mapped recurrence settings under Advanced recurrence.
 - Raised the minimum Craft CMS version to 5.9.18, matching the APIs and mailer exception handling used by Calendar 6. PHP 8.2 remains required.
 - Collapsed Booking Calendar Details by default on the Diagnostics page, matching Event Calendar Details.
 - Clarified global, calendar-specific, and full-access booking permissions with native help notes in Craft's permission settings.
@@ -115,6 +116,9 @@
 - Occurrence queries can only be ordered by occurrence columns and field handles.
 
 ### Fixed
+- Fixed Feed Me imports of all-day and recurring Calendar events, including existing feeds with separate recurrence fields. Invalid import targets and missing match values now produce actionable errors.
+- Feed Me skips ambiguous event matches. When the import strategy deletes or disables missing events, a row error stops the feed before that cleanup runs.
+- Feed Me rejects invalid recurrence dates and preserves the event’s enabled status when a mapped value is blank and there is no default.
 - Fixed the first site-specific edit to a recurring occurrence copying translated titles and field values to other sites.
 - Fixed booking opening hours and exception times reversing AM and PM when PHP and ICU use different timezone data.
 - Fixed event read access leaking beyond per-calendar grants through the parent Access Events permission, public calendar settings, and native control-panel queries.

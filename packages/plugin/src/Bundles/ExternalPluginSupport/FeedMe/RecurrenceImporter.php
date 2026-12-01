@@ -21,27 +21,28 @@ final class RecurrenceImporter
      * @param array<string, mixed> $attributes  legacy RRULE parts, using RFC property names
      * @param null|Carbon[]        $selectDates null when the field wasn't mapped
      */
-    public function apply(Event $event, array $attributes, bool $ruleMapped, ?string $rule, ?array $selectDates): void
+    public function apply(Event $event, array $attributes, bool $ruleMapped, ?string $rule, ?array $selectDates, bool $anchorMapped = false): void
     {
-        if (!$ruleMapped && !$attributes && null === $selectDates) {
+        if (!$ruleMapped && !$attributes && null === $selectDates && (!$anchorMapped || !$event->rrule)) {
             return;
         }
 
-        $source = $ruleMapped ? $rule : $event->rrule;
-        if ((!$ruleMapped && $attributes) || (!$rule && 'SELECT_DATES' === ($attributes['FREQ'] ?? null))) {
-            $source = $this->legacyRule($event, $attributes);
+        $startLine = 'DTSTART:'.$this->dateValue($event, $event->startDate);
+        $lines = $this->getLines($ruleMapped ? $rule : $event->rrule);
+
+        if (!$ruleMapped && !$attributes && null === $selectDates && \in_array($startLine, $lines, true)) {
+            return;
         }
 
-        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/', trim((string) $source)) ?: [])));
-        if (1 === \count($lines) && str_starts_with($lines[0], 'FREQ=')) {
-            $lines[0] = 'RRULE:'.$lines[0];
+        if ((!$ruleMapped && $attributes) || (!$rule && 'SELECT_DATES' === ($attributes['FREQ'] ?? null))) {
+            $lines = $this->applyLegacyFields($event, $attributes, $this->getLines($event->rrule));
         }
 
         // The event's start date is authoritative, including for date-only imports.
-        $lines = array_values(array_filter($lines, static fn (string $line) => !str_starts_with($line, 'DTSTART')));
+        $lines = array_values(array_filter($lines, static fn (string $line) => !preg_match('/^DTSTART[;:]/', $line)));
 
         if (null !== $selectDates) {
-            $lines = array_values(array_filter($lines, static fn (string $line) => !str_starts_with($line, 'RDATE')));
+            $lines = array_values(array_filter($lines, static fn (string $line) => !preg_match('/^RDATE[;:]/', $line)));
             $dates = [$event->startDate->format('Y-m-d') => $this->dateValue($event, $event->startDate)];
             foreach ($selectDates as $date) {
                 $dates[$date->format('Y-m-d')] = $this->dateValue($event, $date);
@@ -58,11 +59,11 @@ final class RecurrenceImporter
             return;
         }
 
-        array_unshift($lines, 'DTSTART:'.$this->dateValue($event, $event->startDate));
-        $rrule = implode("\n", array_map(
-            static fn (string $line) => RRuleStringNormalizer::normalizeLine($line, (bool) $event->allDay),
+        array_unshift($lines, $startLine);
+        $rrule = implode("\n", array_unique(array_map(
+            fn (string $line) => $this->normalizeLine($line, (bool) $event->allDay),
             $lines,
-        ));
+        )));
         $rules = RRuleParser::parse($rrule)->getRRules();
         $parts = array_map(static fn (RRule $rule) => $rule->getRule(), $rules);
         $repeatType = match (\count($parts)) {
@@ -72,9 +73,9 @@ final class RecurrenceImporter
         };
         $repeatEndType = Event::REPEAT_END_NEVER;
         if ($parts && \count(array_filter($parts, static fn (array $part) => null !== $part['COUNT'])) === \count($parts)) {
-            $repeatEndType = 'AFTER';
+            $repeatEndType = Event::REPEAT_END_AFTER;
         } elseif ($parts && \count(array_filter($parts, static fn (array $part) => null !== $part['UNTIL'])) === \count($parts)) {
-            $repeatEndType = 'ON_DATE';
+            $repeatEndType = Event::REPEAT_END_ON_DATE;
         }
 
         $errors = (new EventRecurrenceValidator())->validate($repeatType, $repeatEndType, $rrule);
@@ -89,33 +90,90 @@ final class RecurrenceImporter
         $event->until = $until ? DateHelper::parseFloatingCarbon($until) : null;
     }
 
-    private function legacyRule(Event $event, array $attributes): ?string
+    private function getLines(?string $source): array
     {
-        $existing = $event->getRRuleObject();
-        if ('SELECT_DATES' === ($attributes['FREQ'] ?? null)) {
-            $dates = [$this->dateValue($event, $event->startDate)];
-            foreach ($existing?->getDates() ?? [] as $date) {
-                $dates[] = $this->dateValue($event, $date);
-            }
-
-            return 'RDATE:'.implode(',', array_unique($dates));
+        $source = preg_replace('/\R[ \t]/', '', trim((string) $source));
+        $lines = array_values(array_filter(
+            array_map('trim', preg_split('/\R/', strtoupper($source)) ?: []),
+            static fn (string $line) => '' !== $line,
+        ));
+        if (1 === \count($lines) && preg_match('/^[A-Z]+=/D', $lines[0])) {
+            $lines[0] = 'RRULE:'.$lines[0];
         }
 
+        return $lines;
+    }
+
+    private function normalizeLine(string $line, bool $allDay): string
+    {
+        // The normalizer can discard malformed all-day dates, and PHP rolls impossible dates forward.
+        if (preg_match('/^(RDATE|EXDATE)(?:;[^:]*)?:(.*)$/D', $line, $matches)) {
+            foreach (explode(',', $matches[2]) as $date) {
+                $this->validateDateValue(trim($date), $matches[1]);
+            }
+        } elseif (preg_match('/^(?:RRULE|EXRULE):(?:[^;]*;)*?UNTIL=([^;]*)/', $line, $matches)) {
+            $this->validateDateValue($matches[1], 'UNTIL');
+        }
+
+        return RRuleStringNormalizer::normalizeLine($line, $allDay);
+    }
+
+    private function validateDateValue(string $value, string $property): void
+    {
+        if (preg_match('/^\d{8}(?:T\d{6}Z?)?$/D', $value)) {
+            $format = str_contains($value, 'T') ? 'Ymd\THis' : 'Ymd';
+            $date = \DateTimeImmutable::createFromFormat('!'.$format, rtrim($value, 'Z'), new \DateTimeZone('UTC'));
+            if ($date && $date->format($format) === rtrim($value, 'Z')) {
+                return;
+            }
+        }
+
+        throw new \InvalidArgumentException(\sprintf('The %s value “%s” is not a valid recurrence date.', $property, $value));
+    }
+
+    private function applyLegacyFields(Event $event, array $attributes, array $lines): array
+    {
+        if (isset($attributes['FREQ']) && \is_string($attributes['FREQ'])) {
+            $attributes['FREQ'] = strtoupper($attributes['FREQ']);
+        }
+        if ('SELECT_DATES' === ($attributes['FREQ'] ?? null)) {
+            $lines = array_values(array_filter($lines, static fn (string $line) => !str_starts_with($line, 'RRULE:')));
+            $lines[] = 'RDATE:'.$this->dateValue($event, $event->startDate);
+
+            return $lines;
+        }
+
+        // Legacy fields can edit the first rule. Keep any other rules, dates and exceptions.
+        $existing = $event->getRRuleObject();
         $parts = ($existing?->getRRules()[0] ?? null)?->getRule() ?? [];
         $parts = array_replace($parts, $attributes);
-        if (empty($parts['FREQ'])) {
-            return null;
+
+        if (!empty($parts['FREQ'])) {
+            $parts['INTERVAL'] ??= 1;
+            $parts['DTSTART'] = DateHelper::parseFloatingCarbon($event->startDate);
+            if (!empty($attributes['COUNT']) && empty($attributes['UNTIL'])) {
+                $parts['UNTIL'] = null;
+            } elseif (!empty($attributes['UNTIL']) && empty($attributes['COUNT'])) {
+                $parts['COUNT'] = null;
+            }
+
+            [, $rule] = explode("\n", (new RRule($parts))->rfcString(false), 2);
         }
 
-        $parts['INTERVAL'] = max(1, (int) ($parts['INTERVAL'] ?? 1));
-        $parts['DTSTART'] = DateHelper::parseFloatingCarbon($event->startDate);
-        if (!empty($attributes['COUNT'])) {
-            $parts['UNTIL'] = null;
-        } elseif (!empty($attributes['UNTIL'])) {
-            $parts['COUNT'] = null;
+        foreach ($lines as $index => $line) {
+            if (str_starts_with($line, 'RRULE:')) {
+                array_splice($lines, $index, 1, isset($rule) ? [$rule] : []);
+
+                // A cleared frequency may leave only exclusions, which have nothing to exclude.
+                return preg_grep('/^(?:RRULE|RDATE)[;:]/', $lines) ? $lines : [];
+            }
         }
 
-        return (new RRule($parts))->rfcString();
+        if (isset($rule)) {
+            $lines[] = $rule;
+        }
+
+        return $lines;
     }
 
     private function dateValue(Event $event, \DateTimeInterface $date): string

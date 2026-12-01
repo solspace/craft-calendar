@@ -8,12 +8,19 @@ use craft\base\ElementInterface;
 use craft\elements\User as UserElement;
 use craft\feedme\base\Element;
 use craft\feedme\events\FeedProcessEvent;
+use craft\feedme\helpers\BaseHelper;
+use craft\feedme\helpers\DataHelper;
+use craft\feedme\models\FeedModel;
 use craft\feedme\Plugin;
 use craft\feedme\services\Process;
+use craft\helpers\DateTimeHelper;
+use craft\helpers\Db;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event as EventElement;
 use Solspace\Calendar\Library\Helpers\DateHelper;
+use Solspace\Calendar\Models\CalendarModel;
 use yii\base\Event;
+use yii\base\UnknownPropertyException;
 
 if (class_exists('craft\feedme\base\Element')) {
     class CalendarIntegration extends Element
@@ -29,11 +36,9 @@ if (class_exists('craft\feedme\base\Element')) {
             'COUNT' => 'count',
         ];
 
-        public static string $name = 'Solspace Calendar Event (official)';
+        public static string $name = 'Solspace Calendar Event';
 
         public static string $class = EventElement::class;
-
-        public $element;
 
         private bool $ruleMapped = false;
 
@@ -45,7 +50,7 @@ if (class_exists('craft\feedme\base\Element')) {
 
         public function getGroupsTemplate(): string
         {
-            return 'feed-me/_includes/elements/calendar-events/groups';
+            return 'calendar/_integrations/feed-me/groups';
         }
 
         public function getColumnTemplate(): string
@@ -55,7 +60,7 @@ if (class_exists('craft\feedme\base\Element')) {
 
         public function getMappingTemplate(): string
         {
-            return 'feed-me/_includes/elements/calendar-events/map';
+            return 'calendar/_integrations/feed-me/map';
         }
 
         public function init(): void
@@ -66,7 +71,10 @@ if (class_exists('craft\feedme\base\Element')) {
                 Process::class,
                 Process::EVENT_STEP_BEFORE_ELEMENT_SAVE,
                 function (FeedProcessEvent $event) {
-                    if (EventElement::class === $event->feed['elementType']) {
+                    if ($event->element instanceof EventElement
+                        && EventElement::class === ($event->feed['elementType'] ?? null)
+                        && Plugin::$plugin->elements->getRegisteredElement(EventElement::class) === $this
+                    ) {
                         $this->_onBeforeElementSave($event);
                     }
                 }
@@ -84,40 +92,109 @@ if (class_exists('craft\feedme\base\Element')) {
 
         public function getQuery($settings, $params = []): mixed
         {
-            $query = EventElement::find()
-                ->status(null)
-                ->setCalendarId($settings['elementGroup'][EventElement::class])
-                ->siteId(Hash::get($settings, 'siteId') ?: \Craft::$app->getSites()->getPrimarySite()->id)
-            ;
-            \Craft::configure($query, $params);
+            [$calendar, $siteId] = $this->getTarget($settings);
+            $query = EventElement::find()->status(null);
 
-            return $query;
+            foreach ($params as $handle => $value) {
+                try {
+                    $query->{$handle} = $value;
+                } catch (UnknownPropertyException $exception) {
+                    throw new \InvalidArgumentException(Calendar::t(
+                        'Calendar events cannot be matched by “{field}”. Choose another unique identifier.',
+                        ['field' => $handle],
+                    ), previous: $exception);
+                }
+            }
+
+            return $query->setCalendarId($calendar->id)->siteId($siteId);
+        }
+
+        public function matchExistingElement($data, $settings): mixed
+        {
+            if (!empty($settings['singleton']) || empty($settings['fieldUnique'])) {
+                return parent::matchExistingElement($data, $settings);
+            }
+
+            $criteria = [];
+            foreach (array_keys(array_filter($settings['fieldUnique'])) as $handle) {
+                $value = $data[$handle] ?? null;
+                if (null === $value || '' === $value) {
+                    throw new \InvalidArgumentException(Calendar::t(
+                        'The feed item is missing a value for the unique identifier “{field}”.',
+                        ['field' => $handle],
+                    ));
+                }
+                if (!\is_scalar($value) && !$value instanceof \DateTimeInterface && !$value instanceof \Stringable) {
+                    throw new \InvalidArgumentException(Calendar::t(
+                        'The unique identifier “{field}” must supply a single value.',
+                        ['field' => $handle],
+                    ));
+                }
+
+                $value = match (true) {
+                    $value instanceof \DateTimeInterface => $value->format('Y-m-d H:i:s'),
+                    \is_bool($value) => (string) (int) $value,
+                    default => (string) $value,
+                };
+                $criteria[$handle] = DataHelper::prepValueForElementMatch($value);
+            }
+
+            if (!$criteria) {
+                return parent::matchExistingElement($data, $settings);
+            }
+
+            $matches = $this->getQuery($settings, $criteria)->limit(2)->all();
+            if (\count($matches) > 1) {
+                throw new \InvalidArgumentException(Calendar::t('More than one Calendar event matches this feed item. Choose a unique identifier that identifies a single event.'));
+            }
+
+            return $matches[0] ?? null;
         }
 
         public function setModel($settings): ElementInterface
         {
-            $siteId = (int) Hash::get($settings, 'siteId');
-            $calendarId = $settings['elementGroup'][EventElement::class];
-
             $this->resetRecurrenceData();
-            $this->element = EventElement::create($siteId, $calendarId);
+            [$calendar, $siteId] = $this->getTarget($settings);
+            $this->element = EventElement::create($siteId, $calendar->id);
 
             return $this->element;
         }
 
-        protected function parseStartDate($feedData, $fieldInfo): Carbon
+        public function parseAttribute($feedData, $fieldHandle, $fieldInfo): mixed
         {
-            return $this->_parseDate($feedData, $fieldInfo);
+            // Feed Me's enabled parser must return a boolean. Omit blanks before it can disable the event.
+            if ('enabled' === $fieldHandle && null === $this->fetchBooleanValue($feedData, $fieldInfo)) {
+                return null;
+            }
+
+            return parent::parseAttribute($feedData, $fieldHandle, $fieldInfo);
+        }
+
+        protected function parseEnabled($feedData, $fieldInfo): bool
+        {
+            return (bool) BaseHelper::parseBoolean($this->fetchBooleanValue($feedData, $fieldInfo) ?? '');
+        }
+
+        protected function parseStartDate($feedData, $fieldInfo): ?Carbon
+        {
+            return $this->parseMappedDate($feedData, $fieldInfo, 'Start Date');
         }
 
         protected function parseEndDate($feedData, $fieldInfo): ?Carbon
         {
-            return $this->_parseDate($feedData, $fieldInfo);
+            return $this->parseMappedDate($feedData, $fieldInfo, 'End Date');
+        }
+
+        protected function parseAllDay($feedData, $fieldInfo): ?bool
+        {
+            $value = $this->fetchBooleanValue($feedData, $fieldInfo);
+
+            return null === $value ? null : BaseHelper::parseBoolean($value);
         }
 
         protected function parseUntil($feedData, $fieldInfo): ?Carbon
         {
-            $this->recurrenceAttributes['UNTIL'] = $this->_parseDate($feedData, $fieldInfo);
+            $this->recurrenceAttributes['UNTIL'] = $this->parseMappedDate($feedData, $fieldInfo, 'Until');
 
             return null;
         }
@@ -125,30 +202,30 @@ if (class_exists('craft\feedme\base\Element')) {
         protected function parseAuthorId($feedData, $fieldInfo): ?int
         {
             $value = $this->fetchSimpleValue($feedData, $fieldInfo);
-            $match = Hash::get($fieldInfo, 'options.match');
-            $create = Hash::get($fieldInfo, 'options.create');
-
-            // Element lookups must have a value to match against
-            if (null === $value || '' === $value) {
+            $match = Hash::get($fieldInfo, 'options.match') ?: 'id';
+            if (\is_array($value)) {
+                $value = reset($value);
+                // The author picker stores element IDs, regardless of the source's match setting.
+                $match = 'id';
+            }
+            if (null === $value || '' === $value || false === $value) {
                 return null;
             }
 
-            if (\is_array($value)) {
-                $value = $value[0];
+            if (!\in_array($match, ['id', 'email', 'username', 'fullName'], true)
+                && !\Craft::$app->getFields()->getLayoutByType(UserElement::class)?->getFieldByHandle($match)
+            ) {
+                throw new \InvalidArgumentException(Calendar::t('The Feed Me author match field “{field}” does not exist.', ['field' => $match]));
             }
 
-            if ('fullName' === $match) {
-                $element = UserElement::findOne(['search' => $value, 'status' => null]);
-            } else {
-                $element = UserElement::find()->status(null)->andWhere(['=', $match, $value])->one();
-            }
-
+            $query = UserElement::find()->status(null);
+            $query->{$match} = Db::escapeParam((string) $value);
+            $element = $query->one();
             if ($element) {
                 return $element->id;
             }
 
-            // Check if we should create the element. But only if email is provided (for the moment)
-            if ($create && 'email' === $match) {
+            if ('email' === $match && Hash::get($fieldInfo, 'options.create')) {
                 $element = new UserElement();
                 $element->username = $value;
                 $element->email = $value;
@@ -172,20 +249,24 @@ if (class_exists('craft\feedme\base\Element')) {
         {
             $this->ruleMapped = true;
             $value = $this->fetchSimpleValue($feedData, $fieldInfo);
-            $this->rule = $value ? trim((string) $value) : null;
+            if (null !== $value && !\is_string($value)) {
+                throw new \InvalidArgumentException(Calendar::t('The Feed Me repeat rule must be text.'));
+            }
+            $this->rule = $value;
 
             return null;
         }
 
         protected function parseSelectDates($feedData, $fieldInfo)
         {
-            $formatting = Hash::get($fieldInfo, 'options.match') ?? 'auto';
             $this->selectDates = [];
 
             foreach ($this->fetchArrayValue($feedData, $fieldInfo) ?? [] as $value) {
-                $date = $this->parseDateAttribute($value, $formatting);
-                if ($date) {
-                    $this->selectDates[] = DateHelper::parseFloatingCarbon($date);
+                foreach (\is_array($value) && array_is_list($value) ? $value : [$value] as $selected) {
+                    $date = $this->parseCalendarDate($selected, $fieldInfo, 'Select Dates');
+                    if ($date) {
+                        $this->selectDates[] = $date;
+                    }
                 }
             }
 
@@ -256,9 +337,36 @@ if (class_exists('craft\feedme\base\Element')) {
             $dates = $this->selectDates;
             $this->resetRecurrenceData();
 
-            (new RecurrenceImporter())->apply($event->element, $attributes, $ruleMapped, $rule, $dates);
+            $element = $event->element;
+            $hasStart = isset($event->contentData['startDate']);
+            $hasEnd = isset($event->contentData['endDate']);
+            if (!$element->id && !$hasStart) {
+                throw new \InvalidArgumentException(Calendar::t('A Start Date is required to import a new event.'));
+            }
+
+            $hasAllDay = isset($event->contentData['allDay']);
+            if ($element->allDay && ($hasStart || $hasEnd || $hasAllDay)) {
+                $element->startDate = $element->startDate->copy()->startOfDay();
+                $lastDay = $hasEnd || $element->id ? $element->endDate : $element->startDate;
+                $element->endDate = DateHelper::allDayEnd($lastDay);
+                $event->contentData['startDate'] = $element->startDate;
+                $event->contentData['endDate'] = $element->endDate;
+            } elseif (!$element->id && !$hasEnd) {
+                $duration = Calendar::getInstance()->settings->getEventDuration();
+                $element->endDate = $element->startDate->copy()->addMinutes($duration);
+                $event->contentData['endDate'] = $element->endDate;
+            }
+
+            (new RecurrenceImporter())->apply($element, $attributes, $ruleMapped, $rule, $dates, $hasStart || $hasAllDay);
             foreach (['rrule', 'repeatType', 'repeatEndType', 'until'] as $attribute) {
-                $event->contentData[$attribute] = $event->element->{$attribute};
+                $event->contentData[$attribute] = $element->{$attribute};
+            }
+
+            if ($element->seriesId && ($hasStart || $hasEnd || $hasAllDay || $ruleMapped || $attributes || null !== $dates)) {
+                $element->validateSeriesOverlap();
+                if ($element->hasErrors('startDate')) {
+                    throw new \InvalidArgumentException($element->getFirstError('startDate'));
+                }
             }
         }
 
@@ -270,19 +378,74 @@ if (class_exists('craft\feedme\base\Element')) {
             $this->selectDates = null;
         }
 
-        private function _parseDate($feedData, $fieldInfo): ?Carbon
+        private function fetchBooleanValue(array $feedData, array $fieldInfo): mixed
         {
             $value = $this->fetchSimpleValue($feedData, $fieldInfo);
-            $formatting = Hash::get($fieldInfo, 'options.match');
-
-            $date = $this->parseDateAttribute($value, $formatting);
-
-            // Calendar expects dates as Carbon object, not DateTime
-            if ($date) {
-                return new Carbon($date->format('Y-m-d H:i:s') ?? 'now', DateHelper::UTC);
+            if (null === $value || '' === $value) {
+                $value = $fieldInfo['default'] ?? null;
             }
 
-            return null;
+            return '' === $value ? null : $value;
+        }
+
+        /**
+         * @return array{CalendarModel, int}
+         */
+        private function getTarget(array|FeedModel $settings): array
+        {
+            $calendarId = filter_var($settings['elementGroup'][EventElement::class] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $calendar = $calendarId ? Calendar::getInstance()->calendars->getCalendarById($calendarId) : null;
+            if (!$calendar || $calendar->getIsScheduling()) {
+                throw new \InvalidArgumentException(Calendar::t('Choose an existing event calendar as the Feed Me import target.'));
+            }
+
+            $siteId = (int) ($settings['siteId'] ?? 0) ?: \Craft::$app->getSites()->getPrimarySite()->id;
+            if (!$calendar->getSiteSettingsForSite($siteId) || !\Craft::$app->getSites()->getSiteById($siteId, false)) {
+                throw new \InvalidArgumentException(Calendar::t('The Feed Me target calendar is unavailable for the selected site.'));
+            }
+
+            return [$calendar, $siteId];
+        }
+
+        private function parseMappedDate($feedData, $fieldInfo, string $label): ?Carbon
+        {
+            return $this->parseCalendarDate($this->fetchSimpleValue($feedData, $fieldInfo), $fieldInfo, $label);
+        }
+
+        private function parseCalendarDate(mixed $value, array $fieldInfo, string $label): ?Carbon
+        {
+            $value = \is_string($value) ? trim($value) : $value;
+            if (null === $value || '' === $value || (\is_array($value) && !$value)) {
+                return null;
+            }
+
+            $format = Hash::get($fieldInfo, 'options.match') ?: 'auto';
+            if (\is_array($value) && (\array_key_exists('date', $value) || \array_key_exists('datetime', $value))) {
+                if (empty($value['date']) && empty($value['datetime'])) {
+                    return null;
+                }
+                $date = DateTimeHelper::toDateTime($value, true, false);
+            } elseif ('seconds' === $format || 'milliseconds' === $format) {
+                $date = null;
+                if (is_numeric($value) && is_finite((float) $value)) {
+                    // Timestamp imports keep the same meaning under both supported Carbon versions.
+                    $date = 'milliseconds' === $format ? Carbon::createFromTimestampMsUTC($value) : Carbon::createFromTimestampUTC($value);
+                    $date->setTimezone(\Craft::$app->getTimeZone());
+                }
+            } elseif ($value instanceof \DateTimeInterface) {
+                $date = $value;
+            } else {
+                $date = $this->parseDateAttribute($value, $format);
+                if (Carbon::getLastErrors()['warning_count'] ?? 0) {
+                    $date = null;
+                }
+            }
+
+            if ($date) {
+                return DateHelper::parseFloatingCarbon($date);
+            }
+
+            throw new \InvalidArgumentException(Calendar::t('The feed item has an invalid date for “{field}”.', ['field' => Calendar::t($label)]));
         }
     }
 } else {

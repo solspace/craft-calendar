@@ -1,0 +1,196 @@
+{% import '_includes/forms' as forms %}
+{% import _self as mapping %}
+
+{% set calendarId = feed.elementGroup[feed.elementType] ?? null %}
+{% set calendar = calendarId ? feed.element.groups[calendarId] ?? null : null %}
+
+{% macro table(fields, feed, feedData) %}
+    <table class="feedme-mapping data fullwidth collapsible">
+        <thead>
+            <tr>
+                <th scope="col">{{ 'Field'|t('app') }}</th>
+                <th scope="col">{{ 'Feed Element'|t('feed-me') }}</th>
+                <th scope="col">{{ 'Default Value'|t('app') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for field in fields %}
+                {% include field.template ?? 'feed-me/_includes/fields/default' ignore missing with field|merge({ feed: feed, feedData: feedData }) only %}
+            {% endfor %}
+        </tbody>
+    </table>
+{% endmacro %}
+
+{% if calendar %}
+    {% set dateTemplate = 'feed-me/_includes/fields/date' %}
+    {% set textDefault = { type: 'text' } %}
+    {% set dateTimeDefault = { type: 'dateTime' } %}
+    {% set matchFields = {} %}
+    {% set eventFields = [
+        {
+            name: 'Title'|t('app'),
+            handle: 'title',
+            matchable: true,
+        },
+        {
+            name: 'Slug'|t('app'),
+            handle: 'slug',
+            instructions: 'New events get a slug from their title when this field is unmapped.'|t('calendar'),
+            matchable: true,
+        },
+        {
+            name: 'Start Date'|t('calendar'),
+            handle: 'startDate',
+            template: dateTemplate,
+            default: dateTimeDefault,
+            instructions: 'New events need a start date.'|t('calendar'),
+        },
+        {
+            name: 'End Date'|t('calendar'),
+            handle: 'endDate',
+            template: dateTemplate,
+            default: dateTimeDefault,
+            instructions: 'For all-day events, enter the last day of the event. New timed events with no end date use the default event duration.'|t('calendar'),
+        },
+        {
+            name: 'All Day'|t('calendar'),
+            handle: 'allDay',
+            matchable: true,
+            default: {
+                type: 'select',
+                options: [
+                    { label: 'Don’t import'|t('feed-me'), value: '' },
+                    { label: 'Yes'|t('app'), value: '1' },
+                    { label: 'No'|t('app'), value: '0' },
+                ],
+            },
+        },
+        {
+            name: 'Enabled'|t('app'),
+            handle: 'enabled',
+            instructions: 'Blank values use the default you set here. Without one, Calendar keeps the event’s current status or uses the calendar default for new events.'|t('calendar'),
+            default: {
+                type: 'select',
+                options: [
+                    { label: 'Don’t import'|t('feed-me'), value: '' },
+                    { label: 'Enabled'|t('app'), value: '1' },
+                    { label: 'Disabled'|t('app'), value: '0' },
+                ],
+            },
+        },
+        {
+            name: 'Author'|t('app'),
+            handle: 'authorId',
+            template: 'feed-me/_includes/fields/users',
+            instructions: 'Match a Craft user from the feed, or set a default author for blank values.'|t('calendar'),
+            default: {
+                type: 'elementselect',
+                options: {
+                    elementType: 'craft\\elements\\User',
+                    selectionLabel: 'Default Author'|t('feed-me'),
+                    limit: 1,
+                },
+            },
+        },
+        {
+            name: 'Existing Calendar event ID'|t('calendar'),
+            handle: 'id',
+            instructions: 'Use this to match an event by its ID in Craft. For IDs from another system, map them to a Calendar custom field.'|t('calendar'),
+            matchable: true,
+        },
+    ] %}
+    {% set recurrenceFields = [
+        {
+            name: 'Repeat Rule (RRULE)'|t('calendar'),
+            handle: 'rrule',
+            instructions: 'Map a complete rule such as FREQ=WEEKLY;COUNT=4. A blank mapped rule clears an existing rule.'|t('calendar'),
+        },
+        {
+            name: 'Selected Dates'|t('calendar'),
+            handle: 'selectDates',
+            template: dateTemplate,
+            instructions: 'Each mapped date uses the event’s start time. A blank mapped list clears the additional dates.'|t('calendar'),
+        },
+    ] %}
+    {% set advancedFields = [
+        { name: 'Repeat Frequency'|t('feed-me'), handle: 'freq', instructions: 'For feeds that provide rule parts in separate fields.'|t('calendar') },
+        { name: 'Repeat Interval'|t('feed-me'), handle: 'interval' },
+        { name: 'Repeat Count'|t('feed-me'), handle: 'count' },
+        { name: 'Until'|t('feed-me'), handle: 'until', template: dateTemplate },
+        { name: 'By Month'|t('feed-me'), handle: 'byMonth' },
+        { name: 'By Year Day'|t('feed-me'), handle: 'byYearDay' },
+        { name: 'By Month Day'|t('feed-me'), handle: 'byMonthDay' },
+        { name: 'By Day'|t('feed-me'), handle: 'byDay' },
+    ] %}
+
+    {% set advancedMapped = advancedFields|filter(field => (feed.fieldMapping[field.handle].node ?? 'noimport') not in ['', 'noimport']) %}
+    {% set eventFields = eventFields|map(field => { attribute: true, default: textDefault }|merge(field)) %}
+    {% set recurrenceFields = recurrenceFields|map(field => { attribute: true, default: textDefault }|merge(field)) %}
+    {% set advancedFields = advancedFields|map(field => { attribute: true, default: textDefault }|merge(field)) %}
+
+    <h2>{{ 'Event Fields'|t('feed-me') }}</h2>
+    {{ mapping.table(eventFields, feed, feedData) }}
+
+    <h2>{{ 'Recurrence Fields'|t('feed-me') }}</h2>
+    {{ mapping.table(recurrenceFields, feed, feedData) }}
+
+    <details class="field"{% if advancedMapped %} open{% endif %}>
+        <summary>{{ 'Advanced recurrence'|t('calendar') }}</summary>
+        {{ mapping.table(advancedFields, feed, feedData) }}
+    </details>
+
+    {% for field in eventFields|filter(field => field.matchable ?? false) %}
+        {% set matchFields = matchFields|merge({ (field.handle): field.name }) %}
+    {% endfor %}
+
+    {% for tab in calendar.fieldLayout ? calendar.fieldLayout.getTabs() : [] %}
+        {% set customFields = [] %}
+        {% for layoutField in tab.getElements()|filter(element => element is instance of('craft\\fieldlayoutelements\\CustomField')) %}
+            {% set field = craft.feedme.fields.getFieldFromLayoutElement(layoutField) %}
+            {% set fieldClass = field ? craft.feedme.fields.getRegisteredField(className(field)) : null %}
+            {% if fieldClass %}
+                {% set customFields = customFields|merge([{
+                    name: field.name,
+                    handle: field.handle,
+                    template: fieldClass.getMappingTemplate(),
+                    field: field,
+                    fieldClass: fieldClass,
+                }]) %}
+                {# Calendar matches scalar values, so omit fields Feed Me parses as lists. #}
+                {% if craft.feedme.fieldCanBeUniqueId({ name: field.name, handle: field.handle, type: className(field) })
+                    and not (field is instance of('craft\\fields\\Checkboxes'))
+                    and not (field is instance of('craft\\fields\\MultiSelect')) %}
+                    {% set matchFields = matchFields|merge({ (field.handle): field.name }) %}
+                {% endif %}
+            {% endif %}
+        {% endfor %}
+
+        {% if customFields %}
+            <hr>
+            <h2>{{ '{name} Fields'|t('feed-me', { name: tab.name|t('site') }) }}</h2>
+            {{ mapping.table(customFields, feed, feedData) }}
+        {% endif %}
+    {% endfor %}
+
+    <hr>
+    <h2 id="event-uniques-label">{{ 'Match existing events'|t('calendar') }}</h2>
+    <p>{{ 'For reliable updates, map a stable ID from your source to a Calendar custom field and select it here. If you select multiple fields, each value must match the same event.'|t('calendar') }}</p>
+
+    {% set unavailableMatches = (feed.fieldUnique ?? {})|filter((selected, handle) => selected and handle not in matchFields|keys) %}
+    {% if unavailableMatches %}
+        <p class="error">{{ 'This feed has saved match fields that are unavailable. Choose supported match fields before saving.'|t('calendar') }}</p>
+    {% endif %}
+
+    <fieldset class="feedme-uniques" aria-labelledby="event-uniques-label">
+        {% for handle, name in matchFields %}
+            {{ forms.checkboxField({
+                name: 'fieldUnique[' ~ handle ~ ']',
+                label: name|t('site'),
+                checked: feed.fieldUnique[handle] ?? '',
+            }) }}
+        {% endfor %}
+    </fieldset>
+{% else %}
+    <p class="error">{{ 'The selected event calendar is unavailable. Choose an available calendar in the feed settings.'|t('calendar') }}</p>
+    <a class="btn" href="{{ cpUrl('feed-me/feeds/' ~ feed.id) }}">{{ 'Back to feed'|t('feed-me') }}</a>
+{% endif %}

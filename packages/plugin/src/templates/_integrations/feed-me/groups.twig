@@ -1,0 +1,18 @@
+{% import '_includes/forms' as forms %}
+
+{% set calendars = element.groups %}
+{% set placeholder = calendars ? 'Choose a calendar'|t('calendar') : 'No event calendars available'|t('calendar') %}
+
+{{ forms.selectField({
+    label: 'Calendar'|t('calendar'),
+    instructions: calendars
+        ? 'Choose the event calendar where imported events will be saved.'|t('calendar')
+        : 'Create an event calendar or ask an administrator for access to one.'|t('calendar'),
+    id: 'elementGroup-' ~ elementType,
+    name: 'elementGroup[' ~ elementType ~ ']',
+    options: craft.feedme.getSelectOptions(calendars, 'name', 'id', placeholder),
+    value: feed.elementGroup[elementType] ?? '',
+    errors: feed.getErrors('elementGroup'),
+    disabled: not calendars,
+    required: true,
+}) }}

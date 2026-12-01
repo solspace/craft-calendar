@@ -85,6 +85,59 @@ class RecurrenceImporterTest extends TestCase
         self::assertSame(['2026-10-29 09:30:00', '2026-11-12 09:30:00'], $this->dates($event));
     }
 
+    public function testPartialLegacyMappingKeepsAdditionalRulesAndDates(): void
+    {
+        $event = $this->event("DTSTART:20261029T093000\nRRULE:FREQ=DAILY;COUNT=3\nRRULE:FREQ=WEEKLY;COUNT=2\nRDATE:20261102T093000\nEXDATE:20261105T093000");
+        (new RecurrenceImporter())->apply($event, ['INTERVAL' => 2], false, null, null);
+
+        self::assertSame('CUSTOM', $event->repeatType);
+        self::assertStringContainsString('RRULE:FREQ=DAILY;COUNT=3;INTERVAL=2', $event->rrule);
+        self::assertStringContainsString('RRULE:FREQ=WEEKLY;COUNT=2', $event->rrule);
+        self::assertSame(['2026-10-29 09:30:00', '2026-10-31 09:30:00', '2026-11-02 09:30:00'], $this->dates($event));
+    }
+
+    public function testFoldedSourceRuleUsesTheMappedEventStart(): void
+    {
+        $event = $this->event();
+        $rule = "dtstart:20200101T100000\r\nrrule:freq=weekly;\r\n count=2\r\nexdate:20261105T093000";
+        (new RecurrenceImporter())->apply($event, [], true, $rule, null);
+
+        self::assertSame("DTSTART:20261029T093000\nRRULE:FREQ=WEEKLY;COUNT=2\nEXDATE:20261105T093000", $event->rrule);
+
+        $event->startDate = new Carbon('2026-10-30 09:30:00', 'UTC');
+        (new RecurrenceImporter())->apply($event, [], false, null, null, true);
+
+        self::assertSame(['2026-10-30 09:30:00', '2026-11-06 09:30:00'], $this->dates($event));
+    }
+
+    /**
+     * @dataProvider invalidRecurrenceDates
+     */
+    public function testInvalidRecurrenceDatesDoNotOverwriteTheSavedSchedule(string $input, string $property): void
+    {
+        $rule = "DTSTART:20261029\nRRULE:FREQ=DAILY;COUNT=2";
+        $event = $this->event($rule);
+        $event->allDay = true;
+
+        try {
+            (new RecurrenceImporter())->apply($event, [], true, $input, null);
+            self::fail('An invalid recurrence date must fail the row.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertStringContainsString($property, $exception->getMessage());
+            self::assertSame($rule, $event->rrule);
+        }
+    }
+
+    public function invalidRecurrenceDates(): array
+    {
+        return [
+            ['RRULE:FREQ=DAILY;UNTIL=20270229', 'UNTIL'],
+            ["RRULE:FREQ=DAILY;COUNT=2\nEXDATE:invalid", 'EXDATE'],
+            ["RRULE:FREQ=DAILY;COUNT=2\nEXDATE:20270229", 'EXDATE'],
+            ['RDATE:20261030,20261101T256000', 'RDATE'],
+        ];
+    }
+
     public function testLegacySelectedDatesMappingPreservesUnmappedDates(): void
     {
         $event = $this->event("DTSTART:20261029T093000\nRDATE:20261103T093000");

@@ -599,8 +599,8 @@ class EventQuery extends ElementQuery
             );
         }
 
-        if ($this->allDay) {
-            $this->subQuery->andWhere(Db::parseParam("[[{$eventsAlias}.allDay]]", $this->allDay));
+        if (null !== $this->allDay) {
+            $this->subQuery->andWhere(["[[{$eventsAlias}.allDay]]" => $this->allDay]);
         }
 
         if ($this->until) {
