@@ -642,9 +642,18 @@ class BookingsController extends BaseController
         }
         \Craft::$app->response->headers->set('Cache-Control', 'no-store');
 
+        $calendar = $calendars[$calendarId];
+        $settings = $calendar->getSchedulingSettings();
+        $includeBooked = filter_var($request->getQueryParam('includeBooked', false), \FILTER_VALIDATE_BOOLEAN);
+        $timezone = $settings->timezone;
+
         return $this->asJson([
-            'slots' => Calendar::getInstance()->bookings->availableSlots($calendars[$calendarId], $date, false, $bookingId ?: null, $duration, filter_var($request->getQueryParam('includeBooked', false), \FILTER_VALIDATE_BOOLEAN)),
-            'timezone' => $calendars[$calendarId]->getSchedulingSettings()->timezone,
+            'slots' => Calendar::getInstance()->bookings->availableSlots($calendar, $date, false, $bookingId ?: null, $duration, $includeBooked),
+            'timezone' => $timezone,
+            'closures' => $includeBooked ? array_map(static fn (array $gap) => [
+                'start' => $gap['start']->format(\DATE_ATOM),
+                'label' => Calendar::t('Closed {time}', ['time' => DateFormatHelper::formatTimeRange($gap['start'], $gap['end'], $timezone)]),
+            ], Availability::openingGaps($settings->toArray(), $date)) : [],
         ]);
     }
 
@@ -663,7 +672,7 @@ class BookingsController extends BaseController
         $booking->startDate = $this->parseStart((string) $request->getRequiredBodyParam('start'));
         $booking->endDate = $booking->startDate->setTimestamp($booking->startDate->getTimestamp() + $settings->duration * 60);
         $booking->bookingStatus = $settings->requireApproval ? Booking::REQUESTED : Booking::CONFIRMED;
-        foreach (['customerName', 'customerEmail', 'notes'] as $key) {
+        foreach (['customerName', 'customerEmail'] as $key) {
             $booking->{$key} = trim((string) $request->getBodyParam($key, ''));
         }
         $captcha = new Captcha();

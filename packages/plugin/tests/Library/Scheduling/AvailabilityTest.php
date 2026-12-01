@@ -54,6 +54,7 @@ class AvailabilityTest extends TestCase
         $slots = Availability::slots($settings, '2026-10-12', $busy, $now, false, includeBooked: true);
         self::assertSame(['08:00–08:30', '08:15–08:45', '08:30–09:00', '08:45–09:15', '09:00–09:30', '09:15–09:45', '10:30–11:00'], array_column($slots, 'label'));
         self::assertSame([true, true, false, false, false, false, true], array_column($slots, 'available'));
+        self::assertSame(['buffer', 'overlap', 'booked', 'overlap'], array_column($slots, 'unavailableReason'));
         $available = Availability::slots($settings, '2026-10-12', $busy, $now, false);
         self::assertSame(array_column(array_filter($slots, static fn ($slot) => $slot['available']), 'start'), array_column($available, 'start'));
         self::assertArrayNotHasKey('available', $available[0]);
@@ -69,6 +70,42 @@ class AvailabilityTest extends TestCase
         self::assertSame([], Availability::slots($settings, '2026-10-12', $busy, $now, true, includeBooked: true));
         self::assertSame([false, false], array_column(Availability::slots($settings, '2026-10-12', $busy, $now, false, includeBooked: true), 'available'));
         self::assertSame([true, true], array_column(Availability::slots(array_replace($settings, ['allowOverlap' => true]), '2026-10-12', $busy, $now, false, includeBooked: true), 'available'));
+    }
+
+    public function testBookingReasonsDistinguishTouchingBuffersFromOverlaps(): void
+    {
+        $settings = (new SchedulingSettings([
+            'timezone' => 'UTC', 'duration' => 60, 'increment' => 30, 'buffer' => 15,
+            'hours' => [['day' => 5, 'start' => '08:00', 'end' => '12:00'], ['day' => 5, 'start' => '14:00', 'end' => '18:00']],
+        ]))->toArray();
+        $busy = [
+            ['start' => '2026-12-04 10:00:00', 'end' => '2026-12-04 11:00:00', 'buffer' => 15],
+            ['start' => '2026-12-04 15:00:00', 'end' => '2026-12-04 16:00:00', 'buffer' => 15],
+        ];
+        $slots = Availability::slots($settings, '2026-12-04', $busy, public: false, includeBooked: true);
+        $reasons = array_filter(array_column($slots, 'unavailableReason', 'label'));
+        self::assertSame([
+            '09:00–10:00' => 'buffer', '09:30–10:30' => 'overlap', '10:00–11:00' => 'booked', '10:30–11:30' => 'overlap',
+            '14:00–15:00' => 'buffer', '14:30–15:30' => 'overlap', '15:00–16:00' => 'booked', '15:30–16:30' => 'overlap', '16:00–17:00' => 'buffer',
+        ], $reasons);
+    }
+
+    public function testOpeningGapsUseOverriddenHoursAndMergeOverlappingPeriods(): void
+    {
+        $settings = (new SchedulingSettings([
+            'timezone' => 'UTC',
+            'hours' => [['day' => 5, 'start' => '08:00', 'end' => '18:00']],
+            'exceptions' => [
+                ['dateFrom' => '2026-12-04', 'dateTo' => '2026-12-04', 'type' => 'hours', 'start' => '14:00', 'end' => '18:00'],
+                ['dateFrom' => '2026-12-04', 'dateTo' => '2026-12-04', 'type' => 'hours', 'start' => '08:00', 'end' => '11:00'],
+                ['dateFrom' => '2026-12-04', 'dateTo' => '2026-12-04', 'type' => 'hours', 'start' => '10:00', 'end' => '12:00'],
+            ],
+        ]))->toArray();
+        $gaps = Availability::openingGaps($settings, '2026-12-04');
+        self::assertCount(1, $gaps);
+        self::assertSame('2026-12-04T12:00:00+00:00', $gaps[0]['start']->format(\DATE_ATOM));
+        self::assertSame('2026-12-04T14:00:00+00:00', $gaps[0]['end']->format(\DATE_ATOM));
+        self::assertSame([], Availability::openingGaps($settings, '2026-12-11'));
     }
 
     public function testSplitHoursAndClosedWeekday(): void

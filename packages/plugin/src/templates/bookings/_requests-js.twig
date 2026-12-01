@@ -121,12 +121,17 @@ function moderationMessage(status) {
     };
     return Craft.t('calendar', messages[status], {customer: historyCustomer});
 }
+function updateHistoryMessage(status) {
+    historyBar.dataset.status = status;
+    historyBar.querySelector('[data-icon]').dataset.icon = status === 'confirmed' ? 'check' : 'info';
+    historyBar.querySelector('[data-request-history-message]').textContent = moderationMessage(status);
+}
 function remembered(token, customer, status) {
     historyToken = token;
     historyCustomer = customer;
     historyStatus = status;
     historyBar.classList.toggle('hidden', typeof token !== 'string');
-    historyBar.querySelector('[data-request-history-message]').textContent = moderationMessage(status);
+    updateHistoryMessage(status);
     historyBar.querySelector('[data-request-undo]').classList.remove('hidden');
     historyBar.querySelector('[data-request-redo]').classList.add('hidden');
 }
@@ -279,7 +284,7 @@ historyBar.addEventListener('click', async event => {
         if (!response.data.success) throw new Error(response.data.message);
         historyBar.querySelector('[data-request-undo]').classList.toggle('hidden', direction === 'undo');
         historyBar.querySelector('[data-request-redo]').classList.toggle('hidden', direction === 'redo');
-        historyBar.querySelector('[data-request-history-message]').textContent = moderationMessage(direction === 'undo' ? 'requested' : historyStatus);
+        updateHistoryMessage(direction === 'undo' ? 'requested' : historyStatus);
     } catch (error) { Craft.cp.displayError(error.response?.data?.message || error.message || Craft.t('calendar', 'Could not save booking status.')); }
     finally { saving = false; historyBar.querySelectorAll('button').forEach(item => item.disabled = false); await reload(queuedUrl || new URL(window.location.href)); queuedUrl = null; }
 });

@@ -133,6 +133,23 @@ class SendBookingNotificationTest extends TestCase
         self::assertSame("Booking request\nDate: 2026-10-13", $this->mailer->sent->getSymfonyEmail()->getTextBody());
     }
 
+    public function testPreviouslyRenderedMessagesAreHeldBeforeMailerDelivery(): void
+    {
+        $job = new SendBookingNotification([
+            'recipient' => 'customer@example.com',
+            'subject' => 'Booking request',
+            'body' => 'A pre-rendered message whose contents cannot be verified.',
+        ]);
+
+        try {
+            $job->execute(null);
+            self::fail('Legacy notification should be held.');
+        } catch (\RuntimeException $exception) {
+            self::assertStringContainsString('queued before staff notes were excluded', $exception->getMessage());
+        }
+        self::assertNull($this->mailer->sent);
+    }
+
     public function testSendsCustomSenderReplyToCcAndBccWithoutChangingCraftDefaults(): void
     {
         $job = $this->job();
@@ -257,11 +274,11 @@ class SendBookingNotificationTest extends TestCase
 
     private function job(): SendBookingNotification
     {
-        // Keep the original serialized payload shape so existing failed jobs can be retried.
         return new SendBookingNotification([
             'recipient' => 'customer@example.com',
             'subject' => 'Booking Room — Requested',
             'body' => "Booking request\nDate: 2026-10-13",
+            'staffNotesExcluded' => true,
         ]);
     }
 }

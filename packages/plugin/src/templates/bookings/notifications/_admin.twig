@@ -7,9 +7,6 @@
     <p><strong>{{ 'Date'|t('calendar') }}:</strong> {{ date }}<br>
         <strong>{{ 'Time'|t('calendar') }}:</strong> {{ startTime }}–{{ endTime }}<br>
         <strong>{{ 'Timezone'|t('calendar') }}:</strong> {{ timezone }}</p>
-    {% if booking.notes %}
-        <p><strong>{{ 'Notes'|t('calendar') }}:</strong><br>{{ booking.notes|nl2br }}</p>
-    {% endif %}
     {% if statusHandle == 'requested' %}
         <p style="padding:12px 16px;background:#fff5df;border-radius:6px;">{{ 'Requested times are reserved only after confirmation.'|t('calendar') }}</p>
     {% endif %}

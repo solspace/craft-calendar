@@ -2,20 +2,19 @@
     <div class="week-grid{{ gridMode == 'day' ? ' week-grid--day' }}">
         <div class="week-grid-corner bg-body-tertiary border-end border-bottom" aria-hidden="true"></div>
         {% for day in gridDays %}
-            <div class="week-grid-heading text-center border-end border-bottom px-1 py-2{{ day.dateLocalized.isToday ? ' bg-primary-subtle' : ' bg-body-tertiary' }}">
+            <div class="week-grid-heading bg-body-tertiary border-end border-bottom">
                 <a href="{{ siteUrl }}demo/day?framework=bootstrap&amp;date={{ day.date.format('Y-m-d') }}{% if calendarHandle %}&amp;calendar={{ calendarHandle|url_encode }}{% endif %}"
-                    class="fw-semibold link-body-emphasis text-decoration-none"
+                    class="week-grid-date fw-semibold link-body-emphasis text-decoration-none"{% if day.dateLocalized.isToday %} aria-current="date"{% endif %}
                     aria-label="{{ day.dateLocalized.isToday ? 'Today, ' }}{{ day.date.format('l, F j, Y') }}">
-                    <span class="d-block small text-body-secondary">{{ day.date.format('D') }}</span>
-                    <span class="fs-5">{{ day.date.format('j') }}</span>
-                    {% if day.dateLocalized.isToday %}<span class="visually-hidden"> Today</span>{% endif %}
+                    <span class="small text-body-secondary">{{ day.date.format('D') }}</span>
+                    <span class="week-grid-date-number">{{ day.date.format('j') }}</span>
                 </a>
             </div>
         {% endfor %}
 
         <div class="week-grid-all-day-label small text-body-secondary border-end border-bottom p-2">All day</div>
         {% for day in gridDays %}
-            <div class="week-grid-all-day border-end border-bottom p-1{{ day.dateLocalized.isToday ? ' bg-primary-subtle' : ' bg-body' }}">
+            <div class="week-grid-all-day bg-body border-end border-bottom p-1">
                 {% for occurrence in day.allDayOccurrences %}
                     {% set event = occurrence.event %}
                     {% set content = occurrence.content %}
@@ -34,7 +33,7 @@
             {% endfor %}
         </div>
         {% for day in gridDays %}
-            <div class="week-grid-day border-end{{ day.dateLocalized.isToday ? ' week-grid-today' }}"
+            <div class="week-grid-day border-end"
                 role="group" aria-label="{{ day.date.format('l, F j, Y') }}" data-week-grid-day>
                 {% for occurrence in day.timedOccurrences %}
                     {% set event = occurrence.event %}

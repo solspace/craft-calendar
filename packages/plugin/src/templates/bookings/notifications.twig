@@ -104,7 +104,7 @@
                 </div>
                 <aside class="booking-notification-reference">
                     <h3>{{ 'Template Variables'|t('calendar') }}</h3>
-                    {% for variable in ['booking.customerName', 'booking.customerEmail', 'booking.notes', 'calendar.name', 'status', 'statusHandle', 'date', 'startTime', 'endTime', 'timezone'] %}
+                    {% for variable in ['booking.customerName', 'booking.customerEmail', 'calendar.name', 'status', 'statusHandle', 'date', 'startTime', 'endTime', 'timezone'] %}
                         <code>{{ '{{ ' ~ variable ~ ' }}' }}</code>
                     {% endfor %}
                     {% if audience == 'admin' %}<code>{{ '{{ cpEditUrl }}' }}</code>{% endif %}

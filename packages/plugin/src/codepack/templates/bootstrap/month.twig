@@ -85,10 +85,11 @@
                                 <tr>
                                     {% for day in week %}
                                         {% set inMonth = month.containsDate(day.date) %}
-                                        <td class="day_cell{{ not inMonth ? ' out_of_range' }}{{ inMonth and day.dateLocalized.isToday ? ' today bg-primary-subtle' }}">
+                                        <td class="day_cell{{ not inMonth ? ' out_of_range' }}">
                                             <div class="date{{ inMonth and day.occurrenceCount ? ' has_events' }}">
                                                 {% if inMonth %}
-                                                    <a class="num" aria-label="{{ day.dateLocalized.isToday ? 'Today, ' }}{{ day.date.format('F j, Y') }}"
+                                                    <a class="num"{% if day.dateLocalized.isToday %} aria-current="date"{% endif %}
+                                                        aria-label="{{ day.dateLocalized.isToday ? 'Today, ' }}{{ day.date.format('F j, Y') }}"
                                                         href="{{ siteUrl }}demo/day/{{ segment3 == 'calendar' ? "calendar/"~segment4~"/" }}{{ day.date.format('Y/m/d') }}">
                                                         {{ day.date.format('j') }}
                                                     </a>

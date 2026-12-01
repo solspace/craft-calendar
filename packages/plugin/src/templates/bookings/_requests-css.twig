@@ -45,6 +45,11 @@
 .request-action-icon svg { display:block; width:12px; height:12px; fill:currentColor; }
 .request-empty { text-align:center; padding-block:40px !important; }
 .request-history { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding:12px 14px; background:var(--bg-notice,#f0f9ff); color:var(--fg-notice,#0369a1); border:1px solid var(--border-notice,#bae6fd); border-radius:var(--radius-lg,5px); }
+.request-history[data-status="confirmed"] {
+    background:var(--bg-success,light-dark(#ecfdf5,#17332a));
+    color:var(--fg-success,light-dark(#08734f,#8cdec1));
+    border-color:var(--border-success,light-dark(#a7e7cf,#366957));
+}
 .request-history > [data-icon] { display:inline-flex; align-items:center; justify-content:center; flex:0 0 16px; font-size:16px; line-height:1; }
 .request-history > [data-request-history-message] { flex:1; min-width:160px; line-height:1.5; }
 .request-history > .btn { flex-shrink:0; }

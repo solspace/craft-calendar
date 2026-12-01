@@ -42,12 +42,12 @@ class Availability
         return $errors;
     }
 
-    /** @return array<array{start: string, end: string, label: string, available?: bool}> */
     public static function effectiveBuffer(array $settings): int
     {
         return $settings['allowOverlap'] ? 0 : max(0, (int) $settings['buffer']);
     }
 
+    /** @return array<array{start: string, end: string, label: string, available?: bool, unavailableReason?: string}> */
     public static function slots(array $settings, string $date, array $busy = [], ?\DateTimeImmutable $now = null, bool $public = true, bool $firstOnly = false, ?\DateTimeImmutable $notBefore = null, bool $includeBooked = false): array
     {
         // Occupied slots are only exposed to the permission-checked staff picker.
@@ -61,28 +61,15 @@ class Availability
         if ($public && ($date < $localNow->format('Y-m-d') || $date > $localNow->modify('+'.(int) $settings['maximumAdvance'].' days')->format('Y-m-d'))) {
             return [];
         }
-        $periods = array_filter($settings['hours'], static fn ($row) => (int) $row['day'] === (int) (new \DateTimeImmutable($date, $zone))->format('N'));
-        $overrides = [];
-        $blocks = [];
-        foreach ($settings['exceptions'] as $row) {
-            if ($date < $row['dateFrom'] || $date > $row['dateTo']) {
-                continue;
-            }
-            if ('closed' === $row['type']) {
-                return [];
-            }
-            if ('hours' === $row['type']) {
-                $overrides[] = $row;
-            } else {
-                $blocks[] = ['start' => self::time($date, $row['start'], $zone), 'end' => self::time($date, $row['end'], $zone), 'buffer' => 0];
-            }
-        }
-        if ($overrides) {
-            $periods = $overrides;
+        [$periods, $blocks] = self::dayRules($settings, $date, $zone);
+        if (!$periods) {
+            return [];
         }
         $slots = [];
         $blocks = self::intervals($blocks);
-        $busy = $settings['allowOverlap'] ? [] : self::intervals($busy);
+        $busy = $settings['allowOverlap'] ? [] : $busy;
+        [$bookingTimes, $bookingIntervals] = $includeBooked ? self::bookingTimes($busy) : [[], []];
+        $busy = self::intervals($busy);
         $increment = self::effectiveIncrement((int) $settings['increment'], (int) $settings['duration']) * 60;
         $duration = max(1, (int) $settings['duration']) * 60;
         $buffer = self::effectiveBuffer($settings) * 60;
@@ -90,12 +77,7 @@ class Availability
         if ($notBefore) {
             $earliest = $public ? max($earliest, $notBefore->getTimestamp()) : $notBefore->getTimestamp();
         }
-        foreach ($periods as $row) {
-            $opening = self::time($date, $row['start'], $zone);
-            $closing = self::time($date, $row['end'], $zone);
-            if (!$opening || !$closing) {
-                continue;
-            }
+        foreach ($periods as ['start' => $opening, 'end' => $closing]) {
             for ($stamp = $opening->getTimestamp(); $stamp + $duration + $buffer <= $closing->getTimestamp(); $stamp += $increment) {
                 if (($public || $notBefore) && $stamp < $earliest) {
                     continue;
@@ -112,6 +94,10 @@ class Availability
                 $slots[$stamp] = ['start' => $start->format(\DATE_ATOM), 'end' => $end->format(\DATE_ATOM), 'label' => $start->format('H:i').'–'.$end->format('H:i')];
                 if ($includeBooked) {
                     $slots[$stamp]['available'] = $available;
+                    if (!$available) {
+                        $slots[$stamp]['unavailableReason'] = isset($bookingTimes[$stamp][$end->getTimestamp()]) ? 'booked'
+                            : (self::overlaps($stamp, $end->getTimestamp(), $bookingIntervals) ? 'overlap' : 'buffer');
+                    }
                 }
                 if ($firstOnly) {
                     break;
@@ -121,6 +107,29 @@ class Availability
         ksort($slots);
 
         return array_values($firstOnly ? \array_slice($slots, 0, 1, true) : $slots);
+    }
+
+    /** Describe internal closures only, leaving the time before opening and after closing off the picker. */
+    public static function openingGaps(array $settings, string $date): array
+    {
+        if (!self::dateIsAvailable($settings, $date) || self::configurationErrors($settings)) {
+            return [];
+        }
+        $zone = new \DateTimeZone($settings['timezone']);
+        [$periods] = self::dayRules($settings, $date, $zone);
+        $gaps = [];
+        $previousEnd = null;
+        foreach (self::intervals($periods) as [$start, $end]) {
+            if (null !== $previousEnd) {
+                $gaps[] = [
+                    'start' => (new \DateTimeImmutable('@'.$previousEnd))->setTimezone($zone),
+                    'end' => (new \DateTimeImmutable('@'.$start))->setTimezone($zone),
+                ];
+            }
+            $previousEnd = $end;
+        }
+
+        return $gaps;
     }
 
     /** Both availability date bounds are inclusive, in the booking calendar's timezone. */
@@ -186,6 +195,37 @@ class Availability
         return $value && $value->format('Y-m-d') === $date;
     }
 
+    private static function dayRules(array $settings, string $date, \DateTimeZone $zone): array
+    {
+        $weekday = (int) (new \DateTimeImmutable($date, $zone))->format('N');
+        $periods = array_filter($settings['hours'], static fn ($row) => (int) $row['day'] === $weekday);
+        $overrides = [];
+        $blocks = [];
+        foreach ($settings['exceptions'] as $row) {
+            if ($date < $row['dateFrom'] || $date > $row['dateTo']) {
+                continue;
+            }
+            if ('closed' === $row['type']) {
+                return [[], []];
+            }
+            if ('hours' === $row['type']) {
+                $overrides[] = $row;
+            } else {
+                $blocks[] = ['start' => self::time($date, $row['start'], $zone), 'end' => self::time($date, $row['end'], $zone)];
+            }
+        }
+        $openings = [];
+        foreach ($overrides ?: $periods as $row) {
+            $start = self::time($date, $row['start'], $zone);
+            $end = self::time($date, $row['end'], $zone);
+            if ($start && $end) {
+                $openings[] = ['start' => $start, 'end' => $end];
+            }
+        }
+
+        return [$openings, $blocks];
+    }
+
     private static function validPeriod(array $row): bool
     {
         return \is_string($row['start'] ?? null) && \is_string($row['end'] ?? null)
@@ -210,10 +250,38 @@ class Availability
             if (null === $row['start'] || null === $row['end']) {
                 return [[\PHP_INT_MIN, \PHP_INT_MAX]];
             }
-            $busyStart = $row['start'] instanceof \DateTimeInterface ? $row['start']->getTimestamp() : (new \DateTimeImmutable($row['start'], new \DateTimeZone('UTC')))->getTimestamp();
-            $busyEnd = $row['end'] instanceof \DateTimeInterface ? $row['end']->getTimestamp() : (new \DateTimeImmutable($row['end'], new \DateTimeZone('UTC')))->getTimestamp();
-            $intervals[] = [$busyStart, $busyEnd + (int) ($row['buffer'] ?? 0) * 60];
+            $intervals[] = [self::timestamp($row['start']), self::timestamp($row['end']) + (int) ($row['buffer'] ?? 0) * 60];
         }
+
+        return self::mergeIntervals($intervals);
+    }
+
+    private static function bookingTimes(array $busy): array
+    {
+        $times = [];
+        $intervals = [];
+        foreach ($busy as $row) {
+            if (null === $row['start'] || null === $row['end']) {
+                $intervals[] = [\PHP_INT_MIN, \PHP_INT_MAX];
+
+                continue;
+            }
+            $start = self::timestamp($row['start']);
+            $end = self::timestamp($row['end']);
+            $times[$start][$end] = true;
+            $intervals[] = [$start, $end];
+        }
+
+        return [$times, self::mergeIntervals($intervals)];
+    }
+
+    private static function timestamp(\DateTimeInterface|string $value): int
+    {
+        return ($value instanceof \DateTimeInterface ? $value : new \DateTimeImmutable($value, new \DateTimeZone('UTC')))->getTimestamp();
+    }
+
+    private static function mergeIntervals(array $intervals): array
+    {
         usort($intervals, static fn ($a, $b) => $a[0] <=> $b[0]);
         $merged = [];
         foreach ($intervals as [$start, $end]) {

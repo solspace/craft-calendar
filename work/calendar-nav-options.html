@@ -1,0 +1,195 @@
+<div id="calendar-nav-options" class="viz-carousel viz-dotted-background" aria-label="Calendar 6 active navigation designs">
+  <section data-variant="Tinted pill (current)" data-style="tint"></section>
+  <section data-variant="Amber dot" data-style="dot" hidden></section>
+  <section data-variant="Amber outline" data-style="outline" hidden></section>
+  <section data-variant="Amber text" data-style="text" hidden></section>
+</div>
+
+<template id="calendar-nav-preview">
+  <figure class="calendar-nav-figure">
+    <figcaption class="text-small"></figcaption>
+    <div class="calendar-nav-bar" aria-label="Calendar Demo navigation">
+      <div class="calendar-nav-brand">
+        <span class="calendar-nav-logo"><i data-lucide="calendar-check" aria-hidden="true">✓</i></span>
+        Calendar Demo
+      </div>
+      <div class="calendar-nav-links">
+        <span class="calendar-nav-current" aria-current="page">Month</span>
+        <span>Week</span>
+        <span>Day</span>
+        <span class="calendar-nav-group">Upcoming</span>
+        <span>Calendars</span>
+        <span class="calendar-nav-group">FullCalendar</span>
+      </div>
+      <div class="calendar-nav-actions">
+        <span class="calendar-nav-create"><i data-lucide="plus" aria-hidden="true">+</i>Create Event</span>
+        <span class="calendar-nav-book"><i data-lucide="calendar-check" aria-hidden="true">✓</i>Book a Time</span>
+      </div>
+    </div>
+  </figure>
+</template>
+
+<style>
+  #calendar-nav-options {
+    --calendar-amber: #ffad56;
+  }
+  #calendar-nav-options > section[data-style] {
+    padding: 12px;
+  }
+  #calendar-nav-options .calendar-nav-figure {
+    margin: 0 0 16px;
+    min-width: 0;
+  }
+  #calendar-nav-options .calendar-nav-figure:last-child {
+    margin-bottom: 0;
+  }
+  #calendar-nav-options figcaption {
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  #calendar-nav-options .calendar-nav-bar {
+    --nav-surface: #18181b;
+    --nav-text: #d4d4d8;
+    --nav-pill: #27272a;
+    --nav-divider: #52525b;
+    --nav-blue: #155dfb;
+    --nav-green: #007a55;
+    --nav-radius: 8px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: var(--nav-surface);
+    color: var(--nav-text);
+    font: 400 14px/1.4 system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  #calendar-nav-options [data-framework="Bootstrap 5"] {
+    --nav-surface: #212529;
+    --nav-text: #b1b3b5;
+    --nav-pill: #343a40;
+    --nav-divider: #565b60;
+    --nav-blue: #0d6efd;
+    --nav-green: #198754;
+    --nav-radius: 5px;
+  }
+  #calendar-nav-options .calendar-nav-brand,
+  #calendar-nav-options .calendar-nav-logo,
+  #calendar-nav-options .calendar-nav-links,
+  #calendar-nav-options .calendar-nav-actions,
+  #calendar-nav-options .calendar-nav-links > span,
+  #calendar-nav-options .calendar-nav-actions > span {
+    display: inline-flex;
+    align-items: center;
+  }
+  #calendar-nav-options .calendar-nav-brand {
+    gap: 8px;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  #calendar-nav-options .calendar-nav-logo {
+    justify-content: center;
+    inline-size: 29px;
+    block-size: 29px;
+    border-radius: 8px;
+    background: linear-gradient(155deg, #ffad56, #ec6b20);
+  }
+  #calendar-nav-options .calendar-nav-bar i,
+  #calendar-nav-options .calendar-nav-bar svg {
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  #calendar-nav-options .calendar-nav-bar i {
+    display: inline-grid;
+    place-items: center;
+    font-style: normal;
+    line-height: 1;
+  }
+  #calendar-nav-options .calendar-nav-links {
+    flex-wrap: wrap;
+    gap: 4px 2px;
+  }
+  #calendar-nav-options .calendar-nav-links > span,
+  #calendar-nav-options .calendar-nav-actions > span {
+    min-block-size: 34px;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+  #calendar-nav-options .calendar-nav-links .calendar-nav-group {
+    margin-inline-start: 7px;
+  }
+  #calendar-nav-options .calendar-nav-group::before {
+    content: "";
+    width: 1px;
+    height: 18px;
+    margin-inline-end: 12px;
+    background: var(--nav-divider);
+  }
+  #calendar-nav-options .calendar-nav-current {
+    color: #fff;
+    font-weight: 600;
+    border: 1px solid transparent;
+    border-radius: var(--nav-radius);
+    background: var(--nav-pill);
+  }
+  #calendar-nav-options [data-style="tint"] .calendar-nav-current {
+    background: color-mix(in srgb, var(--calendar-amber) 17%, transparent);
+  }
+  #calendar-nav-options [data-style="dot"] .calendar-nav-current::before {
+    content: "";
+    inline-size: 7px;
+    block-size: 7px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+    background: var(--calendar-amber);
+  }
+  #calendar-nav-options [data-style="outline"] .calendar-nav-current {
+    border-color: var(--calendar-amber);
+    background: transparent;
+  }
+  #calendar-nav-options [data-style="text"] .calendar-nav-current {
+    color: var(--calendar-amber);
+  }
+  #calendar-nav-options .calendar-nav-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #calendar-nav-options .calendar-nav-actions > span {
+    gap: 5px;
+    color: #fff;
+    font-weight: 600;
+    border-radius: var(--nav-radius);
+  }
+  #calendar-nav-options .calendar-nav-create { background: var(--nav-blue); }
+  #calendar-nav-options .calendar-nav-book { background: var(--nav-green); }
+</style>
+
+<script>
+  (() => {
+    const root = document.getElementById('calendar-nav-options');
+    const template = document.getElementById('calendar-nav-preview');
+    for (const variant of root.querySelectorAll('[data-variant]')) {
+      for (const framework of ['Tailwind 4', 'Bootstrap 5']) {
+        const preview = template.content.cloneNode(true);
+        preview.querySelector('figcaption').textContent = framework;
+        preview.querySelector('.calendar-nav-bar').dataset.framework = framework;
+        variant.append(preview);
+      }
+    }
+
+    if (globalThis.Tweak) {
+      const state = { amber: '#ffad56' };
+      const tweak = new Tweak({
+        container: root,
+        onChange: () => root.style.setProperty('--calendar-amber', state.amber),
+      });
+      tweak.addColorPicker(state, 'amber', { label: 'Active accent', reference: '--calendar-amber' });
+    }
+  })();
+</script>

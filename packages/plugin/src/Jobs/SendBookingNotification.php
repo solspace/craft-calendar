@@ -22,9 +22,13 @@ class SendBookingNotification extends BaseJob
     public ?string $replyTo = null;
     public array $cc = [];
     public array $bcc = [];
+    public bool $staffNotesExcluded = false;
 
     public function execute($queue): void
     {
+        if (!$this->staffNotesExcluded) {
+            throw new \RuntimeException('This booking notification was queued before staff notes were excluded. Review the booking in the control panel before contacting its recipients.');
+        }
         $mailer = \Craft::$app->getMailer();
         $message = $mailer->compose()->setTo($this->recipient)->setCc($this->cc)->setBcc($this->bcc)->setSubject($this->subject)->setTextBody($this->body);
         if (null !== $this->replyTo) {

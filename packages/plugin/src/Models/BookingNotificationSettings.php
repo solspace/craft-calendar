@@ -3,7 +3,6 @@
 namespace Solspace\Calendar\Models;
 
 use craft\base\Model;
-use craft\web\View;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\Scheduling\BookingNotifications;
 use Twig\Error\Error;
@@ -131,7 +130,7 @@ class BookingNotificationSettings extends Model
 
                 try {
                     // Compile only: saving settings must not execute template code.
-                    \Craft::$app->getView()->getTwig(View::TEMPLATE_MODE_SITE)->createTemplate(BookingNotifications::source($source, $field));
+                    BookingNotifications::validateSource($source, $field);
                 } catch (Error $exception) {
                     $this->addError($attribute, Calendar::t('Invalid Twig template: {error}', ['error' => $exception->getRawMessage()]));
                 }

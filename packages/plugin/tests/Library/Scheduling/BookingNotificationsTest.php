@@ -185,20 +185,43 @@ class BookingNotificationsTest extends TestCase
         }
     }
 
-    public function testSyntaxValidationDoesNotExecuteTemplateFunctions(): void
+    public function testTemplateValidationChecksSyntaxWithoutRenderingOrAllowingSiteTemplates(): void
     {
-        $calls = 0;
-        $this->view->getTwig()->addFunction(new TwigFunction('side_effect', static function () use (&$calls): string {
-            ++$calls;
-
-            return 'Rendered';
-        }));
-        $settings = new BookingNotificationSettings(['templates' => ['admin' => ['subject' => '{{ side_effect() }}', 'body' => '<p>Custom</p>']]]);
+        $settings = new BookingNotificationSettings(['templates' => ['admin' => ['subject' => '{{ booking.someCustomField }}', 'body' => '<p>Custom</p>']]]);
         self::assertTrue($settings->validate());
-        self::assertSame(0, $calls);
         $settings->templates['requester']['body'] = '{% if status %}';
         self::assertFalse($settings->validate());
         self::assertTrue($settings->hasErrors('templates.requester.body'));
+        $settings->templates['requester']['body'] = '{% include "site-template" %}';
+        self::assertFalse($settings->validate());
+        self::assertTrue($settings->hasErrors('templates.requester.body'));
+    }
+
+    public function testStaffNotesAreExcludedFromCustomEmailsAndPreviews(): void
+    {
+        $booking = $this->getMockBuilder(Booking::class)->disableOriginalConstructor()->onlyMethods(['getSerializedFieldValues', 'getCpEditUrl'])->getMock();
+        $booking->method('getSerializedFieldValues')->willReturn(['notes' => 'Private field value', 'publicQuestion' => 'Guest answer']);
+        $booking->method('getCpEditUrl')->willReturn('https://example.test/admin/booking');
+        $booking->customerName = 'Alex';
+        $booking->notes = 'Private staff note';
+        $booking->startDate = new \DateTimeImmutable('2026-10-13T14:00:00Z');
+        $booking->endDate = new \DateTimeImmutable('2026-10-13T15:00:00Z');
+        $calendar = new CalendarModel(['name' => 'Clinic', 'type' => 'booking', 'scheduling' => ['timezone' => 'America/Winnipeg']]);
+
+        foreach (BookingNotificationSettings::AUDIENCES as $audience) {
+            self::assertArrayNotHasKey('notes', BookingNotifications::variables($booking, $calendar, $audience)['booking']);
+            self::assertArrayNotHasKey('notes', BookingNotifications::sampleVariables($audience)['booking']);
+            $settings = new BookingNotificationSettings(['templates' => [$audience => [
+                'subject' => '{{ booking.notes ?? status }}',
+                'body' => '<p>{{ booking.publicQuestion }}</p>{{ booking.notes ?? "" }}{{ _context|json_encode }}',
+            ]]]);
+            $message = BookingNotifications::renderForBooking($booking, $calendar, $audience, $settings);
+            self::assertSame('Requested', $message['subject']);
+            self::assertStringContainsString('Guest answer', $message['htmlBody']);
+            self::assertStringNotContainsString('Private staff note', $message['htmlBody']);
+            self::assertStringNotContainsString('Private field value', $message['body']);
+        }
+        self::assertSame('Private staff note', $booking->notes);
     }
 
     public function testBlankFieldsUseDefaultsAndMalformedSettingsAreRejected(): void

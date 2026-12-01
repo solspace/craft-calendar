@@ -185,7 +185,7 @@ class BookingStorageTest extends TestCase
     public function testPublicRequestsCannotSaveOrNotifyWithoutCaptchaVerification(): void
     {
         $request = $this->createMock(Request::class);
-        $body = ['calendarId' => 1, 'start' => '2026-10-12T09:00:00Z', 'customerName' => 'Visitor', 'customerEmail' => 'visitor@example.test'];
+        $body = ['calendarId' => 1, 'start' => '2026-10-12T09:00:00Z', 'customerName' => 'Visitor', 'customerEmail' => 'visitor@example.test', 'notes' => 'Untrusted staff note'];
         $request->method('getRequiredBodyParam')->willReturnCallback(static fn ($name) => $body[$name]);
         $request->method('getBodyParam')->willReturnCallback(static fn ($name, $default = null) => $body[$name] ?? $default);
         $request->method('getUserIP')->willReturn('192.0.2.99');
@@ -203,6 +203,7 @@ class BookingStorageTest extends TestCase
             self::assertArrayHasKey('bookingCaptchaToken', $data['errors']);
             self::assertSame('Visitor', $routeParams['booking']->customerName);
             self::assertSame('visitor@example.test', $routeParams['booking']->customerEmail);
+            self::assertSame('', $routeParams['booking']->notes);
             $response = (new \ReflectionClass(Response::class))->newInstanceWithoutConstructor();
             $response->data = $data;
 
@@ -321,10 +322,11 @@ class BookingStorageTest extends TestCase
         $calendar->scheduling['notificationEmail'] = 'customer@example.test';
         \Craft::$app->notificationTemplates = [
             'requester' => ['fromName' => 'Customer care', 'cc' => 'customer-copy@example.test', 'subject' => 'Requester: {{ status }}', 'body' => '<p>{{ booking.customerName }}</p>'],
-            'admin' => ['fromEmail' => 'staff@example.test', 'replyTo' => 'help@example.test', 'bcc' => 'archive@example.test', 'subject' => 'Admin: {{ status }}', 'body' => '<p>{{ booking.customerEmail }}</p>'],
+            'admin' => ['fromEmail' => 'staff@example.test', 'replyTo' => 'help@example.test', 'bcc' => 'archive@example.test', 'subject' => 'Admin: {{ status }}', 'body' => '<p>{{ booking.customerEmail }}</p>{{ booking.notes ?? "" }}'],
         ];
         $booking = $this->booking(1);
         $booking->customerName = '<b>{{ 7 * 7 }}</b>';
+        $booking->notes = 'Staff-only appointment note';
         $booking->bookingStatus = Booking::CONFIRMED;
         $transaction = $this->db->beginTransaction();
         $booking->afterSave(false);
@@ -342,6 +344,9 @@ class BookingStorageTest extends TestCase
         self::assertSame([], $this->queue->jobs[1]->cc);
         self::assertSame('Admin: Confirmed', $this->queue->jobs[1]->subject);
         self::assertSame('customer@example.test', $this->queue->jobs[1]->recipient);
+        self::assertSame('<p>customer@example.test</p>', $this->queue->jobs[1]->htmlBody);
+        self::assertTrue($this->queue->jobs[0]->staffNotesExcluded);
+        self::assertTrue($this->queue->jobs[1]->staffNotesExcluded);
     }
 
     public function testAudienceTriggersSelectOneEmailPerCommittedChangeAndSupportDisablingCopies(): void

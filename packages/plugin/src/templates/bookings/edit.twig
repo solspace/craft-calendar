@@ -37,7 +37,7 @@
 </div>
 <div class="field" id="booking-slots-field">
     <div class="heading"><label id="booking-slots-label">{{ 'Available Times'|t('calendar') }} <span class="required" aria-hidden="true"></span></label></div>
-    <div class="booking-slots-options">{{ forms.checkbox({id: 'booking-include-booked', label: 'Include booked time slots'|t('calendar'), checked: true}) }}</div>
+    <div class="booking-slots-options">{{ forms.checkbox({id: 'booking-include-booked', label: 'Show unavailable time slots'|t('calendar'), checked: true}) }}</div>
     <p class="light" id="booking-slots-message" role="status" aria-live="polite"></p>
     <button type="button" class="btn" id="booking-slots-retry" hidden>{{ 'Try again'|t('calendar') }}</button>
     <div id="booking-slots" role="group" aria-labelledby="booking-slots-label"></div>
@@ -54,8 +54,25 @@
 {{ forms.textField({label: 'Customer Name'|t('calendar'), name: 'customerName', value: booking.customerName, required: true, errors: booking.getErrors('customerName')}) }}
 {{ forms.textField({label: 'Customer Email'|t('calendar'), name: 'customerEmail', type: 'email', value: booking.customerEmail, required: true, errors: booking.getErrors('customerEmail')}) }}
 </div>
-{{ forms.textareaField({label: 'Notes'|t('calendar'), name: 'notes', value: booking.notes, errors: booking.getErrors('notes')}) }}
 {% for tab in fieldLayout.tabs %}<h2>{{ tab.name }}</h2>{% for field in tab.elements %}{{ field.formHtml(booking, not canSaveBooking)|raw }}{% endfor %}{% endfor %}
+{% set staffNotesBadge %}
+    <span id="booking-notes-access" class="booking-staff-notes-badge">
+        <span aria-hidden="true">{{ iconSvg('lock') }}</span>
+        {{ 'Staff only'|t('calendar') }}
+    </span>
+{% endset %}
+<div class="booking-staff-notes">
+    {{ forms.textareaField({
+        id: 'booking-notes',
+        label: 'Notes'|t('calendar'),
+        name: 'notes',
+        value: booking.notes,
+        rows: 3,
+        headingSuffix: staffNotesBadge,
+        describedBy: 'booking-notes-access' ~ (booking.hasErrors('notes') ? ' booking-notes-errors' : ''),
+        errors: booking.getErrors('notes'),
+    }) }}
+</div>
 </fieldset>
 </div>
 {% endblock %}
@@ -91,6 +108,12 @@ const bookingSlots = document.getElementById('booking-slots');
 const bookingSlotsMessage = document.getElementById('booking-slots-message');
 const bookingSlotsRetry = document.getElementById('booking-slots-retry');
 const bookingIncludeBooked = document.getElementById('booking-include-booked');
+const bookingSlotReasons = {{ {
+    booked: 'Booked'|t('calendar'),
+    overlap: 'Overlaps booking'|t('calendar'),
+    buffer: 'Buffer conflict'|t('calendar'),
+    unavailable: 'Unavailable'|t('calendar')
+}|json_encode(15)|raw }};
 const bookingUnavailableRequest = document.getElementById('booking-unavailable-request');
 const bookingStart = document.querySelector('[name="startDate"]');
 const bookingEnd = document.querySelector('[name="endDate"]');
@@ -166,21 +189,32 @@ async function loadBookingSlots(resetSelection = false) {
         }
         {% endif %}
         bookingSlotsMessage.textContent = slots.some(slot => slot.available !== false) ? Craft.t('calendar', 'Choose an available time.') : Craft.t('calendar', 'No times are available on this date.');
-        slots.forEach(slot => {
+        const closures = response.data.closures ?? [];
+        const entries = closures.length
+            ? [...slots, ...closures.map(closure => ({...closure, closed: true}))].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+            : slots;
+        entries.forEach(slot => {
+            if (slot.closed) {
+                const divider = document.createElement('div');
+                divider.className = 'booking-slot-closure';
+                divider.textContent = slot.label;
+                bookingSlots.append(divider);
+                return;
+            }
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'btn booking-slot';
             button.textContent = slot.label;
             button.setAttribute('aria-pressed', 'false');
             if (slot.available === false) {
+                const reason = slot.unavailableReason ?? 'unavailable';
                 button.disabled = true;
-                button.dataset.booked = 'true';
+                button.dataset.unavailable = reason;
                 button.hidden = !bookingIncludeBooked.checked;
                 const label = document.createElement('span');
-                label.className = 'booking-slot-booked-label';
-                label.textContent = Craft.t('calendar', 'Booked');
+                label.className = 'booking-slot-reason';
+                label.textContent = bookingSlotReasons[reason] ?? bookingSlotReasons.unavailable;
                 button.append(label);
-                button.title = Craft.t('calendar', 'This time is already booked or overlaps a booking buffer.');
             } else {
                 button.addEventListener('click', () => chooseBookingSlot(slot, button));
             }
@@ -200,7 +234,7 @@ $(bookingCalendar.form).on('change', '#booking-calendar', () => loadBookingSlots
 bookingDate.addEventListener('change', () => loadBookingSlots(true));
 bookingSlotsRetry.addEventListener('click', () => loadBookingSlots());
 bookingIncludeBooked.addEventListener('change', () => {
-    bookingSlots.querySelectorAll('[data-booked]').forEach(button => { button.hidden = !bookingIncludeBooked.checked; });
+    bookingSlots.querySelectorAll('[data-unavailable]').forEach(button => { button.hidden = !bookingIncludeBooked.checked; });
 });
 bookingDate.form.addEventListener('submit', event => {
     // A request can be released without moving it to a new time. Keep its saved
@@ -323,6 +357,27 @@ loadBookingSlots();
 .booking-picker-controls .field { margin-bottom:0; }
 .booking-contact-grid { margin-bottom:22px; }
 .booking-contact-grid > .field { margin-bottom:0; }
+.booking-staff-notes {
+    margin-block-start:24px;
+    padding:16px;
+    border:1px solid var(--border-hairline,#e4e9ef);
+    border-radius:var(--radius-lg,5px);
+    background:var(--secondary-pane-bg,#f7f8fa);
+}
+.booking-staff-notes .field { margin:0; }
+.booking-staff-notes .heading { align-items:center; gap:8px; }
+.booking-staff-notes-badge {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    padding:2px 7px;
+    border:1px solid var(--border-hairline,#e4e9ef);
+    border-radius:999px;
+    color:var(--light-text-color,#596673);
+    font-size:11px;
+    line-height:1.3;
+}
+.booking-staff-notes-badge svg { display:block; width:10px; height:10px; fill:currentColor; }
 .booking-date-control input { width:100%; box-sizing:border-box; }
 .booking-calendar-control .select.selectize { min-width:min(100%,180px); }
 .booking-picker-controls .booking-calendar-control .select.selectize > .selectize-control.single > .selectize-input {
@@ -341,7 +396,34 @@ loadBookingSlots();
 #booking-slots .booking-slot { min-width:0; width:100%; min-height:34px; height:auto; padding:7px 10px; box-sizing:border-box; justify-content:center; font-size:12px; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; text-align:center; }
 #booking-slots .booking-slot:disabled { flex-direction:column; gap:2px; background:var(--gray-050,#f3f6fa); color:var(--light-text-color,#596673); box-shadow:inset 0 0 0 1px var(--border-hairline,#e4e9ef); cursor:not-allowed; opacity:1; }
 #booking-slots .booking-slot[hidden] { display:none !important; }
-.booking-slot-booked-label { font-size:10px; line-height:1.2; }
+.booking-slot-reason { font-size:10px; line-height:1.2; }
+#booking-slots .booking-slot:is([data-unavailable="overlap"],[data-unavailable="buffer"]) {
+    background-image:repeating-linear-gradient(
+        135deg,
+        transparent 0 5px,
+        color-mix(in srgb,var(--light-text-color,#596673) 12%,transparent) 5px 6px
+    );
+}
+#booking-slots .booking-slot[data-unavailable="booked"] .booking-slot-reason {
+    color:var(--fg-warning,light-dark(#854d0e,#e4b36a));
+    font-weight:600;
+}
+.booking-slot-closure {
+    grid-column:1/-1;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding-block:4px;
+    color:var(--light-text-color,#596673);
+    font-size:12px;
+    line-height:1.5;
+}
+.booking-slot-closure::after { content:""; flex:1; border-block-start:1px solid var(--border-hairline,#e4e9ef); }
+:root[data-dark-mode="dark"] #booking-slots .booking-slot:enabled:not(.active) {
+    --button-bg:color-mix(in srgb,var(--text-color,#c9d1d9) 12%,var(--pane-bg,#161b22));
+    --button-bg--hover:color-mix(in srgb,var(--text-color,#c9d1d9) 18%,var(--pane-bg,#161b22));
+    color:color-mix(in srgb,var(--text-color,#c9d1d9) 85%,white);
+}
 #booking-slots-retry { margin-bottom:12px; }
 #booking-slots-retry[hidden] { display:none !important; }
 .booking-editor hr { margin:26px 0; }
