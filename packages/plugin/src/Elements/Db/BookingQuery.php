@@ -38,9 +38,14 @@ class BookingQuery extends ElementQuery
         if (!$this->forCalendarMcp && BookingPrivacy::isMcpRequest()) {
             return false;
         }
-        $this->joinElementTable('calendar_bookings');
         $request = \Craft::$app->getRequest();
-        if (!$request->getIsConsoleRequest() && $request->getIsCpRequest()) {
+        $isWebRequest = !$request->getIsConsoleRequest();
+        // Leave console maintenance available for stored bookings after an edition change.
+        if ($isWebRequest && !Calendar::getInstance()?->isPro()) {
+            return false;
+        }
+        $this->joinElementTable('calendar_bookings');
+        if ($isWebRequest && $request->getIsCpRequest()) {
             $ids = array_keys(Calendar::getInstance()->bookings->getManageableCalendars());
             if (!$ids) {
                 return false;

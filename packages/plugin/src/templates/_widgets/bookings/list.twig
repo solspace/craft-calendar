@@ -1,0 +1,74 @@
+{% set showDates = showDates ?? false %}
+{% set hasReview = false %}
+{% set rowCount = groups|reduce((count, group) => count + group.rows|length, 0) %}
+
+{% if summary is defined or summaryDate is defined %}
+    <p class="calendar-booking-widget-summary{% if summaryTone is defined %} calendar-booking-widget-banner is-{{ summaryTone }}{% endif %}">
+        <span class="calendar-booking-widget-icon" aria-hidden="true">{{ iconSvg(summaryIcon) }}</span>
+        {{ summary ?? summaryDate|date('full', timezone) }}
+    </p>
+{% endif %}
+
+{% if rowCount %}
+    <div{% if rowCount > 5 %} class="calendar-booking-widget-scroll" role="region" aria-label="{{ widgetTitle }}" tabindex="0"{% endif %}>
+        {% for group in groups %}
+            <div class="calendar-booking-widget-group">
+                {% if group.day is defined %}
+                    <h3 class="calendar-booking-widget-day">
+                        {% include 'calendar/_widgets/bookings/_date-tile' with {day: group.day, timezone} only %}
+                        <time datetime="{{ group.day|date('Y-m-d', timezone) }}">
+                            <span class="visually-hidden">{{ group.day|date('full', timezone) }}</span>
+                            <span aria-hidden="true">{{ group.day|date('icu:EEEE', timezone) }}</span>
+                        </time>
+                    </h3>
+                {% endif %}
+                <ul class="calendar-booking-widget-list">
+                    {% for row in group.rows %}
+                        {% set hasReview = hasReview or row.reviewId is defined and row.reviewId %}
+                        <li class="calendar-booking-widget-row{{ (row.badge ?? false) and row.tone == 'notice' ? ' is-highlighted' }}">
+                            <div class="calendar-booking-widget-primary">
+                                <a class="calendar-booking-widget-title" href="{{ row.url }}"{% if row.reviewId ?? false %} data-calendar-widget-review="{{ row.reviewId }}"{% endif %}>{{ row.label }}</a>
+                                {% if row.badge ?? false %}
+                                    <span class="calendar-booking-widget-badge is-{{ row.tone }}">{{ row.badge }}</span>
+                                {% endif %}
+                            </div>
+                            <time class="calendar-booking-widget-slot" datetime="{{ row.start|atom }}" title="{{ row.timezone }}">
+                                {% if showDates %}{{ row.start|date('medium', row.timezone) }} · {% endif %}
+                                {{ row.timeLabel }} {{ row.start|calendarTimezoneAbbreviation(row.timezone) }}
+                            </time>
+                            <div class="calendar-booking-widget-meta">
+                                <span class="calendar-booking-widget-calendar">
+                                    {% include 'calendar/_widgets/bookings/_calendar-dot' with {color: row.calendarColor} only %}
+                                    {{ row.calendar }}
+                                </span>
+                                {% if row.timestamp ?? false %}
+                                    <time class="calendar-booking-widget-age" datetime="{{ row.timestamp|atom }}" title="{{ row.timestamp|datetime('full') }}">{{ row.timestamp|calendarRelativeTime }}</time>
+                                {% endif %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    {% include 'calendar/_widgets/bookings/_empty' with {message: emptyMessage} only %}
+{% endif %}
+
+{% include 'calendar/_widgets/bookings/_footer' %}
+
+{% if hasReview %}
+    {% js %}
+        $(document).off('click.calendarBookingWidget', '[data-calendar-widget-review]')
+            .on('click.calendarBookingWidget', '[data-calendar-widget-review]', function(event) {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                    return;
+                }
+                event.preventDefault();
+                new Craft.CpScreenSlideout('calendar/bookings/review-request', {
+                    params: {bookingId: this.dataset.calendarWidgetReview},
+                    onSubmit: () => window.location.reload(),
+                });
+            });
+    {% endjs %}
+{% endif %}

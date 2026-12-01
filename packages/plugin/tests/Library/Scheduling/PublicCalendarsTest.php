@@ -9,6 +9,12 @@ use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\CalendarSiteSettingsModel;
 use Solspace\Calendar\Services\BookingsService;
 use Solspace\Calendar\Services\CalendarsService;
+use Solspace\Calendar\Widgets\BookingAvailabilityWidget;
+use Solspace\Calendar\Widgets\BookingOverviewWidget;
+use Solspace\Calendar\Widgets\BookingRequestsWidget;
+use Solspace\Calendar\Widgets\RecentBookingActivityWidget;
+use Solspace\Calendar\Widgets\TodaysBookingsWidget;
+use Solspace\Calendar\Widgets\UpcomingBookingsWidget;
 use yii\base\Action;
 use yii\web\ForbiddenHttpException;
 
@@ -76,6 +82,21 @@ class PublicCalendarsTest extends TestCase
             $plugin->edition = Calendar::EDITION_LITE;
             self::assertSame([], (new BookingsService())->getPublicCalendars());
             self::assertSame([], (new BookingsService())->getManageableCalendars());
+
+            foreach ([
+                BookingRequestsWidget::class,
+                TodaysBookingsWidget::class,
+                UpcomingBookingsWidget::class,
+                BookingAvailabilityWidget::class,
+                RecentBookingActivityWidget::class,
+                BookingOverviewWidget::class,
+            ] as $type) {
+                $widget = new $type();
+                self::assertFalse($type::isSelectable());
+                self::assertNull($widget->getBodyHtml());
+                self::assertNull($widget->getSettingsHtml());
+            }
+
             $controller = (new \ReflectionClass(BookingsController::class))->newInstanceWithoutConstructor();
             foreach (['slots', 'request', 'index'] as $actionId) {
                 try {

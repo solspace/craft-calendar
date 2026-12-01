@@ -52,8 +52,14 @@ use Solspace\Calendar\Twig\Extensions\CalendarGlobalExtension;
 use Solspace\Calendar\Twig\Extensions\CalendarTwigExtension;
 use Solspace\Calendar\Variables\CalendarVariable;
 use Solspace\Calendar\Widgets\AgendaWidget;
+use Solspace\Calendar\Widgets\BookingAvailabilityWidget;
+use Solspace\Calendar\Widgets\BookingOverviewWidget;
+use Solspace\Calendar\Widgets\BookingRequestsWidget;
 use Solspace\Calendar\Widgets\EventWidget;
 use Solspace\Calendar\Widgets\MiniWidget;
+use Solspace\Calendar\Widgets\RecentBookingActivityWidget;
+use Solspace\Calendar\Widgets\TodaysBookingsWidget;
+use Solspace\Calendar\Widgets\UpcomingBookingsWidget;
 use Solspace\Calendar\Widgets\UpcomingEventsWidget;
 use yii\base\Event;
 use yii\web\ForbiddenHttpException;
@@ -468,6 +474,12 @@ class Calendar extends Plugin
                     $event->types[] = EventWidget::class;
                     $event->types[] = MiniWidget::class;
                     $event->types[] = UpcomingEventsWidget::class;
+                    $event->types[] = BookingRequestsWidget::class;
+                    $event->types[] = TodaysBookingsWidget::class;
+                    $event->types[] = UpcomingBookingsWidget::class;
+                    $event->types[] = BookingAvailabilityWidget::class;
+                    $event->types[] = RecentBookingActivityWidget::class;
+                    $event->types[] = BookingOverviewWidget::class;
                 }
             );
         }

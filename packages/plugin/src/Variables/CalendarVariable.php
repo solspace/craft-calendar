@@ -167,7 +167,12 @@ class CalendarVariable
 
     public function spamProtection(string $purpose = 'event'): ?array
     {
-        return (new Captcha())->getClientConfig(Calendar::getInstance()->getSettings(), $purpose);
+        $plugin = Calendar::getInstance();
+        if ('booking' === $purpose && !$plugin->isPro()) {
+            return null;
+        }
+
+        return (new Captcha())->getClientConfig($plugin->getSettings(), $purpose);
     }
 
     /** Place inside a public event-creation form. Booking forms include this automatically. */

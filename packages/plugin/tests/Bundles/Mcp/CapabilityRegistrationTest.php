@@ -6,9 +6,11 @@ use craft\events\RegisterComponentTypesEvent;
 use craft\mcp\attributes\PublicMcp;
 use craft\mcp\attributes\RequiresPermission;
 use craft\mcp\CapabilityRegistry;
+use craft\mcp\events\DiscoveringCapability;
 use craft\services\Mcp;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Bundles\Mcp\McpRegistration;
+use Solspace\Calendar\Calendar;
 use yii\base\Event;
 
 /**
@@ -81,5 +83,28 @@ class CapabilityRegistrationTest extends TestCase
         self::assertSame('object', $create['properties']['fields']['type']);
         self::assertSame(['day', 'start', 'end'], $tools['calendar.resources.change-rules']->tool->inputSchema['properties']['hours']['items']['required']);
         self::assertSame([null, 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], $create['properties']['repeat']['enum']);
+
+        $previousApp = \Craft::$app;
+        $previousPlugin = Calendar::getInstance();
+
+        try {
+            \Craft::$app = new class {
+                public array $loadedModules = [];
+            };
+            $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+            Calendar::setInstance($plugin);
+            foreach ([Calendar::EDITION_LITE, Calendar::EDITION_PRO] as $edition) {
+                $plugin->edition = $edition;
+                foreach ($tools as $name => $reference) {
+                    $discovery = new DiscoveringCapability(['reference' => $reference]);
+                    Event::trigger(Mcp::class, Mcp::EVENT_DISCOVERING_CAPABILITY, $discovery);
+                    $proOnly = str_starts_with($name, 'calendar.bookings.') || str_starts_with($name, 'calendar.resources.');
+                    self::assertSame(!$proOnly || Calendar::EDITION_PRO === $edition, $discovery->allowed, $edition.' '.$name);
+                }
+            }
+        } finally {
+            \Craft::$app = $previousApp;
+            Calendar::setInstance($previousPlugin);
+        }
     }
 }

@@ -319,6 +319,32 @@ class BookingsService extends Component
         return null;
     }
 
+    /** Aggregate resource time independently, even when their schedules share the same hours. */
+    public function remainingAvailability(array $calendars, \DateTimeImmutable $start, \DateTimeImmutable $end): array
+    {
+        $totals = ['total' => 0, 'open' => 0, 'booked' => 0, 'allowsOverlap' => false];
+        foreach ($calendars as $calendar) {
+            if (!$this->can($calendar)) {
+                continue;
+            }
+            $settings = $calendar->getSchedulingSettings();
+            if (!$settings->active || Availability::configurationErrors($settings->toArray())) {
+                continue;
+            }
+            $zone = new \DateTimeZone($settings->timezone);
+            $firstDay = $start->setTimezone($zone)->format('Y-m-d');
+            $lastDay = $end->modify('-1 second')->setTimezone($zone)->format('Y-m-d');
+            $busy = $settings->allowOverlap ? [] : $this->busy($calendar->id, null, false, $firstDay, $settings->timezone, $lastDay);
+            $capacity = Availability::capacity($settings->toArray(), $busy, $start, $end);
+            $totals['total'] += $capacity['total'];
+            $totals['open'] += $capacity['open'];
+            $totals['booked'] += $capacity['booked'];
+            $totals['allowsOverlap'] = $totals['allowsOverlap'] || ($settings->allowOverlap && $capacity['total'] > 0);
+        }
+
+        return $totals;
+    }
+
     /** Every element save, including native saves, must pass this inside its transaction. */
     public function assertSaveAllowed(Booking $booking, bool $restoring = false): void
     {

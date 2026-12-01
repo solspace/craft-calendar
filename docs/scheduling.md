@@ -17,6 +17,10 @@ New calendars receive a copy of these values and use Craft’s system timezone i
 
 ## Control panel
 
+In Calendar Pro, staff with access to a booking calendar can add Booking Requests, Today’s Bookings, Upcoming Bookings, Availability at a Glance, Recent Booking Activity, and Booking Overview from **Craft Dashboard → New widget**.
+
+Enable **Show availability** in Booking Overview to see the remaining staff-bookable time this week for the selected calendars. The meter measures unique time across available slots and shows the share occupied by confirmed bookings. Buffers and gaps too short for another booking reduce open time. Calendars that allow overlapping bookings contribute open time, with the booked percentage hidden when those calendars have bookable time remaining.
+
 The settings sidebar keeps General and Spam Protection at the top, with Events, Bookings, and Tools grouped below. Event Views controls calendar presentation; Event Settings includes overlap warnings and restricting staff to their own events. Booking Settings contains booking navigation and resource labels, while Booking Defaults configures new booking calendars. Demo Templates and Diagnostics are under Tools.
 
 Set **Bookings Label** under **Settings → Booking Settings** to rename the booking list, navigation links, breadcrumbs, and Default Page option. For example, use “Appointments” or “Reservations”. Leave it blank to use the translated “Bookings” label.

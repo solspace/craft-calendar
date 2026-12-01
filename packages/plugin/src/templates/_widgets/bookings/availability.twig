@@ -1,0 +1,23 @@
+<div{% if rows|length > 5 %} class="calendar-booking-widget-scroll" role="region" aria-label="{{ widgetTitle }}" tabindex="0"{% endif %}>
+    <ul class="calendar-booking-widget-list">
+        {% for row in rows %}
+            <li class="calendar-booking-widget-row calendar-booking-widget-availability">
+                {% include 'calendar/_widgets/bookings/_date-tile' with {day: row.start, timezone: row.timezone} only %}
+                <div>
+                    <a class="calendar-booking-widget-title calendar-booking-widget-calendar" href="{{ row.url }}">
+                        {% include 'calendar/_widgets/bookings/_calendar-dot' with {color: row.calendarColor} only %}
+                        {{ row.calendar }}
+                    </a>
+                    {% if row.start %}
+                        <time class="calendar-booking-widget-slot" datetime="{{ row.start|atom }}" title="{{ row.timezone }}">
+                            <span class="visually-hidden">{{ row.start|date('medium', row.timezone) }} · </span>
+                            {{ row.timeLabel }} {{ row.start|calendarTimezoneAbbreviation(row.timezone) }}
+                        </time>
+                    {% else %}
+                        <span class="calendar-booking-widget-slot">{{ (row.active ? 'No available times in the booking window.' : 'Scheduling is inactive.')|t('calendar') }}</span>
+                    {% endif %}
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+</div>

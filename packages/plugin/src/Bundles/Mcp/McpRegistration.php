@@ -3,7 +3,10 @@
 namespace Solspace\Calendar\Bundles\Mcp;
 
 use craft\events\RegisterComponentTypesEvent;
+use craft\mcp\events\DiscoveringCapability;
 use craft\services\Mcp;
+use Mcp\Capability\Registry\ToolReference;
+use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\Bundles\BundleInterface;
 use yii\base\Event;
 
@@ -22,6 +25,21 @@ final class McpRegistration implements BundleInterface
                 $event->types[] = CalendarTools::class;
                 $event->types[] = EventTools::class;
                 $event->types[] = BookingTools::class;
+            },
+        );
+
+        Event::on(
+            Mcp::class,
+            Mcp::EVENT_DISCOVERING_CAPABILITY,
+            static function (DiscoveringCapability $event): void {
+                if (!$event->reference instanceof ToolReference) {
+                    return;
+                }
+
+                $name = $event->reference->tool->name;
+                if ((str_starts_with($name, 'calendar.bookings.') || str_starts_with($name, 'calendar.resources.')) && !Calendar::getInstance()?->isPro()) {
+                    $event->allowed = false;
+                }
             },
         );
     }

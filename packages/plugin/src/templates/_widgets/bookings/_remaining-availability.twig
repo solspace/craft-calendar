@@ -1,0 +1,41 @@
+<div class="calendar-booking-widget-capacity">
+    <h3>{{ 'Rest of this week'|t('calendar') }}</h3>
+    {% if availability.total %}
+        {% set openMinutes = availability.open // 60 %}
+        {% set hours = openMinutes // 60 %}
+        {% set minutes = openMinutes % 60 %}
+        {% set openLabel = hours and minutes
+            ? '{hours, number} h {minutes, number} min open'|t('calendar', {hours, minutes})
+            : (hours ? '{hours, number} h open'|t('calendar', {hours}) : '{minutes, number} min open'|t('calendar', {minutes})) %}
+        {% set openShare = 100 * availability.open / availability.total %}
+        {% set bookedShare = 100 * availability.booked / availability.total %}
+        {% set bookedPercent = availability.booked == availability.total ? 100 : min(99, bookedShare|round) %}
+        <div class="calendar-booking-widget-capacity-metrics">
+            <strong>{{ openLabel }}</strong>
+            {% if not availability.allowsOverlap %}
+                <span>{{ '{percent, number}% booked'|t('calendar', {percent: bookedPercent}) }}</span>
+            {% endif %}
+        </div>
+        {% if availability.allowsOverlap %}
+            <p class="calendar-booking-widget-capacity-note">{{ 'Some calendars allow overlapping bookings.'|t('calendar') }}</p>
+        {% else %}
+            {% set hasGaps = availability.booked + availability.open < availability.total %}
+            <div class="calendar-booking-widget-bar calendar-booking-widget-capacity-bar" aria-hidden="true"
+                {% if hasGaps %}title="{{ 'Unfilled parts of the meter include booking buffers and gaps too short to book.'|t('calendar') }}"{% endif %}>
+                <span class="is-confirmed" style="width: {{ bookedShare }}%"></span>
+                <span class="calendar-booking-widget-capacity-open" style="width: {{ openShare }}%"></span>
+            </div>
+            {% if hasGaps %}
+                <span class="visually-hidden">{{ 'Unfilled parts of the meter include booking buffers and gaps too short to book.'|t('calendar') }}</span>
+            {% endif %}
+        {% endif %}
+        {% if availability.open %}
+            <a class="calendar-booking-widget-capacity-link" href="{{ footerUrl }}">
+                {{ 'View open times'|t('calendar') }}
+                <span class="calendar-booking-widget-icon" aria-hidden="true">{{ iconSvg('arrow-right') }}</span>
+            </a>
+        {% endif %}
+    {% else %}
+        <p class="calendar-booking-widget-capacity-note">{{ 'No bookable time remains this week.'|t('calendar') }}</p>
+    {% endif %}
+</div>

@@ -1,0 +1,51 @@
+{% import '_includes/forms' as forms %}
+
+{{ forms.textField({
+    label: 'Title'|t('calendar'),
+    instructions: 'Customise the widget title. Leave blank for default.'|t('calendar'),
+    id: 'title',
+    name: 'title',
+    value: settings.title,
+    errors: settings.getErrors('title'),
+}) }}
+
+{{ forms.checkboxSelectField({
+    label: craft.calendar.bookingResourceLabels.plural,
+    id: 'calendars',
+    name: 'calendars',
+    showAllOption: true,
+    options: calendarOptions,
+    values: settings.calendars,
+    errors: settings.getErrors('calendars'),
+}) }}
+
+{% if siteOptions %}
+    {{ forms.selectField({
+        label: 'Site'|t('calendar'),
+        instructions: 'Show bookings for calendars configured for this site.'|t('calendar'),
+        id: 'siteId',
+        name: 'siteId',
+        options: siteOptions,
+        value: settings.siteId,
+        errors: settings.getErrors('siteId'),
+    }) }}
+{% endif %}
+
+{% if extraSettings.on is defined %}
+    {{ forms.lightswitchField(extraSettings) }}
+{% elseif extraSettings %}
+    {{ forms.selectField(extraSettings) }}
+{% endif %}
+
+{% if hasLimit %}
+    {{ forms.textField({
+        label: 'Limit'|t('calendar'),
+        id: 'limit',
+        name: 'limit',
+        type: 'number',
+        min: 1,
+        max: 50,
+        value: settings.limit,
+        errors: settings.getErrors('limit'),
+    }) }}
+{% endif %}

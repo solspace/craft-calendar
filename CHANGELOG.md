@@ -12,6 +12,8 @@
 - To roll back to Calendar 5, restore the database, Composer files, and Project Config together.
 
 ### Added
+- Added six Craft dashboard widgets for Calendar Pro bookings: Booking Requests, Today’s Bookings, Upcoming Bookings, Availability at a Glance, Recent Booking Activity, and Booking Overview.
+- Added an optional availability meter to Booking Overview showing how much staff-bookable time remains this week.
 - Added authenticated MCP tools on Craft 5.12 and later for calendar setup, event and custom-field authoring, recurring schedule edits, occurrence changes, booking operations, resource rules, and notification previews. Booking customer details stay out of MCP results, including Craft’s generic search.
 - Added separate booking view, create, details-edit, reschedule, status, delete, and restore permissions globally and per scheduling calendar, enforced throughout the control panel and native element lifecycle while retaining existing full-access grants.
 - Added independent Admin and Requester email switches and triggers for booking submission, confirmation, decline, cancellation, return to Requested, rescheduling, and restoration.

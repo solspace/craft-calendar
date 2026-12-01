@@ -161,6 +161,46 @@ class AvailabilityTest extends TestCase
         self::assertCount(3, $slots);
     }
 
+    public function testCapacityCountsUniqueTimeAndSeparatesReservationsFromBuffers(): void
+    {
+        $settings = (new SchedulingSettings([
+            'timezone' => 'UTC',
+            'hours' => [['day' => 1, 'start' => '08:00', 'end' => '12:00']],
+            'duration' => 60,
+            'increment' => 15,
+            'buffer' => 15,
+        ]))->toArray();
+        $busy = [['start' => '2026-10-12 09:00:00', 'end' => '2026-10-12 10:00:00', 'buffer' => 15]];
+        $from = new \DateTimeImmutable('2026-10-12T08:00:00Z');
+        $through = new \DateTimeImmutable('2026-10-12T11:30:00Z');
+
+        self::assertSame(
+            ['total' => 210 * 60, 'open' => 75 * 60, 'booked' => 60 * 60],
+            Availability::capacity($settings, $busy, $from, $through),
+        );
+        $settings['allowOverlap'] = true;
+        self::assertSame(
+            ['total' => 210 * 60, 'open' => 210 * 60, 'booked' => 0],
+            Availability::capacity($settings, $busy, $from, $through),
+        );
+    }
+
+    public function testCapacityUsesElapsedTimeInTheResourceZoneAndSkipsClosures(): void
+    {
+        $settings = (new SchedulingSettings([
+            'timezone' => 'America/Winnipeg',
+            'hours' => [['day' => 7, 'start' => '00:00', 'end' => '03:00']],
+            'duration' => 60,
+            'increment' => 15,
+        ]))->toArray();
+        $from = new \DateTimeImmutable('2025-11-02T05:00:00Z');
+        $through = new \DateTimeImmutable('2025-11-03T06:00:00Z');
+
+        self::assertSame(['total' => 4 * 3600, 'open' => 4 * 3600, 'booked' => 0], Availability::capacity($settings, [], $from, $through));
+        $settings['exceptions'] = [['type' => 'closed', 'dateFrom' => '2025-11-02', 'dateTo' => '2025-11-02']];
+        self::assertSame(['total' => 0, 'open' => 0, 'booked' => 0], Availability::capacity($settings, [], $from, $through));
+    }
+
     public function testRejectsMalformedDatesAndConfiguration(): void
     {
         self::assertSame([], $this->slots([], [], '2026-02-30'));

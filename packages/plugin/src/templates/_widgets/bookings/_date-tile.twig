@@ -1,0 +1,8 @@
+<span class="calendar-booking-widget-date-tile" aria-hidden="true">
+    {% if day %}
+        <span>{{ day|date('icu:MMM', timezone) }}</span>
+        <strong>{{ day|date('icu:d', timezone) }}</strong>
+    {% else %}
+        <span class="calendar-booking-widget-icon">{{ iconSvg('calendar') }}</span>
+    {% endif %}
+</span>

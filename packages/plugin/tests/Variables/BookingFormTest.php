@@ -42,6 +42,7 @@ class BookingFormTest extends TestCase
         $calendars->method('getCalendarById')->willReturn($this->calendar);
         $calendars->method('getCalendarByHandle')->willReturn($this->calendar);
         $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+        $plugin->edition = Calendar::EDITION_PRO;
         $plugin->setComponents(['bookings' => $this->bookings, 'calendars' => $calendars]);
         Calendar::setInstance($plugin);
         $this->variable = (new \ReflectionClass(CalendarVariable::class))->newInstanceWithoutConstructor();
@@ -160,5 +161,16 @@ class BookingFormTest extends TestCase
             return '';
         });
         $this->variable->bookingForm(7, ['booking' => (new \ReflectionClass(Booking::class))->newInstanceWithoutConstructor()]);
+    }
+
+    public function testLiteSuppressesBookingCaptchaButKeepsEventCaptcha(): void
+    {
+        $plugin = Calendar::getInstance();
+        $plugin->edition = Calendar::EDITION_LITE;
+        $plugin->setSettings(['captchaProvider' => 'recaptcha-v3', 'captchaSiteKey' => 'site-key', 'captchaSecretKey' => 'private-key', 'captchaProtectEvents' => true, 'captchaProtectBookings' => true]);
+
+        self::assertNull($this->variable->bookingCaptcha());
+        self::assertSame('', (string) $this->variable->captcha('booking'));
+        self::assertSame('calendar_event', $this->variable->spamProtection()['action']);
     }
 }

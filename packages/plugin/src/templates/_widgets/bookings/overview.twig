@@ -1,0 +1,44 @@
+<p class="calendar-booking-widget-summary">
+    <span class="calendar-booking-widget-icon" aria-hidden="true">{{ iconSvg('calendar-days') }}</span>
+    {{ 'This week by booking date'|t('calendar') }}
+</p>
+
+<dl class="calendar-booking-widget-metrics">
+    {% for status, label in statuses %}
+        <div class="calendar-booking-widget-metric">
+            <dt><span class="calendar-booking-widget-swatch is-{{ status }}" aria-hidden="true"></span>{{ label }}</dt>
+            <dd>{{ currentCounts[status]|number }}</dd>
+        </div>
+    {% endfor %}
+</dl>
+
+{% if availability %}
+    {% include 'calendar/_widgets/bookings/_remaining-availability' %}
+{% endif %}
+
+<table class="calendar-booking-widget-trend">
+    <caption>{{ 'Bookings by week'|t('calendar') }}</caption>
+    <tbody>
+        {% for week in weeks %}
+            {% set breakdown = statuses|map((label, status) => label ~ ' ' ~ week.counts[status]|number)|join(', ') %}
+            <tr{% if loop.last %} class="is-current"{% endif %}>
+                <th scope="row"><time datetime="{{ week.start|date('Y-m-d', timezone) }}">{{ week.start|date('short', timezone) }}</time></th>
+                <td>
+                    <div class="calendar-booking-widget-bar" title="{{ breakdown }}" aria-hidden="true">
+                        {% for status, count in week.counts %}
+                            {% if count %}
+                                <span class="is-{{ status }}" style="width: {{ 100 * count / peak }}%"></span>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    <span class="visually-hidden">{{ breakdown }}</span>
+                </td>
+                <td class="calendar-booking-widget-total">{{ week.total|number }}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if not availability.open|default(0) %}
+    {% include 'calendar/_widgets/bookings/_footer' with {footerLabel: 'View This Week’s Schedule'|t('calendar')} %}
+{% endif %}

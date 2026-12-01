@@ -131,6 +131,51 @@ class Availability
             && (null === ($settings['availableUntil'] ?? null) || '' === $settings['availableUntil'] || self::validDate($settings['availableUntil']) && $date <= $settings['availableUntil']);
     }
 
+    /** Measure the time covered by staff booking slots, counting overlapping starts only once. */
+    public static function capacity(array $settings, array $busy, \DateTimeImmutable $start, \DateTimeImmutable $end): array
+    {
+        if ($settings['allowOverlap']) {
+            $busy = [];
+        }
+        $zone = new \DateTimeZone($settings['timezone']);
+        $day = $start->setTimezone($zone)->setTime(0, 0);
+        $candidateSlots = [];
+        $openSlots = [];
+        for (; $day < $end; $day = $day->modify('+1 day')) {
+            foreach (self::slots($settings, $day->format('Y-m-d'), $busy, public: false, notBefore: $start, includeBooked: true) as $slot) {
+                $candidateSlots[] = $slot;
+                if ($slot['available']) {
+                    $openSlots[] = $slot;
+                }
+            }
+        }
+
+        $endStamp = $end->getTimestamp();
+        $candidates = self::intervals($candidateSlots);
+        $open = self::intervals($openSlots);
+        $bookings = self::intervals(array_map(static fn (array $row) => ['buffer' => 0] + $row, $busy));
+        $booked = 0;
+        $bookingIndex = 0;
+        foreach ($candidates as [$from, $through]) {
+            $through = min($through, $endStamp);
+            while (isset($bookings[$bookingIndex]) && $bookings[$bookingIndex][0] < $through) {
+                [$bookingStart, $bookingEnd] = $bookings[$bookingIndex];
+                $booked += max(0, min($through, $bookingEnd) - max($from, $bookingStart));
+                if ($bookingEnd > $through) {
+                    break;
+                }
+                ++$bookingIndex;
+            }
+        }
+
+        $duration = static fn (array $intervals) => array_sum(array_map(
+            static fn (array $interval) => max(0, min($endStamp, $interval[1]) - $interval[0]),
+            $intervals,
+        ));
+
+        return ['total' => $duration($candidates), 'open' => $duration($open), 'booked' => $booked];
+    }
+
     public static function validDate(mixed $date): bool
     {
         if (!\is_string($date)) {

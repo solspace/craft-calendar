@@ -1,0 +1,11 @@
+{% include 'calendar/_widgets/bookings/_styles' %}
+
+<div class="calendar-booking-widget">
+    {% if hasCalendars %}
+        {% include 'calendar/_widgets/bookings/' ~ bodyTemplate %}
+    {% else %}
+        {% include 'calendar/_widgets/bookings/_empty' with {
+            message: 'No accessible booking calendars match these widget settings.'|t('calendar'),
+        } only %}
+    {% endif %}
+</div>
