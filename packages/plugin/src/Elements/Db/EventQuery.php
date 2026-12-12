@@ -512,14 +512,7 @@ class EventQuery extends ElementQuery
                 shuffle($this->eventCache);
             }
 
-            $this->totalCount = \count($this->eventCache);
-
-            if (!$orderByNeedsEventData) {
-                // Remove excess dates based on $limit and $offset
-                $this->cutOffExcess($this->eventCache);
-            }
-
-            $this->cacheToStorage();
+            $this->cacheToStorage($orderByNeedsEventData, $db);
             $this->orderEvents($this->events);
 
             if ($orderByNeedsEventData) {
@@ -1295,12 +1288,14 @@ class EventQuery extends ElementQuery
     /**
      * Takes events from cache and stores the respective Event object in the list.
      */
-    private function cacheToStorage(): void
+    private function cacheToStorage(bool $orderByNeedsEventData, ?Connection $db = null): void
     {
         $limit = $this->limit;
         $offset = $this->offset;
+        $indexBy = $this->indexBy;
         $this->limit = null;
         $this->offset = null;
+        $this->indexBy = null;
 
         // Introducing a hotfix for when Craft tries to get the count of rows
         $firstColumn = reset($this->select);
@@ -1311,10 +1306,13 @@ class EventQuery extends ElementQuery
             }
         }
 
-        $events = parent::all();
-
-        $this->limit = $limit;
-        $this->offset = $offset;
+        try {
+            $events = parent::all($db);
+        } finally {
+            $this->limit = $limit;
+            $this->offset = $offset;
+            $this->indexBy = $indexBy;
+        }
 
         $eventsById = [];
         foreach ($events as $event) {
@@ -1324,6 +1322,8 @@ class EventQuery extends ElementQuery
 
             $eventsById[$event['id'].'_'.$event['siteId']] = $event;
         }
+
+        $this->prepareEventCacheForStorage($eventsById, $orderByNeedsEventData);
 
         /**
          * Store each remaining date in the event date cache as an Event.
@@ -1337,6 +1337,24 @@ class EventQuery extends ElementQuery
             }
 
             $this->storeEventOnDate($eventsById[$eventId.'_'.$siteId], $date);
+        }
+    }
+
+    private function prepareEventCacheForStorage(array $eventsById, bool $orderByNeedsEventData): void
+    {
+        // Craft resolves unique elements to their preferred site. Remove other site
+        // variants before counting or paginating, retaining every matching occurrence.
+        if ($this->unique) {
+            $this->eventCache = array_values(array_filter(
+                $this->eventCache,
+                static fn (array $occurrence): bool => isset($eventsById[$occurrence[1].'_'.$occurrence[2]])
+            ));
+        }
+
+        $this->totalCount = \count($this->eventCache);
+
+        if (!$orderByNeedsEventData) {
+            $this->cutOffExcess($this->eventCache);
         }
     }
 
@@ -1801,6 +1819,8 @@ class EventQuery extends ElementQuery
             'dateCreated' => $this->dateCreated,
             'dateUpdated' => $this->dateUpdated,
             'siteId' => $this->siteId,
+            'unique' => $this->unique,
+            'preferSites' => $this->preferSites,
             'title' => $this->title,
             'slug' => $this->slug,
             'uri' => $this->uri,
@@ -1837,7 +1857,7 @@ class EventQuery extends ElementQuery
 
         $action = \Craft::$app->request->post('action');
 
-        return \in_array($action, ['elements/save', 'calendar/events/save-event'], true);
+        return \in_array($action, ['elements/save', 'elements/apply-draft', 'calendar/events/save-event'], true);
     }
 
     /**
