@@ -38,6 +38,8 @@ class EventsController extends BaseController
     public const EVENT_FIELD_NAME = 'calendarEvent';
     public const EVENT_PREVIEW_EVENT = 'previewEvent';
 
+    private const SHARED_EVENT_TOKEN_DURATION = 3600;
+
     protected array|bool|int $allowAnonymous = ['save-event', 'view-shared-event'];
 
     public function actionEventsIndex(): Response
@@ -350,23 +352,46 @@ class EventsController extends BaseController
     }
 
     /**
+     * @throws BadRequestHttpException
+     * @throws ForbiddenHttpException
      * @throws NotFoundHttpException
      */
     public function actionShareEvent(int $eventId, int $siteId): Response
     {
+        $this->requirePostRequest();
+
         $event = $this->getEventsService()->getEventById($eventId, $siteId, true);
         if (!$event) {
             throw new NotFoundHttpException('Entry not found');
         }
 
-        $params = ['eventId' => $eventId, 'siteId' => $siteId];
+        $editableSiteIds = \Craft::$app->getSites()->getEditableSiteIds();
+        $canEditSite = \in_array((int) $event->siteId, $editableSiteIds, true);
+        if (!PermissionHelper::canEditEvent($event) || !$canEditSite) {
+            throw new ForbiddenHttpException('User is not permitted to share this event');
+        }
+
+        $params = ['eventId' => $event->id, 'siteId' => $event->siteId];
 
         // Create the token and redirect to the entry URL with the token in place
-        $token = \Craft::$app->getTokens()->createToken(['calendar/events/view-shared-event', $params]);
+        $token = \Craft::$app->getTokens()->createToken(
+            ['calendar/events/view-shared-event', $params],
+            self::SHARED_EVENT_TOKEN_DURATION,
+        );
 
         if (false === $token) {
             throw new Exception('There was a problem generating the token.');
         }
+
+        \Craft::info(
+            sprintf(
+                'User %d created a shared preview token for event %d on site %d.',
+                \Craft::$app->getUser()->getId(),
+                $event->id,
+                $event->siteId,
+            ),
+            __METHOD__,
+        );
 
         $url = UrlHelper::urlWithToken($event->getUrl(), $token);
 
