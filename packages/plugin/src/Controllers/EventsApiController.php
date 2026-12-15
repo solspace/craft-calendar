@@ -245,9 +245,9 @@ class EventsApiController extends BaseController
             return $this->asFailure(Calendar::t('Event could not be found'));
         }
 
-        PermissionHelper::requireCalendarEditPermissions($event->getCalendar());
+        $this->getEventsService()->requireEventEditPermissions($event);
 
-        if (Calendar::getInstance()->events->deleteEventById($eventId)) {
+        if (Calendar::getInstance()->events->deleteEvent($event)) {
             return $this->asJson('success');
         }
 
@@ -273,7 +273,7 @@ class EventsApiController extends BaseController
             return $this->asFailure(Calendar::t('Event could not be found'));
         }
 
-        PermissionHelper::requireCalendarEditPermissions($event->getCalendar());
+        $this->getEventsService()->requireEventEditPermissions($event);
 
         $date = Carbon::parse($date, 'UTC');
         $date = $date->startOfDay();
@@ -369,7 +369,7 @@ class EventsApiController extends BaseController
         $event = $this->getEventsService()->getEventById($eventId, $siteId, true);
 
         if ($event) {
-            PermissionHelper::requireCalendarEditPermissions($event->getCalendar());
+            $this->getEventsService()->requireEventEditPermissions($event);
 
             return [$event, $deltaSeconds, $isAllDay];
         }
