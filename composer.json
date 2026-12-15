@@ -1,6 +1,6 @@
 {
   "name": "solspace/craft-calendar",
-  "description": "The most powerful event management and calendaring plugin!",
+  "description": "Event management with flexible scheduling and customizable calendar views.",
   "version": "5.0.34",
   "type": "craft-plugin",
   "authors": [
