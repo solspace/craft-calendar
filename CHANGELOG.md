@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Fixed Matrix entries on Calendar events failing to save and propagate across sites. Multi-site event queries now select the preferred site before applying pagination.
+
 ### Changed
 - Calendar now requires PHP 8.1 or newer. Craft CMS 5 requires PHP 8.2 or newer.
 
