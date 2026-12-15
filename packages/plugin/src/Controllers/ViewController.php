@@ -32,12 +32,18 @@ class ViewController extends BaseController
             throw new BadRequestHttpException('Event criteria must be an array.');
         }
 
-        unset($extraCriteria['site'], $extraCriteria['siteId']);
-
-        $criteria = array_merge([
+        $criteria = [
             'rangeStart' => $rangeStart,
             'rangeEnd' => $rangeEnd,
-        ], $extraCriteria);
+        ];
+
+        // Accept display filters from the calendar filters hook without exposing query configuration.
+        foreach (['title', 'search', 'allDay'] as $filter) {
+            $value = $extraCriteria[$filter] ?? null;
+            if (\is_scalar($value)) {
+                $criteria[$filter] = $value;
+            }
+        }
 
         if ($calendars) {
             // calendars may be form array or comma-separated values
@@ -59,7 +65,7 @@ class ViewController extends BaseController
 
         // Check settings if disabled events should be shown
         if ($this->getSettingsService()->showDisabledEvents()) {
-            $eventQuery->status = null;
+            $eventQuery->status([Event::STATUS_ENABLED, Event::STATUS_DISABLED]);
         }
 
         return $this->asJson(array_map(

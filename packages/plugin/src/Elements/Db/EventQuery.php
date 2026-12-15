@@ -889,15 +889,19 @@ class EventQuery extends ElementQuery
 
             if (!$isAdmin && !$canManageAll) {
                 $allowedUids = PermissionHelper::getNestedPermissionIds(Calendar::PERMISSION_EVENTS_FOR);
-                $allowedIds = array_map(static function ($uid) {
+                $allowedIds = array_filter(array_map(static function ($uid) {
                     return Db::idByUid(CalendarRecord::TABLE, $uid);
-                }, $allowedUids);
+                }, $allowedUids));
 
-                $this->subQuery->andWhere(Db::parseParam($eventsTable.'.[[calendarId]]', $allowedIds));
+                if ([] === $allowedIds) {
+                    return false;
+                }
+
+                $this->subQuery->andWhere([$eventsTable.'.[[calendarId]]' => array_values($allowedIds)]);
             }
 
-            if (!PermissionHelper::isAdmin() && Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
-                $this->subQuery->andWhere($eventsTable.'.[[authorId]]', \Craft::$app->user->id);
+            if (!$isAdmin && Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
+                $this->subQuery->andWhere([$eventsTable.'.[[authorId]]' => \Craft::$app->user->id]);
             }
         }
 

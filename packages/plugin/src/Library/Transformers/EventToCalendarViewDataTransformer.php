@@ -26,6 +26,7 @@ class EventToCalendarViewDataTransformer
             'allDay' => $event->isAllDay(),
             'multiDay' => $event->isMultiDay(),
             'repeats' => $event->isRepeating(),
+            'readableRepeatRule' => $event->getReadableRepeatRule(),
             'calendar' => [
                 'name' => $calendar->name,
             ],

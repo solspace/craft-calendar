@@ -11,6 +11,7 @@
 - Fixed multi-site event queries that could return an empty or incomplete page when a preferred site was set. Queries now resolve the preferred site before paginating, while preserving recurring occurrences.
 
 ### Security
+- Restricted the calendar view and event creation JSON responses to fields used by the calendar UI. The month endpoint accepts `title`, `search`, and `allDay` as additional criteria, and the recurrence endpoint returns only `readableRepeatRule` for events the requester may read. Projects with previously installed demo templates should update their calendar JSON template and popup script.
 - Raised the minimum Carbon version to 3.15.2 to address denial-of-service vulnerabilities in date formatting and interval parsing.
 - Updated vulnerable JavaScript build dependencies, including `cross-spawn`, `glob`, `semver`, and `terser`.
 
