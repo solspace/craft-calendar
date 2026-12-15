@@ -40,7 +40,7 @@
                             {{ 'Share'|t('app') }}
                         </a>
                     {% else %}
-                        <button type="submit" formaction="{{ shareUrl }}" formmethod="post" formtarget="_blank" formnovalidate class="btn sharebtn" data-icon="share">
+                        <button type="submit" form="calendar-share-preview" class="btn sharebtn" data-icon="share">
                             {{ 'Share'|t('app') }}
                         </button>
                     {% endif %}
@@ -49,6 +49,15 @@
         {% endif %}
         {{ block('actionButton') }}
     </div>
+{% endblock %}
+
+{% block foot %}
+    {{ parent() }}
+    {% if shareUrl and not event.enabled %}
+        <form id="calendar-share-preview" method="post" action="{{ shareUrl }}" target="_blank" rel="noopener" hidden>
+            {{ csrfInput() }}
+        </form>
+    {% endif %}
 {% endblock %}
 
 {% block actionButton %}

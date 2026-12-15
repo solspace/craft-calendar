@@ -38,8 +38,6 @@ class EventsController extends BaseController
     public const EVENT_FIELD_NAME = 'calendarEvent';
     public const EVENT_PREVIEW_EVENT = 'previewEvent';
 
-    private const SHARED_EVENT_TOKEN_DURATION = 3600;
-
     protected array|bool|int $allowAnonymous = ['save-event', 'view-shared-event'];
 
     public function actionEventsIndex(): Response
@@ -353,10 +351,7 @@ class EventsController extends BaseController
         $params = ['eventId' => $event->id, 'siteId' => $event->siteId];
 
         // Create the token and redirect to the entry URL with the token in place
-        $token = \Craft::$app->getTokens()->createToken(
-            ['calendar/events/view-shared-event', $params],
-            self::SHARED_EVENT_TOKEN_DURATION,
-        );
+        $token = \Craft::$app->getTokens()->createToken(['calendar/events/view-shared-event', $params]);
 
         if (false === $token) {
             throw new Exception('There was a problem generating the token.');
