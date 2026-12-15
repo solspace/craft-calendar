@@ -107,20 +107,26 @@ class CodePackController extends BaseController
         $codePack = $this->getCodePack();
         $submittedPrefix = \Craft::$app->request->post('prefix', '');
         $prefix = \is_string($submittedPrefix) ? $submittedPrefix : '';
+        $allowReinstall = \Craft::$app->request->post('confirmedPrefix') === $prefix;
+
+        $installer = [
+            'isCraft5' => $this->isCraft5,
+            'crumbs' => $crumbs,
+            'codePack' => $codePack,
+            'prefix' => $prefix,
+        ];
 
         try {
-            $codePack->install($prefix);
+            if (!$allowReinstall && $codePack->hasInstallDestination($prefix)) {
+                return $this->renderTemplate('calendar/codepack', $installer + ['confirmReinstall' => true]);
+            }
+
+            $codePack->install($prefix, $allowReinstall);
             Calendar::getInstance()->settings->dismissDemoBanner();
         } catch (CodePackException $exception) {
             return $this->renderTemplate(
                 'calendar/codepack',
-                [
-                    'isCraft5' => $this->isCraft5,
-                    'crumbs' => $crumbs,
-                    'codePack' => $codePack,
-                    'prefix' => $prefix,
-                    'exceptionMessage' => $exception->getMessage(),
-                ]
+                $installer + ['exceptionMessage' => $exception->getMessage()]
             );
         }
 

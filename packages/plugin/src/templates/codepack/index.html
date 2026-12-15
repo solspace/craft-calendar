@@ -29,6 +29,10 @@
         <input type="hidden" name="action" value="calendar/codepack/install">
         {{ redirectInput('calendar/settings/demo-templates') }}
         <input type="hidden" name="{{ craft.app.config.general.csrfTokenName }}" value="{{ craft.app.request.csrfToken }}">
+        {% if confirmReinstall ?? false %}
+            {{ hiddenInput('confirmedPrefix', prefix) }}
+            <p class="warning" role="status">{{ 'This install path already exists. Reinstalling replaces verified Calendar demo files. Choose another path to keep this installation as-is.'|t('calendar') }}</p>
+        {% endif %}
 
         <table width="100%">
             <tr>
@@ -45,7 +49,7 @@
                 </td>
                 <td>
                     <div class="buttons" style="margin: 40px 0 0 5px !important;">
-                        <input type="submit" class="btn submit" value="{{ 'Install'|t('app') }}" />
+                        <input type="submit" class="btn submit" value="{{ (confirmReinstall ?? false) ? 'Reinstall demo'|t('calendar') : 'Install'|t('app') }}" />
                     </div>
                 </td>
             </tr>

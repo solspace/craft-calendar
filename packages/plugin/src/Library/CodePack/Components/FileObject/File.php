@@ -26,12 +26,12 @@ class File extends FileObject
         $target = rtrim($target, '/');
         $newFilePath = $target.'/'.$filePrefix.$this->name;
 
-        $source = @fopen($this->path, 'rb');
+        $source = @fopen($this->path, 'r');
         if (false === $source) {
             throw new FileObjectException('Could not read a CodePack source file.');
         }
 
-        $destination = @fopen($newFilePath, 'x+b');
+        $destination = @fopen($newFilePath, 'x+');
         if (false === $destination) {
             fclose($source);
 
@@ -52,13 +52,14 @@ class File extends FileObject
 
         fclose($source);
         fclose($destination);
-        $permissions = @fileperms($this->path);
-        if (false !== $permissions) {
-            @chmod($newFilePath, $permissions & 0777);
-        }
 
         if (null !== $callable) {
             $callable($newFilePath, $prefix);
+        }
+
+        $permissions = @fileperms($this->path);
+        if (false !== $permissions) {
+            @chmod($newFilePath, $permissions & 0777);
         }
     }
 }

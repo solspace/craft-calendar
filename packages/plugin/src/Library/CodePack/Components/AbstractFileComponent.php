@@ -2,6 +2,7 @@
 
 namespace Solspace\Calendar\Library\CodePack\Components;
 
+use Solspace\Calendar\Library\CodePack\CodePack;
 use Solspace\Calendar\Library\CodePack\Components\FileObject\FileObject;
 use Solspace\Calendar\Library\CodePack\Components\FileObject\Folder;
 use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
@@ -32,40 +33,39 @@ abstract class AbstractFileComponent implements ComponentInterface
      */
     public function install(?string $prefix = null): void
     {
-        $installDirectory = $this->getInstallPath($prefix);
-        if (!@mkdir($installDirectory, 0777, true)) {
-            if (file_exists($installDirectory) || is_link($installDirectory)) {
-                throw new CodePackException('CodePack installation directory already exists.');
-            }
+        $directory = $this->stage(CodePack::getValidatedPrefix($prefix ?? ''));
 
-            throw new CodePackException('Could not create the CodePack installation directory.');
-        }
-
-        $this->assertCanonicalInstallPath($installDirectory, true);
-
-        foreach ($this->contents as $file) {
-            $file->copy($installDirectory, $prefix, [$this, 'postFileCopyAction']);
+        try {
+            $directory->validate(false);
+            $directory->publish(false);
+        } finally {
+            $directory->discard();
         }
     }
 
-    /**
-     * @throws CodePackException
-     */
-    public function assertCanInstall(string $prefix): void
+    public function hasDestination(string $prefix): bool
     {
-        $installDirectory = $this->getInstallPath($prefix);
-        if (file_exists($installDirectory) || is_link($installDirectory)) {
-            throw new CodePackException('CodePack installation directory already exists.');
+        $path = rtrim($this->getInstallDirectory(), '/\\').'/'.$this->getRelativeInstallPath($prefix);
+
+        return file_exists($path) || is_link($path);
+    }
+
+    public function stage(string $prefix): InstallDirectory
+    {
+        $prefix = CodePack::getValidatedPrefix($prefix);
+        $directory = new InstallDirectory($this->getInstallDirectory(), $this->getRelativeInstallPath($prefix));
+
+        try {
+            foreach ($this->contents as $file) {
+                $file->copy($directory->getStagingPath(), $prefix, [$this, 'postFileCopyAction']);
+            }
+        } catch (\Throwable $exception) {
+            $directory->discard();
+
+            throw $exception;
         }
 
-        $installRoot = rtrim($this->getInstallDirectory(), '/\\');
-        if (is_link($installRoot) && !is_dir($installRoot)) {
-            throw new CodePackException('CodePack installation root is not a directory.');
-        }
-
-        if (is_dir($installRoot)) {
-            $this->assertCanonicalInstallPath($this->findExistingAncestor($installDirectory));
-        }
+        return $directory;
     }
 
     /**
@@ -92,50 +92,11 @@ abstract class AbstractFileComponent implements ComponentInterface
         return '';
     }
 
-    private function getInstallPath(string $prefix): string
+    private function getRelativeInstallPath(string $prefix): string
     {
-        $installDirectory = rtrim($this->getInstallDirectory(), '/\\').'/'.$prefix;
         $subDirectory = trim($this->getSubInstallDirectory($prefix), '/\\');
 
-        return $subDirectory ? $installDirectory.'/'.$subDirectory : $installDirectory;
-    }
-
-    /**
-     * @throws CodePackException
-     */
-    private function assertCanonicalInstallPath(string $path, bool $removeOnFailure = false): void
-    {
-        $installRoot = realpath($this->getInstallDirectory());
-        $canonicalPath = realpath($path);
-
-        if (
-            false === $installRoot
-            || false === $canonicalPath
-            || ($canonicalPath !== $installRoot && !str_starts_with($canonicalPath, $installRoot.\DIRECTORY_SEPARATOR))
-        ) {
-            if ($removeOnFailure && is_dir($path) && $path !== $this->getInstallDirectory()) {
-                @rmdir($path);
-            }
-
-            throw new CodePackException('CodePack installation path resolves outside its installation root.');
-        }
-    }
-
-    /**
-     * @throws CodePackException
-     */
-    private function findExistingAncestor(string $path): string
-    {
-        while (!file_exists($path) && !is_link($path)) {
-            $parent = dirname($path);
-            if ($parent === $path) {
-                throw new CodePackException('Could not resolve the CodePack installation path.');
-            }
-
-            $path = $parent;
-        }
-
-        return $path;
+        return $subDirectory ? $prefix.'/'.$subDirectory : $prefix;
     }
 
     /**

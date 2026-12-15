@@ -3,6 +3,7 @@
 namespace Solspace\Calendar\Library\CodePack\Components;
 
 use Solspace\Calendar\Library\CodePack\Exceptions\FileObject\FileNotFoundException;
+use Solspace\Calendar\Library\CodePack\Exceptions\FileObject\FileObjectException;
 
 class TemplatesFileComponent extends AbstractFileComponent
 {
@@ -32,7 +33,10 @@ class TemplatesFileComponent extends AbstractFileComponent
             return;
         }
 
-        $content = file_get_contents($newFilePath);
+        $content = @file_get_contents($newFilePath);
+        if (false === $content) {
+            throw new FileObjectException('Could not read a staged CodePack template.');
+        }
 
         $content = $this->updateSrcAndHref($content, $prefix);
         $content = $this->updateLinks($content, $prefix);
@@ -40,7 +44,9 @@ class TemplatesFileComponent extends AbstractFileComponent
         $content = $this->replaceCustomPrefixCalls($content, $prefix);
         $content = $this->offsetSegments($content, $prefix);
 
-        file_put_contents($newFilePath, $content);
+        if (\strlen($content) !== @file_put_contents($newFilePath, $content)) {
+            throw new FileObjectException('Could not update a staged CodePack template.');
+        }
     }
 
     protected function getInstallDirectory(): string
