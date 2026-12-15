@@ -13,6 +13,10 @@ This file registers agent configurations for the Solspace Calendar project.
 ## Usage
 Agents should load files from `/.agentic/` unless otherwise required.
 
+## Release approval
+
+Never create a release tag or publish a release without my explicit approval. A request to commit changes does not authorize a release.
+
 ---
 
 > If agent discovery requires this file at the repo root, keep it here. Otherwise, move to `/.agentic/`.
