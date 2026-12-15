@@ -8,6 +8,10 @@ The most powerful event management and calendaring plugin for Craft!
 
 Calendar is an effective event management and calendaring plugin. Its user-friendly interface simplifies the creation of events with complex recurring rules and exclusions.
 
+## Requirements
+
+Calendar 5.1 requires PHP 8.1 or newer with Craft CMS 4, or PHP 8.2 or newer with Craft CMS 5.
+
 ## Development
 
 Use Node.js 20.19 or newer and npm 10 or newer. Install all JavaScript dependencies from the repository root with `npm ci`. The event builder, control panel scripts, and styles use npm workspaces and share the root `package-lock.json`.

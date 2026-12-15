@@ -17,7 +17,7 @@
     "@babel/preset-env": "^7.29.7",
     "babel-loader": "^8.1.0",
     "css-loader": "^7.1.5",
-    "glob": "^7.1.6",
+    "glob": "^14.0.6",
     "style-loader": "^4.0.0",
     "webpack": "^5.112.2",
     "webpack-cli": "^5.1.4"

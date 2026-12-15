@@ -1,4 +1,4 @@
-const glob = require('glob');
+const { globSync } = require('glob');
 const path = require('path');
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -8,10 +8,11 @@ module.exports = {
   target: ['web', 'es5'],
 
   entry: () =>
-    glob.sync('./src/**/*.js').reduce((obj, el) => {
-      obj[el] = el;
-      return obj;
-    }, {}),
+    Object.fromEntries(
+      globSync('src/**/*.js', { cwd: __dirname, nodir: true, posix: true })
+        .sort()
+        .map((file) => [`./${file}`, `./${file}`])
+    ),
   output: {
     filename: (pathData) => {
       const { name } = pathData.chunk;

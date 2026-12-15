@@ -1,5 +1,14 @@
 # Solspace Calendar Changelog
 
+## 5.1.0 - 2026-12-15
+
+### Changed
+- Calendar now requires PHP 8.1 or newer. Craft CMS 5 requires PHP 8.2 or newer.
+
+### Security
+- Updated Carbon to 3.15.2 or newer to address denial-of-service vulnerabilities in date formatting and interval parsing.
+- Updated the JavaScript build dependencies `cross-spawn`, `glob`, and `terser` to resolve six Dependabot alerts.
+
 ## 5.0.34 - 2026-11-13
 
 ### Security
