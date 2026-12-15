@@ -438,19 +438,19 @@ class EventsController extends BaseController
     }
 
     /**
-     * Applies the configured default status unless the user can edit the calendar and site.
+     * Applies moderation defaults to new public submissions and restricts status changes to editors.
      */
     protected function applyEventStatus(Event $event, int $siteId): void
     {
-        $editableSiteIds = \Craft::$app->getSites()->getEditableSiteIds();
-        $canOverrideStatus = PermissionHelper::canEditCalendar($event->getCalendar())
-            && \in_array($siteId, $editableSiteIds, true);
+        $calendar = $event->getCalendar();
+        $canOverrideStatus = PermissionHelper::canEditCalendar($calendar)
+            && \in_array($siteId, \Craft::$app->getSites()->getEditableSiteIds(), true);
 
         if (!$canOverrideStatus) {
-            $siteSettings = $event->getCalendar()->getSiteSettingsForSite($siteId);
-
-            $event->enabled = true;
-            $event->setEnabledForSite($siteSettings?->enabledByDefault ?? false);
+            if (!$event->id && $this->getCalendarService()->isCalendarPublic($calendar)) {
+                $event->enabled = true;
+                $event->setEnabledForSite($calendar->getSiteSettingsForSite($siteId)?->enabledByDefault ?? false);
+            }
 
             return;
         }
