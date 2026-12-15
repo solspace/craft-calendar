@@ -22,20 +22,27 @@ class CalendarResolver extends Resolver
             }
 
             $calendars = Calendar::getInstance()->calendars;
+            $allowedCalendarUids = self::getAllowedCalendarUids();
 
-            return array_values(array_filter(array_map(static function ($item) use ($calendars) {
-                if ($item instanceof CalendarModel) {
-                    return $item;
-                }
+            return array_values(array_filter(
+                array_map(static function ($item) use ($calendars) {
+                    if ($item instanceof CalendarModel) {
+                        return $item;
+                    }
 
-                $id = \is_array($item) && isset($item['id']) ? (int) $item['id'] : (int) $item;
+                    $id = \is_array($item) && isset($item['id']) ? (int) $item['id'] : (int) $item;
 
-                return $id ? $calendars->getCalendarById($id) : null;
-            }, (array) $value)));
+                    return $id ? $calendars->getCalendarById($id) : null;
+                }, (array) $value),
+                static fn ($calendar) => $calendar instanceof CalendarModel
+                    && self::isCalendarAllowed($calendar, $allowedCalendarUids)
+            ));
         }
 
-        // Original behavior for top-level calendar queries
         $arguments = self::getArguments($arguments);
+        if (null === $arguments) {
+            return [];
+        }
 
         return Calendar::getInstance()->calendars->getResolvedCalendars($arguments);
     }
@@ -45,45 +52,63 @@ class CalendarResolver extends Resolver
         // If this field is being resolved on an Entry, use the entry's actual field value.
         if ($source instanceof Entry) {
             $value = $source->getFieldValue($resolveInfo->fieldName);
+            $calendar = null;
 
             // Normalize a few possible shapes to a single CalendarModel (or null)
             if ($value instanceof CalendarModel) {
-                return $value;
-            }
-
-            if (\is_array($value) && !empty($value)) {
+                $calendar = $value;
+            } elseif (\is_array($value) && !empty($value)) {
                 $first = reset($value);
 
                 if ($first instanceof CalendarModel) {
-                    return $first;
+                    $calendar = $first;
+                } else {
+                    // If stored as ids, load the first one
+                    $id = \is_array($first) && isset($first['id']) ? (int) $first['id'] : (int) $first;
+
+                    $calendar = Calendar::getInstance()->calendars->getCalendarById($id);
                 }
-
-                // If stored as ids, load the first one
-                $id = \is_array($first) && isset($first['id']) ? (int) $first['id'] : (int) $first;
-
-                return Calendar::getInstance()->calendars->getCalendarById($id);
             }
 
+            return $calendar && self::isCalendarAllowed($calendar, self::getAllowedCalendarUids())
+                ? $calendar
+                : null;
+        }
+
+        $arguments['limit'] = 1;
+
+        $calendars = self::resolve($source, $arguments, $context, $resolveInfo);
+
+        return reset($calendars) ?: null;
+    }
+
+    private static function getArguments(array $arguments): ?array
+    {
+        $calendarUids = self::getAllowedCalendarUids();
+        if (null === $calendarUids) {
+            return $arguments;
+        }
+
+        if (isset($arguments['uid'])) {
+            $calendarUids = array_intersect($calendarUids, $arguments['uid']);
+        }
+
+        if ([] === $calendarUids) {
             return null;
         }
 
-        // Fallback for top-level queries where there's no Entry $source
-        $arguments = self::getArguments($arguments);
-        $arguments['limit'] = 1;
-
-        $calendars = Calendar::getInstance()->calendars->getResolvedCalendars($arguments);
-        $calendar = reset($calendars);
-
-        return $calendar ?: null;
-    }
-
-    private static function getArguments(array $arguments): array
-    {
-        $calendarUids = GqlPermissions::allowedCalendarUids();
-        if ($calendarUids) {
-            $arguments['uid'] = $calendarUids;
-        }
+        $arguments['uid'] = array_values($calendarUids);
 
         return $arguments;
+    }
+
+    private static function getAllowedCalendarUids(): ?array
+    {
+        return GqlPermissions::canQueryAllCalendars() ? null : GqlPermissions::allowedCalendarUids();
+    }
+
+    private static function isCalendarAllowed(CalendarModel $calendar, ?array $allowedCalendarUids): bool
+    {
+        return null === $allowedCalendarUids || \in_array($calendar->uid, $allowedCalendarUids, true);
     }
 }

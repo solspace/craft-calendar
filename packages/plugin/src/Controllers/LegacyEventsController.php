@@ -491,6 +491,8 @@ class LegacyEventsController extends EventsController
                     Calendar::t('Could not find an Event with ID {id}', ['id' => $eventId])
                 );
             }
+
+            $this->getEventsService()->requireEventEditPermissions($event);
         } else {
             $event = Event::create($siteId);
         }

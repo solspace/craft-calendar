@@ -327,8 +327,8 @@ export const buildEventPopup = (event, element, calendarTimeFormat, isMultiSite 
 
   const deleteEventEl = popup.querySelector('.delete-event');
   if (deleteEventEl) {
-    deleteEventEl.addEventListener('click', function (event) {
-      event.preventDefault();
+    deleteEventEl.addEventListener('click', function (clickEvent) {
+      clickEvent.preventDefault();
 
       if (confirm(Craft.t('calendar', 'Are you sure you want to delete this event?'))) {
         $.ajax({
@@ -337,6 +337,7 @@ export const buildEventPopup = (event, element, calendarTimeFormat, isMultiSite 
           dataType: 'json',
           data: {
             eventId: this.dataset.id,
+            siteId: event.site.id,
             [Craft.csrfTokenName]: Craft.csrfTokenValue,
           },
           success: function (response) {
@@ -357,8 +358,8 @@ export const buildEventPopup = (event, element, calendarTimeFormat, isMultiSite 
 
   const deleteOccurrenceEl = popup.querySelector('.delete-event-occurrence');
   if (deleteOccurrenceEl) {
-    deleteOccurrenceEl.addEventListener('click', function (event) {
-      event.preventDefault();
+    deleteOccurrenceEl.addEventListener('click', function (clickEvent) {
+      clickEvent.preventDefault();
 
       if (confirm(Craft.t('calendar', 'Are you sure?'))) {
         $.ajax({
@@ -367,6 +368,7 @@ export const buildEventPopup = (event, element, calendarTimeFormat, isMultiSite 
           dataType: 'json',
           data: {
             eventId: this.dataset.id,
+            siteId: event.site.id,
             date: this.dataset.date,
             [Craft.csrfTokenName]: Craft.csrfTokenValue,
           },

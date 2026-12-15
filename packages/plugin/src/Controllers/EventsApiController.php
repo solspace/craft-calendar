@@ -247,15 +247,16 @@ class EventsApiController extends BaseController
         $this->requirePostRequest();
 
         $eventId = \Craft::$app->request->post('eventId');
-        $event = $this->getEventsService()->getEventById($eventId, null, true);
+        $siteId = (int) \Craft::$app->request->post('siteId') ?: null;
+        $event = $this->getEventsService()->getEventById($eventId, $siteId, true);
 
         if (!$event) {
             return $this->asFailure(Calendar::t('Event could not be found'));
         }
 
-        PermissionHelper::requireCalendarEditPermissions($event->getCalendar());
+        $this->getEventsService()->requireEventEditPermissions($event);
 
-        if (Calendar::getInstance()->events->deleteEventById($eventId)) {
+        if (Calendar::getInstance()->events->deleteEvent($event)) {
             return $this->asJson('success');
         }
 
@@ -274,14 +275,15 @@ class EventsApiController extends BaseController
 
         $eventId = \Craft::$app->request->post('eventId');
         $date = \Craft::$app->request->post('date');
+        $siteId = (int) \Craft::$app->request->post('siteId') ?: null;
 
-        $event = Calendar::getInstance()->events->getEventById($eventId);
+        $event = $this->getEventsService()->getEventById($eventId, $siteId);
 
         if (!$event) {
             return $this->asFailure(Calendar::t('Event could not be found'));
         }
 
-        PermissionHelper::requireCalendarEditPermissions($event->getCalendar());
+        $this->getEventsService()->requireEventEditPermissions($event);
 
         $date = Carbon::parse($date, 'UTC');
         $date = $date->startOfDay();
@@ -379,7 +381,7 @@ class EventsApiController extends BaseController
         $event = $this->getEventsService()->getEventById($eventId, $siteId, true);
 
         if ($event) {
-            PermissionHelper::requireCalendarEditPermissions($event->getCalendar());
+            $this->getEventsService()->requireEventEditPermissions($event);
 
             return [$event, $deltaSeconds, $isAllDay];
         }

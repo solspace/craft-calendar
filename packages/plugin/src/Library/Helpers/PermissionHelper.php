@@ -141,11 +141,25 @@ class PermissionHelper
     {
         $canEditCalendar = self::canEditCalendar($event->getCalendar());
 
-        if (self::isAdmin() || !Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
+        if (self::isAdmin()) {
             return $canEditCalendar;
         }
 
-        return $canEditCalendar && (int) $event->authorId === (int) \Craft::$app->getUser()->id;
+        $canEditSite = \in_array(
+            (int) $event->siteId,
+            \array_map('intval', \Craft::$app->getSites()->getEditableSiteIds()),
+            true
+        );
+
+        if (!$canEditCalendar || !$canEditSite) {
+            return false;
+        }
+
+        if (!Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
+            return true;
+        }
+
+        return (int) $event->authorId === (int) \Craft::$app->getUser()->id;
     }
 
     private static function isConsole(): bool

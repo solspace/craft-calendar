@@ -7,6 +7,7 @@ use Solspace\Calendar\Bundles\GraphQL\Arguments\EventArguments;
 use Solspace\Calendar\Bundles\GraphQL\Resolvers\EventResolver;
 use Solspace\Calendar\Bundles\GraphQL\Types\CalendarType;
 use Solspace\Calendar\Bundles\GraphQL\Types\Generators\CalendarGenerator;
+use Solspace\Calendar\Models\CalendarModel;
 
 class CalendarInterface extends AbstractInterface
 {
@@ -96,7 +97,15 @@ class CalendarInterface extends AbstractInterface
             'icsHash' => [
                 'name' => 'icsHash',
                 'type' => Type::string(),
-                'description' => "The calendar's ICS hash",
+                'resolve' => static fn (): ?string => null,
+                'description' => 'Deprecated field that always returns null.',
+                'deprecationReason' => 'Use icsSharingEnabled to check whether sharing is enabled. Copy ICS feed URLs from the Calendar control panel.',
+            ],
+            'icsSharingEnabled' => [
+                'name' => 'icsSharingEnabled',
+                'type' => Type::nonNull(Type::boolean()),
+                'resolve' => static fn (CalendarModel $calendar): bool => null !== $calendar->icsHash,
+                'description' => 'Whether ICS sharing is enabled for the calendar.',
             ],
             'icsTimezone' => [
                 'name' => 'name',

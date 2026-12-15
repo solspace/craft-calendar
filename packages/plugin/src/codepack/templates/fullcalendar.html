@@ -290,6 +290,7 @@
                     if (confirm("{{ 'Are you sure you want to delete this event?'|t }}")) {
                         var data = {
                             eventId: this.dataset.id,
+                            siteId: event.site.id,
                             action: this.dataset.action
                         };
 
@@ -322,6 +323,7 @@
                     if (confirm("{{ 'Are you sure?'|t }}")) {
                         var data = {
                             eventId: this.dataset.id,
+                            siteId: event.site.id,
                             date: this.dataset.date,
                             action: this.dataset.action
                         };
