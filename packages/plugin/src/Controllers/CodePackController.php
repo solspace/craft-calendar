@@ -23,6 +23,7 @@ class CodePackController extends BaseController
     public function init(): void
     {
         PermissionHelper::requirePermission(Calendar::PERMISSION_SETTINGS);
+        $this->requireAdminChangesAllowed();
 
         $this->isCraft5 = version_compare(\Craft::$app->getVersion(), '5.0.0', '>=');
 
