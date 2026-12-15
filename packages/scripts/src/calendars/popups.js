@@ -204,11 +204,17 @@ export const buildEventPopup = (event, element, calendarTimeFormat, isMultiSite 
   // Title bar
   const titleBar = document.createElement('div');
   titleBar.className = 'sc-event-popup__titlebar';
-  titleBar.innerHTML =
-    '<span class="sc-event-popup__title">' +
-    event.title +
-    '</span>' +
-    '<button class="sc-event-popup__close" aria-label="Close">&times;</button>';
+
+  const title = document.createElement('span');
+  title.className = 'sc-event-popup__title';
+  title.textContent = event.title;
+  titleBar.appendChild(title);
+
+  const closeButton = document.createElement('button');
+  closeButton.className = 'sc-event-popup__close';
+  closeButton.setAttribute('aria-label', 'Close');
+  closeButton.textContent = '×';
+  titleBar.appendChild(closeButton);
   popup.appendChild(titleBar);
 
   // Body
