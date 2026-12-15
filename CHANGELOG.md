@@ -20,18 +20,18 @@
 - Fixed multi-site event queries that could return an empty or incomplete page when a preferred site was set. Queries now resolve the preferred site before paginating, while preserving recurring occurrences.
 
 ### Security
-- Rendered event titles as plain text in the control panel and bundled demo templates to prevent scripts from running when an event is viewed. [#493](https://github.com/solspace/craft-calendar/pull/493)
-- Enforced GraphQL calendar schema permissions for Calendar fields and stopped exposing ICS feed credentials through `icsHash`. [#494](https://github.com/solspace/craft-calendar/pull/494)
-- Required an authorized POST request to issue an event preview link and bound the token to its event and site. [#495](https://github.com/solspace/craft-calendar/pull/495)
-- Checked permissions on the original event before edits, moves, or deletions. Calendar moves also check the destination, and calendar popups pass the selected site when deleting an event or occurrence. [#496](https://github.com/solspace/craft-calendar/pull/496)
-- Limited calendar JSON to authorized events and the fields used by the calendar interface. Recurrence responses no longer include complete event data. [#497](https://github.com/solspace/craft-calendar/pull/497)
-- Required permission to edit the selected Craft site before quick-creating an event there. [#498](https://github.com/solspace/craft-calendar/pull/498)
-- Enforced Craft's deployment admin lock for Calendar settings, demo installation, and demo banner dismissal. [#499](https://github.com/solspace/craft-calendar/pull/499)
-- Required **Create Calendars** to clone a calendar and applied the same permission to the Clone control. [#500](https://github.com/solspace/craft-calendar/pull/500)
-- Enforced the selected calendar's per-site publication default for new public submissions from users who lack permission to set status. [#501](https://github.com/solspace/craft-calendar/pull/501)
-- Required POST to dismiss the administrator demo banner. [#502](https://github.com/solspace/craft-calendar/pull/502)
-- Protected existing site files and routes during demo installation. Recognized demo installs can be reinstalled after confirmation, and failed installs roll back their changes. [#503](https://github.com/solspace/craft-calendar/pull/503)
-- Restricted posted author changes to signed-in calendar editors in both the current and legacy event forms. [#504](https://github.com/solspace/craft-calendar/pull/504)
+- Rendered event titles as plain text in the control panel and bundled demo templates to prevent scripts from running when an event is viewed.
+- Enforced GraphQL calendar schema permissions for Calendar fields and stopped exposing ICS feed credentials through `icsHash`.
+- Required an authorized POST request to issue an event preview link and bound the token to its event and site.
+- Checked permissions on the original event before edits, moves, or deletions. Calendar moves also check the destination, and calendar popups pass the selected site when deleting an event or occurrence.
+- Limited calendar JSON to authorized events and the fields used by the calendar interface. Recurrence responses no longer include complete event data.
+- Required permission to edit the selected Craft site before quick-creating an event there.
+- Enforced Craft's deployment admin lock for Calendar settings, demo installation, and demo banner dismissal.
+- Required **Create Calendars** to clone a calendar and applied the same permission to the Clone control.
+- Enforced the selected calendar's per-site publication default for new public submissions from users who lack permission to set status.
+- Required POST to dismiss the administrator demo banner.
+- Protected existing site files and routes during demo installation. Recognized demo installs can be reinstalled after confirmation, and failed installs roll back their changes.
+- Restricted posted author changes to signed-in calendar editors in both the current and legacy event forms.
 - Raised the minimum Carbon version to 3.15.2 to address denial-of-service vulnerabilities in date formatting and interval parsing.
 - Updated vulnerable JavaScript build dependencies, including `cross-spawn`, `glob`, `semver`, and `terser`.
 
