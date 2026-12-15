@@ -2,6 +2,15 @@
 
 ## 5.1.0 (Unreleased)
 
+### Upgrade notes
+
+- **GraphQL and ICS feeds.** Existing queries can still select the deprecated `icsHash` field, which always returns `null`. It is scheduled for removal in Calendar 6. Use `icsSharingEnabled` to check sharing status, and copy feed URLs from **Calendar → Calendars**. Review calendar permissions on GraphQL schemas that read Calendar fields from entries. If an ICS hash may have been exposed, disable and re-enable ICS sharing for that calendar, then update subscribers with the new URL.
+- **Previously installed demo templates.** Update installed or customized copies of `fullcalendar.html`, `layouts/_event.html`, and `resources/event.json.html` to pick up the title rendering, permissions, and JSON changes. An administrator can confirm a reinstall at the same path when Calendar recognizes the existing demo files. If the installer cannot verify the destination, install to a fresh relative path or merge the template changes into your customized copy.
+- **Custom action requests.** Send POST requests with a valid Craft CSRF token to issue an event preview link or dismiss the demo banner. Preview issuance requires permission to edit the event and its site. Craft's configured token duration still applies. When deleting an event or occurrence from a custom multisite calendar view, pass the selected `siteId`. Whole-event deletion still removes all localizations.
+- **Custom event JSON consumers.** The month and quick-create endpoints return calendar display data instead of complete event objects and custom field values. The month endpoint accepts `title`, `search`, and `allDay` as additional `criteria`. Send date range, calendar, and site filters as top-level parameters. The recurrence endpoint returns only `event.readableRepeatRule` for events the requester can read.
+- **Permissions and public forms.** Users who clone calendars need **Create Calendars**. Quick-create requires permission to edit the selected calendar and site, and existing event mutations also honor author restrictions when enabled. New public submissions use the selected calendar's per-site default when submitters lack permission to set status. Guest forms that previously supplied `enabled`, `enabledForSite`, or `author` should rely on the calendar defaults or an authorized editor to set those values.
+- **Deployment lock.** Save Calendar settings and install demo templates in an environment where Craft's `allowAdminChanges` is enabled. Demo installation requires an administrator.
+
 ### Changed
 - Calendar now requires PHP 8.1 or newer on Craft CMS 4, and PHP 8.2 or newer on Craft CMS 5.
 - Updated the Calendar plugin icon, its control panel icon mask, and the plugin description.
@@ -11,8 +20,18 @@
 - Fixed multi-site event queries that could return an empty or incomplete page when a preferred site was set. Queries now resolve the preferred site before paginating, while preserving recurring occurrences.
 
 ### Security
-- Calendar fields in GraphQL now respect the active schema's calendar permissions. The deprecated `icsHash` field always returns `null` and is scheduled for removal in Calendar 6. Use `icsSharingEnabled` to check whether sharing is enabled, and copy ICS feed URLs from the Calendar control panel.
-- Restricted the calendar view and event creation JSON responses to fields used by the calendar UI. The month endpoint accepts `title`, `search`, and `allDay` as additional criteria, and the recurrence endpoint returns only `readableRepeatRule` for events the requester may read. Projects with previously installed demo templates should update their calendar JSON template and popup script.
+- Rendered event titles as plain text in the control panel and bundled demo templates to prevent scripts from running when an event is viewed. [#493](https://github.com/solspace/craft-calendar/pull/493)
+- Enforced GraphQL calendar schema permissions for Calendar fields and stopped exposing ICS feed credentials through `icsHash`. [#494](https://github.com/solspace/craft-calendar/pull/494)
+- Required an authorized POST request to issue an event preview link and bound the token to its event and site. [#495](https://github.com/solspace/craft-calendar/pull/495)
+- Checked permissions on the original event before edits, moves, or deletions. Calendar moves also check the destination, and calendar popups pass the selected site when deleting an event or occurrence. [#496](https://github.com/solspace/craft-calendar/pull/496)
+- Limited calendar JSON to authorized events and the fields used by the calendar interface. Recurrence responses no longer include complete event data. [#497](https://github.com/solspace/craft-calendar/pull/497)
+- Required permission to edit the selected Craft site before quick-creating an event there. [#498](https://github.com/solspace/craft-calendar/pull/498)
+- Enforced Craft's deployment admin lock for Calendar settings, demo installation, and demo banner dismissal. [#499](https://github.com/solspace/craft-calendar/pull/499)
+- Required **Create Calendars** to clone a calendar and applied the same permission to the Clone control. [#500](https://github.com/solspace/craft-calendar/pull/500)
+- Enforced the selected calendar's per-site publication default for new public submissions from users who lack permission to set status. [#501](https://github.com/solspace/craft-calendar/pull/501)
+- Required POST to dismiss the administrator demo banner. [#502](https://github.com/solspace/craft-calendar/pull/502)
+- Protected existing site files and routes during demo installation. Recognized demo installs can be reinstalled after confirmation, and failed installs roll back their changes. [#503](https://github.com/solspace/craft-calendar/pull/503)
+- Restricted posted author changes to signed-in calendar editors in both the current and legacy event forms. [#504](https://github.com/solspace/craft-calendar/pull/504)
 - Raised the minimum Carbon version to 3.15.2 to address denial-of-service vulnerabilities in date formatting and interval parsing.
 - Updated vulnerable JavaScript build dependencies, including `cross-spawn`, `glob`, `semver`, and `terser`.
 
