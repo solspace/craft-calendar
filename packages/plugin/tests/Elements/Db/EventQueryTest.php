@@ -186,6 +186,105 @@ class EventQueryTest extends TestCase
         $this->assertSame([$eventB, $eventC, $eventA], $events);
     }
 
+    public function testPreferredSiteIsSelectedBeforeLimit(): void
+    {
+        $date = new Carbon('2026-08-01 00:00:00', 'UTC');
+        $occurrences = [[$date, 10, 1], [$date, 10, 2]];
+
+        $query = $this->makeQuery();
+        $query->unique = true;
+        $query->limit = 1;
+
+        [$cache, $count] = $this->prepareEventCache($query, $occurrences, ['10_2' => true]);
+
+        $this->assertSame([[$date, 10, 2]], $cache);
+        $this->assertSame(1, $count);
+    }
+
+    public function testUniquePaginationPreservesRecurringOccurrencesAndFallbackSites(): void
+    {
+        $first = new Carbon('2026-08-01 00:00:00', 'UTC');
+        $second = new Carbon('2026-08-02 00:00:00', 'UTC');
+        $third = new Carbon('2026-08-03 00:00:00', 'UTC');
+        $occurrences = [
+            [$first, 10, 1],
+            [$first, 10, 2],
+            [$second, 10, 1],
+            [$second, 10, 2],
+            [$third, 20, 1],
+        ];
+
+        $query = $this->makeQuery();
+        $query->unique = true;
+        $query->limit = 2;
+        $query->offset = 1;
+
+        [$cache, $count] = $this->prepareEventCache($query, $occurrences, ['10_2' => true, '20_1' => true]);
+
+        $this->assertSame([[$second, 10, 2], [$third, 20, 1]], $cache);
+        $this->assertSame(3, $count);
+    }
+
+    public function testUniqueCustomFieldOrderingDefersPaginationUntilAfterHydration(): void
+    {
+        $date = new Carbon('2026-08-01 00:00:00', 'UTC');
+        $occurrences = [[$date, 10, 1], [$date, 10, 2], [$date, 20, 1]];
+
+        $query = $this->makeQuery();
+        $query->unique = true;
+        $query->limit = 1;
+
+        [$cache, $count] = $this->prepareEventCache($query, $occurrences, ['10_2' => true, '20_1' => true], true);
+
+        $this->assertSame([[$date, 10, 2], [$date, 20, 1]], $cache);
+        $this->assertSame(2, $count);
+    }
+
+    public function testNonUniqueQueriesKeepBothSites(): void
+    {
+        $date = new Carbon('2026-08-01 00:00:00', 'UTC');
+        $occurrences = [[$date, 10, 1], [$date, 10, 2]];
+
+        $query = $this->makeQuery();
+        $query->unique = false;
+        $query->limit = 1;
+        $query->offset = 1;
+
+        [$cache, $count] = $this->prepareEventCache($query, $occurrences, ['10_1' => true, '10_2' => true]);
+
+        $this->assertSame([[$date, 10, 2]], $cache);
+        $this->assertSame(2, $count);
+    }
+
+    public function testUniqueQueryWithNoMatchingSiteReturnsEmptyCache(): void
+    {
+        $date = new Carbon('2026-08-01 00:00:00', 'UTC');
+        $query = $this->makeQuery();
+        $query->unique = true;
+        $query->limit = 1;
+
+        [$cache, $count] = $this->prepareEventCache($query, [[$date, 10, 1]], []);
+
+        $this->assertSame([], $cache);
+        $this->assertSame(0, $count);
+    }
+
+    private function prepareEventCache(EventQuery $query, array $occurrences, array $eventsById, bool $orderByNeedsEventData = false): array
+    {
+        $cache = new \ReflectionProperty(EventQuery::class, 'eventCache');
+        $cache->setAccessible(true);
+        $cache->setValue($query, $occurrences);
+
+        $method = new \ReflectionMethod(EventQuery::class, 'prepareEventCacheForStorage');
+        $method->setAccessible(true);
+        $method->invoke($query, $eventsById, $orderByNeedsEventData);
+
+        $count = new \ReflectionProperty(EventQuery::class, 'totalCount');
+        $count->setAccessible(true);
+
+        return [$cache->getValue($query), $count->getValue($query)];
+    }
+
     private function makeEvent(int $id, string $startDate): Event
     {
         $event = $this->getMockBuilder(Event::class)
