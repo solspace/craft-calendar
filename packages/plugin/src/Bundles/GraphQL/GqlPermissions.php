@@ -15,13 +15,21 @@ class GqlPermissions extends Gql
 
     public static function allowedCalendarUids(): array
     {
-        $calendarUids = self::extractAllowedEntitiesFromSchema('read')[self::CATEGORY_CALENDARS] ?? [];
-
         return array_filter(
-            $calendarUids,
+            self::schemaCalendarUids(),
             static function ($item) {
                 return 'all' !== $item;
             }
         );
+    }
+
+    public static function canQueryAllCalendars(): bool
+    {
+        return \in_array('all', self::schemaCalendarUids(), true);
+    }
+
+    private static function schemaCalendarUids(): array
+    {
+        return self::extractAllowedEntitiesFromSchema('read')[self::CATEGORY_CALENDARS] ?? [];
     }
 }

@@ -301,6 +301,8 @@ class EventsController extends BaseController
             return false;
         }
 
+        $this->getEventsService()->requireEventEditPermissions($event);
+
         $deleted = $this->getEventsService()->deleteEvent($event);
         if (!$deleted) {
             if (\Craft::$app->request->isAjax) {
@@ -849,6 +851,8 @@ class EventsController extends BaseController
                     Calendar::t('Could not find an Event with ID {id}', ['id' => $eventId])
                 );
             }
+
+            $this->getEventsService()->requireEventEditPermissions($event);
         } else {
             $event = Event::create($siteId);
         }
