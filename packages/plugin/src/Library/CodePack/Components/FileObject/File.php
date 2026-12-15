@@ -2,6 +2,8 @@
 
 namespace Solspace\Calendar\Library\CodePack\Components\FileObject;
 
+use Solspace\Calendar\Library\CodePack\Exceptions\FileObject\FileObjectException;
+
 class File extends FileObject
 {
     /**
@@ -24,10 +26,40 @@ class File extends FileObject
         $target = rtrim($target, '/');
         $newFilePath = $target.'/'.$filePrefix.$this->name;
 
-        $this->getFileSystem()->copy($this->path, $newFilePath, true);
+        $source = @fopen($this->path, 'r');
+        if (false === $source) {
+            throw new FileObjectException('Could not read a CodePack source file.');
+        }
+
+        $destination = @fopen($newFilePath, 'x+');
+        if (false === $destination) {
+            fclose($source);
+
+            if (file_exists($newFilePath) || is_link($newFilePath)) {
+                throw new FileObjectException('CodePack target file already exists.');
+            }
+
+            throw new FileObjectException('Could not create a CodePack target file.');
+        }
+
+        if (false === stream_copy_to_stream($source, $destination)) {
+            fclose($source);
+            fclose($destination);
+            @unlink($newFilePath);
+
+            throw new FileObjectException('Could not copy a CodePack file.');
+        }
+
+        fclose($source);
+        fclose($destination);
 
         if (null !== $callable) {
             $callable($newFilePath, $prefix);
+        }
+
+        $permissions = @fileperms($this->path);
+        if (false !== $permissions) {
+            @chmod($newFilePath, $permissions & 0777);
         }
     }
 }

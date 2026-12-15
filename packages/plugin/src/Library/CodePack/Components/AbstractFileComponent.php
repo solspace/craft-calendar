@@ -2,6 +2,7 @@
 
 namespace Solspace\Calendar\Library\CodePack\Components;
 
+use Solspace\Calendar\Library\CodePack\CodePack;
 use Solspace\Calendar\Library\CodePack\Components\FileObject\FileObject;
 use Solspace\Calendar\Library\CodePack\Components\FileObject\Folder;
 use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
@@ -32,14 +33,39 @@ abstract class AbstractFileComponent implements ComponentInterface
      */
     public function install(?string $prefix = null): void
     {
-        $installDirectory = $this->getInstallDirectory();
-        $installDirectory = rtrim($installDirectory, '/');
-        $installDirectory .= '/'.$prefix.'/';
-        $installDirectory .= ltrim($this->getSubInstallDirectory($prefix), '/');
+        $directory = $this->stage(CodePack::getValidatedPrefix($prefix ?? ''));
 
-        foreach ($this->contents as $file) {
-            $file->copy($installDirectory, $prefix, [$this, 'postFileCopyAction']);
+        try {
+            $directory->validate(false);
+            $directory->publish(false);
+        } finally {
+            $directory->discard();
         }
+    }
+
+    public function hasDestination(string $prefix): bool
+    {
+        $path = rtrim($this->getInstallDirectory(), '/\\').'/'.$this->getRelativeInstallPath($prefix);
+
+        return file_exists($path) || is_link($path);
+    }
+
+    public function stage(string $prefix): InstallDirectory
+    {
+        $prefix = CodePack::getValidatedPrefix($prefix);
+        $directory = new InstallDirectory($this->getInstallDirectory(), $this->getRelativeInstallPath($prefix));
+
+        try {
+            foreach ($this->contents as $file) {
+                $file->copy($directory->getStagingPath(), $prefix, [$this, 'postFileCopyAction']);
+            }
+        } catch (\Throwable $exception) {
+            $directory->discard();
+
+            throw $exception;
+        }
+
+        return $directory;
     }
 
     /**
@@ -64,6 +90,13 @@ abstract class AbstractFileComponent implements ComponentInterface
     protected function getSubInstallDirectory(string $prefix): string
     {
         return '';
+    }
+
+    private function getRelativeInstallPath(string $prefix): string
+    {
+        $subDirectory = trim($this->getSubInstallDirectory($prefix), '/\\');
+
+        return $subDirectory ? $prefix.'/'.$subDirectory : $prefix;
     }
 
     /**

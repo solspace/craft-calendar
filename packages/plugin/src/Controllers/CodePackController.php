@@ -5,7 +5,7 @@ namespace Solspace\Calendar\Controllers;
 use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\CodePack\CodePack;
-use Solspace\Calendar\Library\CodePack\Exceptions\FileObject\FileObjectException;
+use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Resources\Bundles\CodePackBundle;
 use yii\web\ForbiddenHttpException;
@@ -86,6 +86,7 @@ class CodePackController extends BaseController
     public function actionInstall(): Response
     {
         $this->requirePostRequest();
+        $this->requireAdmin();
 
         $crumbs = [
             [
@@ -104,23 +105,28 @@ class CodePackController extends BaseController
         ];
 
         $codePack = $this->getCodePack();
-        $prefix = \Craft::$app->request->post('prefix');
+        $submittedPrefix = \Craft::$app->request->post('prefix', '');
+        $prefix = \is_string($submittedPrefix) ? $submittedPrefix : '';
+        $allowReinstall = \Craft::$app->request->post('confirmedPrefix') === $prefix;
 
-        $prefix = preg_replace('/[^a-zA-Z_0-9-\/]/', '', $prefix);
+        $installer = [
+            'isCraft5' => $this->isCraft5,
+            'crumbs' => $crumbs,
+            'codePack' => $codePack,
+            'prefix' => $prefix,
+        ];
 
         try {
-            $codePack->install($prefix);
+            if (!$allowReinstall && $codePack->hasInstallDestination($prefix)) {
+                return $this->renderTemplate('calendar/codepack', $installer + ['confirmReinstall' => true]);
+            }
+
+            $codePack->install($prefix, $allowReinstall);
             Calendar::getInstance()->settings->dismissDemoBanner();
-        } catch (FileObjectException $exception) {
+        } catch (CodePackException $exception) {
             return $this->renderTemplate(
                 'calendar/codepack',
-                [
-                    'isCraft5' => $this->isCraft5,
-                    'crumbs' => $crumbs,
-                    'codePack' => $codePack,
-                    'prefix' => $prefix,
-                    'exceptionMessage' => $exception->getMessage(),
-                ]
+                $installer + ['exceptionMessage' => $exception->getMessage()]
             );
         }
 

@@ -48,18 +48,18 @@ class Folder extends FileObject implements \Iterator
     {
         $target = rtrim($target, '/');
         $targetFolderPath = $target.'/'.$filePrefix.$this->name;
-        if (!file_exists($targetFolderPath)) {
-            $this->getFileSystem()->mkdir($targetFolderPath);
-
-            if (!file_exists($targetFolderPath)) {
-                throw new FileObjectException(
-                    \sprintf(
-                        'Permissions denied. Could not create a folder in "%s".<br>Check how to solve this problem <a href="%s">here</a>',
-                        $targetFolderPath,
-                        Calendar::PERMISSIONS_HELP_LINK
-                    )
-                );
+        if (!@mkdir($targetFolderPath)) {
+            if (file_exists($targetFolderPath) || is_link($targetFolderPath)) {
+                throw new FileObjectException('CodePack target directory already exists.');
             }
+
+            throw new FileObjectException(
+                \sprintf(
+                    'Permissions denied. Could not create a folder in "%s".<br>Check how to solve this problem <a href="%s">here</a>',
+                    $targetFolderPath,
+                    Calendar::PERMISSIONS_HELP_LINK
+                )
+            );
         }
 
         foreach ($this->files as $file) {
