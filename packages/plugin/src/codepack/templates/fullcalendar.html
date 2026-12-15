@@ -221,7 +221,17 @@
 
             var titleBar = document.createElement('div');
             titleBar.className = 'fc-event-popup__titlebar';
-            titleBar.innerHTML = '<span class="fc-event-popup__title">' + event.title + '</span><button class="fc-event-popup__close" aria-label="Close">&times;</button>';
+
+            var title = document.createElement('span');
+            title.className = 'fc-event-popup__title';
+            title.textContent = event.title;
+            titleBar.appendChild(title);
+
+            var closeButton = document.createElement('button');
+            closeButton.className = 'fc-event-popup__close';
+            closeButton.setAttribute('aria-label', 'Close');
+            closeButton.textContent = '×';
+            titleBar.appendChild(closeButton);
 
             popup.appendChild(titleBar);
 
