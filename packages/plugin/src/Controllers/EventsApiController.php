@@ -9,6 +9,7 @@ use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Library\Exceptions\DateHelperException;
 use Solspace\Calendar\Library\Helpers\DateHelper;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
+use Solspace\Calendar\Library\Transformers\EventToCalendarViewDataTransformer;
 use Solspace\Calendar\Records\SelectDateRecord;
 use yii\web\BadRequestHttpException;
 use yii\web\HttpException;
@@ -18,7 +19,7 @@ class EventsApiController extends BaseController
 {
     public const EVENT_FIELD_NAME = 'calendarEvent';
 
-    public array|bool|int $allowAnonymous = true;
+    protected array|bool|int $allowAnonymous = ['first-occurrence-date'];
 
     /**
      * Modifies an event.
@@ -221,7 +222,9 @@ class EventsApiController extends BaseController
         if (Calendar::getInstance()->events->saveEvent($event, false, true)) {
             $savedEvent = Calendar::getInstance()->events->getEventById($event->id, $siteId) ?? $event;
 
-            return $this->asJson(['event' => $savedEvent]);
+            return $this->asJson([
+                'event' => (new EventToCalendarViewDataTransformer($savedEvent))->transform(),
+            ]);
         }
 
         return $this->asFailure(Calendar::t('Could not save event'));
@@ -296,11 +299,11 @@ class EventsApiController extends BaseController
     {
         $this->requirePostRequest();
 
-        $eventId = \Craft::$app->request->post('eventId');
+        $eventId = (int) \Craft::$app->request->post('eventId');
 
         $event = Calendar::getInstance()->events->getEventById($eventId, null, true);
 
-        if (!$event) {
+        if (!$event || !$this->canViewEvent($event)) {
             return $this->asErrorJson(Calendar::t('Event could not be found'));
         }
 
@@ -308,7 +311,9 @@ class EventsApiController extends BaseController
 
         return $this->asJson([
             'success' => true,
-            'event' => $event,
+            'event' => [
+                'readableRepeatRule' => $event->getReadableRepeatRule(),
+            ],
         ]);
     }
 
@@ -375,5 +380,15 @@ class EventsApiController extends BaseController
         }
 
         throw new HttpException(\sprintf('No event with ID [%d] found', $eventId));
+    }
+
+    private function canViewEvent(Event $event): bool
+    {
+        if (PermissionHelper::canEditEvent($event)) {
+            return true;
+        }
+
+        return Event::STATUS_ENABLED === $event->getStatus()
+            && $this->getCalendarService()->isCalendarPublic($event->getCalendar());
     }
 }

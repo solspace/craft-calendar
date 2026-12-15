@@ -5,15 +5,18 @@ namespace Solspace\Calendar\Controllers;
 use Carbon\Carbon;
 use craft\i18n\Locale;
 use Solspace\Calendar\Calendar;
+use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Library\Helpers\DateHelper;
+use Solspace\Calendar\Library\Transformers\EventToCalendarViewDataTransformer;
 use Solspace\Calendar\Resources\Bundles\CalendarViewBundle;
+use yii\web\BadRequestHttpException;
+use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
 class ViewController extends BaseController
 {
     /**
-     * Returns a collection of Event objects based on date ranges
-     * for a given month.
+     * Returns calendar view data based on date ranges for a given month.
      */
     public function actionMonthData(): Response
     {
@@ -24,6 +27,12 @@ class ViewController extends BaseController
         $calendars = \Craft::$app->request->post('calendars');
         $siteId = \Craft::$app->request->post('siteId');
         $extraCriteria = \Craft::$app->request->post('criteria', []);
+
+        if (!\is_array($extraCriteria)) {
+            throw new BadRequestHttpException('Event criteria must be an array.');
+        }
+
+        unset($extraCriteria['site'], $extraCriteria['siteId']);
 
         $criteria = array_merge([
             'rangeStart' => $rangeStart,
@@ -42,17 +51,21 @@ class ViewController extends BaseController
         }
 
         if (\Craft::$app->getIsMultiSite()) {
-            $criteria['siteId'] = $siteId ?: \Craft::$app->sites->currentSite->id;
+            $criteria['siteId'] = $this->getAuthorizedSiteId($siteId);
         }
 
         $eventQuery = $this->getEventsService()->getEventQuery($criteria);
+        $eventQuery->setAllowedCalendarsOnly(true);
 
         // Check settings if disabled events should be shown
         if ($this->getSettingsService()->showDisabledEvents()) {
             $eventQuery->status = null;
         }
 
-        return $this->asJson($eventQuery->all());
+        return $this->asJson(array_map(
+            static fn (Event $event) => (new EventToCalendarViewDataTransformer($event))->transform(),
+            $eventQuery->all(),
+        ));
     }
 
     public function actionTargetTime(
@@ -170,5 +183,27 @@ class ViewController extends BaseController
         }
 
         return $this->asFailure('Could not save plugin settings. Plugin not enabled.');
+    }
+
+    private function getAuthorizedSiteId(mixed $siteId): int
+    {
+        if (null === $siteId || '' === $siteId) {
+            $siteId = \Craft::$app->sites->currentSite->id;
+        }
+
+        if (!\is_int($siteId) && !(\is_string($siteId) && ctype_digit($siteId))) {
+            throw new ForbiddenHttpException('User is not permitted to view events for this site.');
+        }
+
+        $siteId = (int) $siteId;
+        $site = \Craft::$app->sites->getSiteById($siteId);
+        $user = \Craft::$app->getUser()->getIdentity();
+        $enabledSiteIds = array_map('intval', $this->getCalendarSitesService()->getAllEnabledSiteIds());
+
+        if (!$site || !$user || !$user->can('editSite:'.$site->uid) || !\in_array($siteId, $enabledSiteIds, true)) {
+            throw new ForbiddenHttpException('User is not permitted to view events for this site.');
+        }
+
+        return $siteId;
     }
 }
