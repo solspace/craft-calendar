@@ -1,6 +1,6 @@
 # Solspace Calendar Changelog
 
-## 5.1.0 - 2026-12-15
+## Unreleased
 
 ### Changed
 - Calendar now requires PHP 8.1 or newer. Craft CMS 5 requires PHP 8.2 or newer.

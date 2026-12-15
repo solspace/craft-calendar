@@ -10,7 +10,7 @@ Calendar is an effective event management and calendaring plugin. Its user-frien
 
 ## Requirements
 
-Calendar 5.1 requires PHP 8.1 or newer with Craft CMS 4, or PHP 8.2 or newer with Craft CMS 5.
+The v5 development branch requires PHP 8.1 or newer with Craft CMS 4, or PHP 8.2 or newer with Craft CMS 5.
 
 ## Development
 
