@@ -192,7 +192,7 @@ class EventsApiController extends BaseController
         // Check permissions for the calendar
         PermissionHelper::requireCalendarEditPermissions($calendar);
 
-        $siteId = \filter_var($siteId, \FILTER_VALIDATE_INT);
+        $siteId = filter_var($siteId, \FILTER_VALIDATE_INT);
         if (false === $siteId || !\in_array($siteId, \Craft::$app->getSites()->getEditableSiteIds(), true)) {
             throw new HttpException(403);
         }

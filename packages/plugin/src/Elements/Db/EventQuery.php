@@ -620,6 +620,32 @@ class EventQuery extends ElementQuery
         $calendarTable = CalendarRecord::tableName();
         $usersTable = Table::USERS;
 
+        if ($this->allowedCalendarsOnly) {
+            $isAdmin = PermissionHelper::isAdmin();
+            $canManageAll = PermissionHelper::checkPermission(Calendar::PERMISSION_EVENTS_FOR_ALL);
+
+            if (!$isAdmin && !$canManageAll) {
+                $allowedUids = PermissionHelper::getNestedPermissionIds(Calendar::PERMISSION_EVENTS_FOR);
+                if (!\is_array($allowedUids) || [] === $allowedUids) {
+                    return false;
+                }
+
+                $allowedIds = array_filter(array_map(static function ($uid) {
+                    return Db::idByUid(CalendarRecord::TABLE, $uid);
+                }, $allowedUids));
+
+                if ([] === $allowedIds) {
+                    return false;
+                }
+
+                $this->subQuery->andWhere([$eventsTable.'.[[calendarId]]' => array_values($allowedIds)]);
+            }
+
+            if (!$isAdmin && Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
+                $this->subQuery->andWhere([$eventsTable.'.[[authorId]]' => \Craft::$app->user->id]);
+            }
+        }
+
         $this->joinElementTable($eventsTable);
         $hasCalendarsJoined = false;
         $hasRelations = false;
@@ -881,28 +907,6 @@ class EventQuery extends ElementQuery
                     $this->extractDateAsFormattedString($this->until)
                 )
             );
-        }
-
-        if ($this->allowedCalendarsOnly) {
-            $isAdmin = PermissionHelper::isAdmin();
-            $canManageAll = PermissionHelper::checkPermission(Calendar::PERMISSION_EVENTS_FOR_ALL);
-
-            if (!$isAdmin && !$canManageAll) {
-                $allowedUids = PermissionHelper::getNestedPermissionIds(Calendar::PERMISSION_EVENTS_FOR);
-                $allowedIds = array_filter(array_map(static function ($uid) {
-                    return Db::idByUid(CalendarRecord::TABLE, $uid);
-                }, $allowedUids));
-
-                if ([] === $allowedIds) {
-                    return false;
-                }
-
-                $this->subQuery->andWhere([$eventsTable.'.[[calendarId]]' => array_values($allowedIds)]);
-            }
-
-            if (!$isAdmin && Calendar::getInstance()->settings->isAuthoredEventEditOnly()) {
-                $this->subQuery->andWhere([$eventsTable.'.[[authorId]]' => \Craft::$app->user->id]);
-            }
         }
 
         return parent::beforePrepare();

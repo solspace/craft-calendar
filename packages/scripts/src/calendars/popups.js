@@ -242,8 +242,14 @@ export const buildEventPopup = (event, element, calendarTimeFormat, isMultiSite 
     '</div>' +
     '</div>';
 
-  if (event.repeats) {
-    body.innerHTML += '<div class="event-repeats separator"><div class="spinner"></div></div>';
+  if (event.repeats && event.readableRepeatRule) {
+    const repeatSummary = document.createElement('div');
+    repeatSummary.className = 'event-repeats separator';
+    const repeatLabel = document.createElement('label');
+    repeatLabel.textContent = Craft.t('calendar', 'Repeats') + ':';
+    repeatSummary.appendChild(repeatLabel);
+    repeatSummary.appendChild(document.createTextNode(' ' + event.readableRepeatRule));
+    body.appendChild(repeatSummary);
   }
 
   if (event.canEdit) {
@@ -295,28 +301,6 @@ export const buildEventPopup = (event, element, calendarTimeFormat, isMultiSite 
     onShow() {
       if (!window.calendarPopupsEnabled) {
         return false;
-      }
-
-      if (event.repeats) {
-        $.ajax({
-          cache: false,
-          url: Craft.getCpUrl('calendar/events/api/first-occurrence-date'),
-          type: 'post',
-          dataType: 'json',
-          data: {
-            eventId: event.id,
-            [Craft.csrfTokenName]: Craft.csrfTokenValue,
-          },
-          success: function (response) {
-            if (response.success && response.event && response.event.hasOwnProperty('readableRepeatRule')) {
-              const repeatsEl = popup.querySelector('.event-repeats');
-              if (repeatsEl) {
-                repeatsEl.innerHTML =
-                  '<label>' + Craft.t('calendar', 'Repeats') + ':</label> ' + response.event.readableRepeatRule;
-              }
-            }
-          },
-        });
       }
     },
   });

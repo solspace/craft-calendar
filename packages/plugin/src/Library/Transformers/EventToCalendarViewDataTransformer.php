@@ -26,7 +26,7 @@ class EventToCalendarViewDataTransformer
             'allDay' => $event->isAllDay(),
             'multiDay' => $event->isMultiDay(),
             'repeats' => $event->isRepeating(),
-            'readableRepeatRule' => $event->getReadableRepeatRule(),
+            'readableRepeatRule' => $this->getReadableRepeatRule(),
             'calendar' => [
                 'name' => $calendar->name,
             ],
@@ -42,5 +42,18 @@ class EventToCalendarViewDataTransformer
             'borderColor' => $calendar->getDarkerColor(),
             'textColor' => $calendar->getContrastColor(),
         ];
+    }
+
+    private function getReadableRepeatRule(): ?string
+    {
+        $event = $this->event;
+        if (!$event->repeatsOnSelectDates() || !$event->initialStartDate instanceof \DateTimeInterface) {
+            return $event->getReadableRepeatRule();
+        }
+
+        $format = \Craft::$app->getLocale()->getDateFormat('medium', 'php');
+        $dates = array_unique([$event->initialStartDate->format($format), ...$event->getSelectDatesAsString($format)]);
+
+        return implode(', ', $dates);
     }
 }
