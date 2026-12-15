@@ -219,14 +219,7 @@ class EventsController extends BaseController
             PermissionHelper::requireCalendarEditPermissions($event->getCalendar());
         }
 
-        $enabledForSite = $this->enabledForSiteValue();
-        if (\is_array($enabledForSite)) {
-            // Set the global status to true if it's enabled for *any* sites, or if already enabled.
-            $event->enabled = \in_array(true, $enabledForSite, false) || $event->enabled;
-        } else {
-            $event->enabled = (bool) $this->request->getBodyParam('enabled', $event->enabled);
-        }
-        $event->setEnabledForSite($enabledForSite ?? $event->getEnabledForSite());
+        $this->applyEventStatus($event, $siteId);
         $event->title = \Craft::$app->request->post('title', $event->title);
         $event->slug = \Craft::$app->request->post('slug', $event->slug);
         $event->setFieldValuesFromRequest('fields');
@@ -464,6 +457,34 @@ class EventsController extends BaseController
                 ->scalar()
             ;
         }
+    }
+
+    /**
+     * Applies moderation defaults to new public submissions and restricts status changes to editors.
+     */
+    protected function applyEventStatus(Event $event, int $siteId): void
+    {
+        $calendar = $event->getCalendar();
+        $canOverrideStatus = PermissionHelper::canEditCalendar($calendar)
+            && \in_array($siteId, \Craft::$app->getSites()->getEditableSiteIds(), true);
+
+        if (!$canOverrideStatus) {
+            if (!$event->id && $this->getCalendarService()->isCalendarPublic($calendar)) {
+                $event->enabled = true;
+                $event->setEnabledForSite($calendar->getSiteSettingsForSite($siteId)?->enabledByDefault ?? false);
+            }
+
+            return;
+        }
+
+        $enabledForSite = $this->enabledForSiteValue();
+        if (\is_array($enabledForSite)) {
+            // Set the global status to true if it's enabled for *any* sites, or if already enabled.
+            $event->enabled = \in_array(true, $enabledForSite, false) || $event->enabled;
+        } else {
+            $event->enabled = (bool) $this->request->getBodyParam('enabled', $event->enabled);
+        }
+        $event->setEnabledForSite($enabledForSite ?? $event->getEnabledForSite());
     }
 
     /**
