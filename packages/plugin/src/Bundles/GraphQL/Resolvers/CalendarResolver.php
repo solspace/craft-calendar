@@ -39,8 +39,10 @@ class CalendarResolver extends Resolver
             ));
         }
 
-        // Original behavior for top-level calendar queries
         $arguments = self::getArguments($arguments);
+        if (null === $arguments) {
+            return [];
+        }
 
         return Calendar::getInstance()->calendars->getResolvedCalendars($arguments);
     }
@@ -73,22 +75,29 @@ class CalendarResolver extends Resolver
                 : null;
         }
 
-        // Fallback for top-level queries where there's no Entry $source
-        $arguments = self::getArguments($arguments);
         $arguments['limit'] = 1;
 
-        $calendars = Calendar::getInstance()->calendars->getResolvedCalendars($arguments);
-        $calendar = reset($calendars);
+        $calendars = self::resolve($source, $arguments, $context, $resolveInfo);
 
-        return $calendar ?: null;
+        return reset($calendars) ?: null;
     }
 
-    private static function getArguments(array $arguments): array
+    private static function getArguments(array $arguments): ?array
     {
         $calendarUids = self::getAllowedCalendarUids();
-        if (null !== $calendarUids) {
-            $arguments['uid'] = $calendarUids;
+        if (null === $calendarUids) {
+            return $arguments;
         }
+
+        if (isset($arguments['uid'])) {
+            $calendarUids = array_intersect($calendarUids, $arguments['uid']);
+        }
+
+        if ([] === $calendarUids) {
+            return null;
+        }
+
+        $arguments['uid'] = array_values($calendarUids);
 
         return $arguments;
     }

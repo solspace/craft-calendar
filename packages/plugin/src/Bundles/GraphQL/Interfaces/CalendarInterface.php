@@ -94,6 +94,13 @@ class CalendarInterface extends AbstractInterface
                 'type' => Type::string(),
                 'description' => "The calendar's location field handle",
             ],
+            'icsHash' => [
+                'name' => 'icsHash',
+                'type' => Type::string(),
+                'resolve' => static fn (): ?string => null,
+                'description' => 'Deprecated field that always returns null.',
+                'deprecationReason' => 'Use icsSharingEnabled to check whether sharing is enabled. Copy ICS feed URLs from the Calendar control panel.',
+            ],
             'icsSharingEnabled' => [
                 'name' => 'icsSharingEnabled',
                 'type' => Type::nonNull(Type::boolean()),
