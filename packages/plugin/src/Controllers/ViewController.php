@@ -162,7 +162,9 @@ class ViewController extends BaseController
 
     public function actionDismissDemoAlert(): Response
     {
+        $this->requirePostRequest();
         $this->requireAdmin();
+        $this->requireAdminChangesAllowed();
 
         $demoDismissed = $this->getSettingsService()->dismissDemoBanner();
         if ($demoDismissed) {
