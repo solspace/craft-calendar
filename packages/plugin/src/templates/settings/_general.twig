@@ -25,6 +25,8 @@
                 errors: settings.getErrors("pluginName"),
             }) }}
 
+            {% include 'calendar/_components/_control-panel-icon-picker' with {settings: settings} only %}
+
         {% endif %}
 
         {{ forms.selectField({

@@ -61,7 +61,7 @@ class EventFieldElement extends BaseField
 
     protected function selectorIcon(): ?string
     {
-        return \Craft::getAlias('@calendar/icon-mask.svg');
+        return Calendar::controlPanelIcon();
     }
 
     protected function conditional(): bool

@@ -8,6 +8,7 @@ use craft\base\Plugin;
 use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
+use craft\helpers\Cp;
 use craft\helpers\StringHelper;
 use craft\models\FieldLayout;
 use craft\models\FieldLayoutTab;
@@ -314,9 +315,23 @@ class Calendar extends Plugin
         return parent::getInstance();
     }
 
+    public static function controlPanelIcon(): string
+    {
+        $plugin = self::getInstance();
+        if ($plugin?->isPro()) {
+            $icon = $plugin->getSettings()->controlPanelIcon;
+            if (preg_match(SettingsModel::CP_ICON_PATTERN, $icon) && Cp::iconSvg($icon)) {
+                return $icon;
+            }
+        }
+
+        return __DIR__.'/icon-mask.svg';
+    }
+
     public function getCpNavItem(): ?array
     {
         $navItem = parent::getCpNavItem();
+        $navItem['icon'] = self::controlPanelIcon();
         $navItem['subnav'] = include __DIR__.'/subnav.php';
         $settings = $this->settings->getSettingsModel();
         if (!\Craft::$app->getRequest()->getIsCpRequest()) {

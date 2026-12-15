@@ -28,7 +28,7 @@ class CalendarFieldType extends Field
 
     public static function icon(): string
     {
-        return '@calendar/icon-mask.svg';
+        return Calendar::controlPanelIcon();
     }
 
     // Craft 4

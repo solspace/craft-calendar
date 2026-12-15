@@ -1,0 +1,75 @@
+{% import '_includes/forms' as forms %}
+
+{% set id = 'control-panel-icon' %}
+{% set value = settings.controlPanelIcon %}
+
+<div class="calendar-settings-icon-picker">
+    {{ forms.iconPickerField({
+        id: id,
+        name: 'settings[controlPanelIcon]',
+        label: 'Control Panel Icon'|t('calendar'),
+        instructions: 'Choose the icon for Calendar in the sidebar, dashboard widgets, and field types.'|t('calendar'),
+        value: value ?: null,
+        errors: settings.getErrors('controlPanelIcon'),
+    }) }}
+</div>
+
+{% css %}
+    .calendar-settings-icon-picker .icon-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .calendar-settings-icon-picker .icon-picker .icon-picker--icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 34px; padding: 6px; flex: 0 0 34px; }
+    .calendar-settings-icon-picker .icon-picker .icon-picker--icon svg { display: block; width: 20px; height: 20px; }
+    .calendar-settings-icon-picker .icon-picker .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; }
+{% endcss %}
+
+{% set suggestedIcons = [] %}
+{% for name in ['calendar-days', 'calendar-week', 'calendar-check', 'calendar-clock', 'calendar-star', 'calendar-plus', 'clock', 'calendar-users', 'ticket', 'clipboard-check'] %}
+    {% set svg = iconSvg(name) %}
+    {% if svg %}
+        {% set suggestedIcons = suggestedIcons|merge([{name: name, svg: svg ~ ''}]) %}
+    {% endif %}
+{% endfor %}
+
+{% js %}
+    (() => {
+        const $host = $('#' + {{ id|namespaceInputId|json_encode|raw }});
+        const picker = $host.data('iconpicker');
+        const suggestions = {{ suggestedIcons|json_encode|raw }};
+        if (picker && typeof picker.loadIcons === 'function' && suggestions.length) {
+            const loadIcons = picker.loadIcons.bind(picker);
+            const calendarKeywords = ['calendar', 'calendars', 'event', 'events', 'booking', 'bookings', 'appointment', 'appointments', 'schedule', 'scheduling', 'reservation', 'reservations',
+                {{ 'Events'|t('calendar')|lower|json_encode|raw }}, {{ 'Bookings'|t('calendar')|lower|json_encode|raw }}];
+            const heading = (label) => $('<li>', {class: 'icon-picker-modal--heading', role: 'presentation'}).append($('<h3>').text(label));
+            picker.loadIcons = async () => {
+                const search = String(picker.$searchInput.val() || '').trim().toLowerCase();
+                const listHtml = await loadIcons();
+                const terms = search.split(/\s+/).filter(Boolean);
+                const featured = suggestions.filter(icon => terms.every(term => `${icon.name.replaceAll('-', ' ')} ${calendarKeywords.join(' ')}`.includes(term)));
+                if (!featured.length) return listHtml;
+                const $rest = $('<ul>').html(listHtml);
+                const names = new Set(featured.map(icon => icon.name));
+                $rest.find('button').filter((_, button) => names.has(button.dataset.value || button.title)).closest('li').remove();
+                const $list = $('<ul>').append(heading({{ 'Suggested'|t('calendar')|json_encode|raw }}));
+                for (const icon of featured) {
+                    $list.append($('<li>').append($('<button>', {
+                        type: 'button', class: 'icon-picker--icon', title: icon.name,
+                        'aria-label': icon.name, 'data-value': icon.name,
+                    }).html(icon.svg)));
+                }
+                if ($rest.find('button').length) {
+                    $list.append(heading(search ? {{ 'Other results'|t('calendar')|json_encode|raw }} : {{ 'All icons'|t('calendar')|json_encode|raw }}), $rest.children());
+                }
+                return $list.html();
+            };
+        }
+        const logo = {{ iconSvg('@calendar/icon-mask.svg')|replace({'fill="#fff"': 'fill="currentColor"'})|json_encode|raw }};
+        const sync = () => {
+            if (!$host.find('input').val()) {
+                const label = {{ 'Calendar logo'|t('calendar')|json_encode|raw }};
+                $host.find('.icon-picker--icon').html(logo).attr({title: label, role: 'img', 'aria-label': label});
+            }
+            $host.find('.icon-picker--remove-btn .label').text({{ 'Use Calendar logo'|t('calendar')|json_encode|raw }});
+        };
+        if (picker) picker.on('change', sync);
+        sync();
+    })();
+{% endjs %}

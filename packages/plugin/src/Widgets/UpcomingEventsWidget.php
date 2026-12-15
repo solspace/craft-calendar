@@ -23,7 +23,7 @@ class UpcomingEventsWidget extends AbstractWidget
 
     public static function icon(): string
     {
-        return '@calendar/icon-mask.svg';
+        return Calendar::controlPanelIcon();
     }
 
     public function init(): void

@@ -8,6 +8,7 @@ use Solspace\Calendar\Calendar;
 
 class SettingsModel extends Model
 {
+    public const CP_ICON_PATTERN = '/^[a-z0-9-]{1,100}$/D';
     public const DEFAULT_DATE_OVERLAP_THRESHOLD = 5;
     public const DEFAULT_TIME_INTERVAL = 30;
     public const DEFAULT_DURATION = 60;
@@ -94,6 +95,8 @@ class SettingsModel extends Model
     public array|bool|null $authoredEventEditOnly = null;
 
     public ?string $pluginName = null;
+
+    public string $controlPanelIcon = '';
 
     public ?string $bookingPageLabel = null;
 
@@ -463,6 +466,7 @@ class SettingsModel extends Model
     protected function defineRules(): array
     {
         return array_merge(parent::defineRules(), [
+            ['controlPanelIcon', 'match', 'pattern' => self::CP_ICON_PATTERN],
             [['bookingPageLabel', 'bookingResourceLabelSingular', 'bookingResourceLabelPlural'], 'string', 'max' => 100],
             [['cpFeatures'], 'validateCpFeatures', 'skipOnEmpty' => false],
             [['defaultBookingView'], 'in', 'range' => ['requests', 'bookings', 'schedule', 'spam'], 'skipOnEmpty' => false],

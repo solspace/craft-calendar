@@ -20,7 +20,7 @@ class MiniWidget extends AbstractWidget
 
     public static function icon(): string
     {
-        return '@calendar/icon-mask.svg';
+        return Calendar::controlPanelIcon();
     }
 
     public static function maxColspan(): ?int

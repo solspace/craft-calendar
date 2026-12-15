@@ -329,8 +329,12 @@ class SettingsController extends BaseController
         }
 
         if ($plugin->isLite()) {
-            unset($postData['cpFeatures'], $postData['cpFeatureMode']);
+            unset($postData['cpFeatures'], $postData['cpFeatureMode'], $postData['controlPanelIcon']);
         }
+        if (\array_key_exists('controlPanelIcon', $postData) && !\is_string($postData['controlPanelIcon'])) {
+            throw new BadRequestHttpException(Calendar::t('Choose a valid control panel icon.'));
+        }
+
         $plugin->setSettings($postData);
 
         $allSettings = $plugin->getSettings()->toArray();
