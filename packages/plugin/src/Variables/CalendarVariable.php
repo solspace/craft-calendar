@@ -15,6 +15,7 @@ use Solspace\Calendar\Library\Exceptions\AttributeException;
 use Solspace\Calendar\Library\Export\ExportCalendarToIcs;
 use Solspace\Calendar\Library\Helpers\DateHelper;
 use Solspace\Calendar\Library\Helpers\RecurrenceHelper;
+use Solspace\Calendar\Library\Transformers\EventToCalendarViewDataTransformer;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Services\CalendarSitesService;
 use Solspace\Calendar\Services\FormatsService;
@@ -56,6 +57,11 @@ class CalendarVariable
     public function events(?array $attributes = null): ElementQueryInterface
     {
         return Event::buildQuery($attributes);
+    }
+
+    public function eventViewData(Event $event): array
+    {
+        return (new EventToCalendarViewDataTransformer($event))->transform();
     }
 
     public function formats(): FormatsService

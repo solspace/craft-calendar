@@ -240,11 +240,17 @@
             body.innerHTML += '<div class="calendar-data"><span class="color-indicator" style="background-color: ' + event.backgroundColor + ';"></span> ' + event.calendar.name + '</div>';
             body.innerHTML += '<div class="event-date-range separator"><div style="white-space:nowrap"><label>{{ "Starts"|t }}:</label> ' + start.format(dateFormat) + '</div><div style="white-space:nowrap"><label>{{ "Ends"|t }}:</label> ' + end.format(dateFormat) + '</div></div>';
 
-            if (event.repeats) {
-                body.innerHTML += '<div class="event-repeats separator"></div>';
+            if (event.repeats && event.readableRepeatRule) {
+                var repeatSummary = document.createElement('div');
+                repeatSummary.className = 'event-repeats separator';
+                var repeatLabel = document.createElement('label');
+                repeatLabel.textContent = '{{ "Repeats"|t|e("js") }}:';
+                repeatSummary.appendChild(repeatLabel);
+                repeatSummary.appendChild(document.createTextNode(' ' + event.readableRepeatRule));
+                body.appendChild(repeatSummary);
             }
 
-            if (event.editable) {
+            if (event.canEdit) {
                 var buttonsHtml = '<div class="buttons"><a class="btn btn-outline-warning btn-sm" href="{{ siteUrl }}demo/edit/event/' + event.id + '">{{ "Edit"|t }}</a><a class="btn btn-outline-danger text-danger btn-sm delete-event" href="#" data-id="' + event.id + '" data-action="calendar/events-api/delete">{{ "Delete"|t }}</a>';
 
                 if (event.repeats) {
@@ -268,30 +274,6 @@
                 onShow: function () {
                     if (!popupsEnabled) {
                         return false;
-                    }
-
-                    if (event.repeats) {
-                        var data = {
-                            eventId: event.id,
-                            action: 'calendar/events-api/first-occurrence-date'
-                        };
-
-                        data[window.csrfTokenName] = window.csrfTokenValue;
-
-                        $.ajax({
-                            cache: false,
-                            type: 'post',
-                            dataType: 'json',
-                            data: data,
-                            success: function (response) {
-                                if (response.success && response.event && response.event.hasOwnProperty('readableRepeatRule')) {
-                                    var repeatsEl = popup.querySelector('.event-repeats');
-                                    if (repeatsEl) {
-                                        repeatsEl.innerHTML = '<label>{{ "Repeats"|t }}:</label> ' + response.event.readableRepeatRule;
-                                    }
-                                }
-                            }
-                        });
                     }
                 }
             });

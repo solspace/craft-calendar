@@ -3,4 +3,4 @@
     rangeEnd: craft.app.request.post("rangeEnd"),
     limit: 500,
 }) %}
-{{ events.all|json_encode|raw }}
+{{ events.all|map(event => craft.calendar.eventViewData(event))|json_encode|raw }}
