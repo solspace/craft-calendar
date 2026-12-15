@@ -244,7 +244,8 @@ class EventsApiController extends BaseController
         $this->requirePostRequest();
 
         $eventId = \Craft::$app->request->post('eventId');
-        $event = $this->getEventsService()->getEventById($eventId, null, true);
+        $siteId = (int) \Craft::$app->request->post('siteId') ?: null;
+        $event = $this->getEventsService()->getEventById($eventId, $siteId, true);
 
         if (!$event) {
             return $this->asFailure(Calendar::t('Event could not be found'));
@@ -271,8 +272,9 @@ class EventsApiController extends BaseController
 
         $eventId = \Craft::$app->request->post('eventId');
         $date = \Craft::$app->request->post('date');
+        $siteId = (int) \Craft::$app->request->post('siteId') ?: null;
 
-        $event = Calendar::getInstance()->events->getEventById($eventId);
+        $event = $this->getEventsService()->getEventById($eventId, $siteId);
 
         if (!$event) {
             return $this->asFailure(Calendar::t('Event could not be found'));
