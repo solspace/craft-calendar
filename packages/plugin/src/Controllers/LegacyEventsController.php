@@ -4,8 +4,6 @@ namespace Solspace\Calendar\Controllers;
 
 use Carbon\Carbon;
 use craft\base\Element;
-use craft\db\Query;
-use craft\db\Table;
 use craft\elements\User;
 use craft\errors\SiteNotFoundException;
 use craft\helpers\Json;
@@ -55,32 +53,11 @@ class LegacyEventsController extends EventsController
             throw new HttpException(404, 'No event data posted');
         }
 
-        // Update authors only if not Craft Solo
-        // And if the author is posted.
-        // If not - it stays the same
-        // By default the Logged in user ID is used
-        if (\Craft::Solo !== \Craft::$app->getEdition()) {
-            $authorList = \Craft::$app->request->post('author');
-            if (\is_array($authorList) && !empty($authorList)) {
-                $authorId = (int) reset($authorList);
-                $event->authorId = $authorId;
-            }
-        }
-
-        if (!$event->authorId) {
-            $event->authorId = (int) (new Query())
-                ->select('id')
-                ->from(Table::USERS)
-                ->where(['admin' => 1])
-                ->limit(1)
-                ->orderBy(['id' => \SORT_ASC])
-                ->scalar()
-            ;
-        }
-
         if (isset($values['calendarId'])) {
             $event->calendarId = $values['calendarId'];
         }
+
+        $this->setEventAuthor($event);
 
         $isCalendarPublic = $this->getCalendarService()->isCalendarPublic($event->getCalendar());
 

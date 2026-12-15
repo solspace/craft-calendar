@@ -5,7 +5,6 @@ namespace Solspace\Calendar\Controllers;
 use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
-use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
 class SettingsController extends BaseController
@@ -120,6 +119,7 @@ class SettingsController extends BaseController
     public function actionSaveSettings(): Response
     {
         PermissionHelper::requirePermission(Calendar::PERMISSION_SETTINGS);
+        $this->requireAdminChangesAllowed();
 
         $this->requirePostRequest();
         $postData = \Craft::$app->request->post('settings', []);
@@ -150,13 +150,7 @@ class SettingsController extends BaseController
     private function provideTemplate(string $template, array $variables = []): Response
     {
         PermissionHelper::requirePermission(Calendar::PERMISSION_SETTINGS);
-
-        if (
-            version_compare(\Craft::$app->getVersion(), '3.1', '>=')
-            && !\Craft::$app->getConfig()->getGeneral()->allowAdminChanges
-        ) {
-            throw new ForbiddenHttpException('Administrative changes are disallowed in this environment.');
-        }
+        $this->requireAdminChangesAllowed();
 
         $label = !empty($variables['label']) ? $variables['label'] : ucwords($template);
 
