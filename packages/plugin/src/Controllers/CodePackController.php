@@ -5,7 +5,7 @@ namespace Solspace\Calendar\Controllers;
 use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\CodePack\CodePack;
-use Solspace\Calendar\Library\CodePack\Exceptions\FileObject\FileObjectException;
+use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Resources\Bundles\CodePackBundle;
 use yii\web\ForbiddenHttpException;
@@ -85,6 +85,7 @@ class CodePackController extends BaseController
     public function actionInstall(): Response
     {
         $this->requirePostRequest();
+        $this->requireAdmin();
 
         $crumbs = [
             [
@@ -103,14 +104,13 @@ class CodePackController extends BaseController
         ];
 
         $codePack = $this->getCodePack();
-        $prefix = \Craft::$app->request->post('prefix');
-
-        $prefix = preg_replace('/[^a-zA-Z_0-9-\/]/', '', $prefix);
+        $submittedPrefix = \Craft::$app->request->post('prefix', '');
+        $prefix = \is_string($submittedPrefix) ? $submittedPrefix : '';
 
         try {
             $codePack->install($prefix);
             Calendar::getInstance()->settings->dismissDemoBanner();
-        } catch (FileObjectException $exception) {
+        } catch (CodePackException $exception) {
             return $this->renderTemplate(
                 'calendar/codepack',
                 [

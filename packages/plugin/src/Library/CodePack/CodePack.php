@@ -51,9 +51,27 @@ class CodePack
         return trim($prefix, '/');
     }
 
+    /**
+     * @throws CodePackException
+     */
+    public static function getValidatedPrefix(string $prefix): string
+    {
+        if (!preg_match('/\A[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\z/D', $prefix)) {
+            throw new CodePackException(
+                'Install path must be a non-empty relative directory containing only letters, numbers, underscores, and hyphens.'
+            );
+        }
+
+        return $prefix;
+    }
+
     public function install(string $prefix): void
     {
-        $prefix = self::getCleanPrefix($prefix);
+        $prefix = self::getValidatedPrefix($prefix);
+
+        $this->templates->assertCanInstall($prefix);
+        $this->assets->assertCanInstall($prefix);
+        $this->routes->assertCanInstall($prefix);
 
         $this->templates->install($prefix);
         $this->assets->install($prefix);
