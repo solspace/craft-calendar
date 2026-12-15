@@ -1,16 +1,18 @@
 # Solspace Calendar Changelog
 
-## Unreleased
-
-### Fixed
-- Fixed Matrix entries on Calendar events failing to save and propagate across sites. Multi-site event queries now select the preferred site before applying pagination.
+## 5.1.0 (Unreleased)
 
 ### Changed
-- Calendar now requires PHP 8.1 or newer. Craft CMS 5 requires PHP 8.2 or newer.
+- Calendar now requires PHP 8.1 or newer on Craft CMS 4, and PHP 8.2 or newer on Craft CMS 5.
+- Updated the Calendar plugin icon, its control panel icon mask, and the plugin description.
+
+### Fixed
+- Fixed an issue where Matrix entries on Calendar events could fail to save and propagate across sites.
+- Fixed multi-site event queries that could return an empty or incomplete page when a preferred site was set. Queries now resolve the preferred site before paginating, while preserving recurring occurrences.
 
 ### Security
-- Updated Carbon to 3.15.2 or newer to address denial-of-service vulnerabilities in date formatting and interval parsing.
-- Updated the JavaScript build dependencies `cross-spawn`, `glob`, and `terser` to resolve six Dependabot alerts.
+- Raised the minimum Carbon version to 3.15.2 to address denial-of-service vulnerabilities in date formatting and interval parsing.
+- Updated vulnerable JavaScript build dependencies, including `cross-spawn`, `glob`, `semver`, and `terser`.
 
 ## 5.0.34 - 2026-11-13
 
