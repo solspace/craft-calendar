@@ -116,6 +116,7 @@ class CalendarsController extends BaseController
     public function actionDuplicate(): Response
     {
         $this->requirePostRequest();
+        PermissionHelper::requirePermission(Calendar::PERMISSION_CREATE_CALENDARS);
 
         $id = \Craft::$app->request->post('id');
         $calendar = $this->getCalendarService()->getCalendarById($id);
