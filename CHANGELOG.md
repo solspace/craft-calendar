@@ -1,12 +1,12 @@
 # Solspace Calendar Changelog
 
-## 5.1.0 (Unreleased)
+## 5.1.0 - 2026-12-16
 
 > [!IMPORTANT]
 > ### Upgrade notes
 >
 > - **Requirements** - Calendar 5.1 requires PHP 8.1+ on Craft 4, PHP 8.2+ on Craft 5, and Carbon 3.15.2 or later in the 3.x series. On Craft 4, run `composer update --dry-run` with your planned 5.1.0 dependency constraints before deploying.
-> - **Custom integrations** - If you use Calendar’s GraphQL fields, verify your schema permissions. If you consume Calendar’s JSON endpoints, check the response fields and filters.
+> - **Custom integrations** - If you use Calendar's GraphQL fields, verify your schema permissions. If you consume Calendar's JSON endpoints, check the response fields and filters.
 >
 > See the [Calendar 5.1.0 release notes](https://docs.solspace.com/craft/calendar/v5/setup/release-notes/#v5-1-0) for the full upgrade checklist.
 
