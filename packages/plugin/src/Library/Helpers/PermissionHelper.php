@@ -147,7 +147,7 @@ class PermissionHelper
 
         $canEditSite = \in_array(
             (int) $event->siteId,
-            \array_map('intval', \Craft::$app->getSites()->getEditableSiteIds()),
+            array_map('intval', \Craft::$app->getSites()->getEditableSiteIds()),
             true
         );
 

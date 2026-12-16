@@ -108,9 +108,9 @@ class CalendarsService extends Component
             $allowedUids = PermissionHelper::getNestedPermissionIds(Calendar::PERMISSION_EVENTS_FOR);
             $allowedCalendarIds = array_map(static function ($uid) {
                 return Db::idByUid(CalendarRecord::TABLE, $uid);
-            }, $allowedUids);
+            }, \is_array($allowedUids) ? $allowedUids : []);
 
-            if (\is_array($publicCalendarIds) && \is_array($allowedCalendarIds)) {
+            if (\is_array($publicCalendarIds)) {
                 $publicCalendarIds = array_map('intval', $publicCalendarIds);
                 $allowedCalendarIds = array_merge($allowedCalendarIds, $publicCalendarIds);
             }

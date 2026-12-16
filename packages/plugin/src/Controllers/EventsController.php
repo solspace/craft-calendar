@@ -353,7 +353,7 @@ class EventsController extends BaseController
         }
 
         \Craft::info(
-            sprintf(
+            \sprintf(
                 'User %d created a shared preview token for event %d on site %d.',
                 \Craft::$app->getUser()->getId(),
                 $event->id,

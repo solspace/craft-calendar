@@ -49,8 +49,10 @@ final class InstallDirectory
 
     /**
      * Returns whether this is a recognized previous installation.
+     *
+     * @param string[] $legacyFingerprints Known stock installs that predate the marker file
      */
-    public function validate(bool $allowReinstall): bool
+    public function validate(bool $allowReinstall, array $legacyFingerprints = []): bool
     {
         clearstatcache(true, $this->destination);
         if (is_link($this->destination)) {
@@ -72,8 +74,10 @@ final class InstallDirectory
 
         $installedFingerprint = $this->fingerprint($this->destination);
         $marker = $this->destination.'/'.self::MARKER;
-        $expectedFingerprint = is_file($marker) ? file_get_contents($marker) : $fingerprint;
-        if ($installedFingerprint !== $expectedFingerprint) {
+        $acceptedFingerprints = is_file($marker)
+            ? [file_get_contents($marker)]
+            : [$fingerprint, ...$legacyFingerprints];
+        if (!\in_array($installedFingerprint, $acceptedFingerprints, true)) {
             throw new CodePackException('The destination contains unrecognized or modified files. Choose a different install path.');
         }
 

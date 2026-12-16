@@ -10,6 +10,24 @@ use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
 class CodePack
 {
     public const MANIFEST_NAME = 'manifest.json';
+    public const DEFAULT_INSTALL_PREFIX = 'calendar-demo';
+
+    // Fingerprints of stock Calendar 5.0 release bundles installed at the default path.
+    private const LEGACY_DEFAULT_FINGERPRINTS = [
+        'templates' => [
+            'ac476b4c700169c8659ad9bddd59aa42f6ddeb48cf627fc38a0937bf212c3a15', // 5.0.0–5.0.3
+            'a623efff40bb85037991450ef4b8b5c5a7c837217b2a1717550f3ffcee22a4f9', // 5.0.4
+            '20d863f08dde5b35d9e69bcb4788c557734cdc648e05dc6dd39a1759a780c294', // 5.0.5–5.0.12
+            'f6294e5fe081f8ac8cefa3887f3d3751ed4e59e58eab88b0ff55d9e8fad62ffb', // 5.0.13–5.0.27
+            '0e117840341e708617f0e505e80a590ae7931dcff4ad57040c62aa2fa4778f9d', // 5.0.28–5.0.34
+        ],
+        'assets' => [
+            'f5655dfe84536a76dab97da9f09c9bc957fa0cb94cb68d2cfd78097d0ce13dbb', // 5.0.0–5.0.3
+            '7e09e75b2285717e3f6003e1b951fd1e71803769001678a37d60f8fe6c1bca86', // 5.0.4
+            '9281d5acf3ad003a0e5951a6f7a4dd180e4cedf21cd5d9a9d01047369a0863c0', // 5.0.5–5.0.27
+            '08b2d3032828aac33b41e0cc79ac8c3f092dbfe2fe7e106cd8507a1f06d75dcd', // 5.0.28–5.0.34
+        ],
+    ];
 
     private ?string $location = null;
 
@@ -124,16 +142,17 @@ class CodePack
         $routes = \Craft::$app->getRoutes();
 
         try {
-            $directories[] = $this->templates->stage($prefix);
-            $directories[] = $this->assets->stage($prefix);
+            $directories['templates'] = $this->templates->stage($prefix);
+            $directories['assets'] = $this->assets->stage($prefix);
+            $legacyFingerprints = self::DEFAULT_INSTALL_PREFIX === $prefix ? self::LEGACY_DEFAULT_FINGERPRINTS : [];
             $reinstall = [];
-            foreach ($directories as $directory) {
-                $reinstall[] = $directory->validate($allowReinstall);
+            foreach ($directories as $component => $directory) {
+                $reinstall[$component] = $directory->validate($allowReinstall, $legacyFingerprints[$component] ?? []);
             }
             $newRoutes = $this->routes->prepareInstall($prefix, \in_array(true, $reinstall, true));
 
-            foreach ($directories as $index => $directory) {
-                $directory->publish($reinstall[$index]);
+            foreach ($directories as $component => $directory) {
+                $directory->publish($reinstall[$component]);
             }
             foreach ($newRoutes as $uid => [$uriParts, $template]) {
                 $addedRoutes[] = $uid;

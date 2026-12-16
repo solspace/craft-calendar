@@ -75,7 +75,7 @@ class CodePackController extends BaseController
                 'isCraft5' => $this->isCraft5,
                 'crumbs' => $crumbs,
                 'codePack' => $codePack,
-                'prefix' => 'calendar-demo',
+                'prefix' => CodePack::DEFAULT_INSTALL_PREFIX,
             ]
         );
     }
