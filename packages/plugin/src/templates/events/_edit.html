@@ -35,7 +35,7 @@
                     <div class="btn livepreviewbtn" data-icon="view">{{ "Preview"|t('app') }}</div>
                 {% endif %}
                 {% if shareUrl %}
-                    {% if event.enabled %}
+                    {% if not shareRequiresToken %}
                         <a href="{{ shareUrl }}" class="btn sharebtn" data-icon="share" rel="noopener" target="_blank">
                             {{ 'Share'|t('app') }}
                         </a>
@@ -53,7 +53,7 @@
 
 {% block foot %}
     {{ parent() }}
-    {% if shareUrl and not event.enabled %}
+    {% if shareUrl and shareRequiresToken %}
         <form id="calendar-share-preview" method="post" action="{{ shareUrl }}" target="_blank" rel="noopener" hidden>
             {{ csrfInput() }}
         </form>
