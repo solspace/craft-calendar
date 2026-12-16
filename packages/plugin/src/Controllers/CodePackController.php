@@ -123,7 +123,7 @@ class CodePackController extends BaseController
         } catch (CodePackException $exception) {
             return $this->renderTemplate(
                 'calendar/codepack',
-                $installer + ['exceptionMessage' => $exception->getMessage()]
+                $installer + ['exceptionMessage' => Calendar::t($exception->getMessage())]
             );
         }
 
