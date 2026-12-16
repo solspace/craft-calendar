@@ -228,7 +228,7 @@ class EventsApiController extends BaseController
             $savedEvent = Calendar::getInstance()->events->getEventById($event->id, $siteId) ?? $event;
 
             return $this->asJson([
-                'event' => (new EventToCalendarViewDataTransformer($savedEvent))->transform(),
+                'event' => (new EventToCalendarViewDataTransformer($savedEvent))->transformForControlPanel(),
             ]);
         }
 

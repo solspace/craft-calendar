@@ -2,6 +2,7 @@
 
 namespace Solspace\Calendar\Library\CodePack\Components;
 
+use Solspace\Calendar\Library\CodePack\CodePack;
 use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -50,10 +51,13 @@ final class InstallDirectory
     /**
      * Returns whether this is a recognized previous installation.
      *
-     * @param string[] $legacyFingerprints Known stock installs that predate the marker file
+     * @param array $legacyFingerprints Stock hashes and path offsets for installs without a marker
      */
-    public function validate(bool $allowReinstall, array $legacyFingerprints = []): bool
-    {
+    public function validate(
+        bool $allowReinstall,
+        array $legacyFingerprints = [],
+        string $prefix = CodePack::DEFAULT_INSTALL_PREFIX,
+    ): bool {
         clearstatcache(true, $this->destination);
         if (is_link($this->destination)) {
             throw new CodePackException('The CodePack install destination is a symbolic link.');
@@ -74,10 +78,10 @@ final class InstallDirectory
 
         $installedFingerprint = $this->fingerprint($this->destination);
         $marker = $this->destination.'/'.self::MARKER;
-        $acceptedFingerprints = is_file($marker)
-            ? [file_get_contents($marker)]
-            : [$fingerprint, ...$legacyFingerprints];
-        if (!\in_array($installedFingerprint, $acceptedFingerprints, true)) {
+        $recognized = is_file($marker)
+            ? $installedFingerprint === file_get_contents($marker)
+            : $installedFingerprint === $fingerprint || $this->matchesLegacyInstall($prefix, $legacyFingerprints);
+        if (!$recognized) {
             throw new CodePackException('The destination contains unrecognized or modified files. Choose a different install path.');
         }
 
@@ -130,8 +134,22 @@ final class InstallDirectory
         }
     }
 
-    private function fingerprint(string $path): string
+    private function matchesLegacyInstall(string $prefix, array $fingerprints): bool
     {
+        foreach ($fingerprints as $expected => $offsets) {
+            if ($expected === $this->fingerprint($this->destination, $offsets, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function fingerprint(
+        string $path,
+        array $offsets = [],
+        string $prefix = CodePack::DEFAULT_INSTALL_PREFIX,
+    ): ?string {
         $files = [];
         $iterator = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
@@ -155,7 +173,13 @@ final class InstallDirectory
                 continue;
             }
 
-            $hash = hash_file('sha256', $file->getPathname());
+            $hash = isset($offsets[$relativePath])
+                ? $this->fingerprintLegacyFile($file->getPathname(), $offsets[$relativePath], $prefix)
+                : hash_file('sha256', $file->getPathname());
+            if (null === $hash) {
+                return null;
+            }
+
             if (false === $hash) {
                 throw new CodePackException('Could not verify the Calendar demo files.');
             }
@@ -166,5 +190,39 @@ final class InstallDirectory
         ksort($files);
 
         return hash('sha256', json_encode($files, \JSON_THROW_ON_ERROR));
+    }
+
+    // Normalize only the exact locations the installer rewrote in the stock release.
+    private function fingerprintLegacyFile(string $path, array $offsets, string $prefix): ?string
+    {
+        $contents = file_get_contents($path);
+        if (false === $contents) {
+            return null;
+        }
+
+        $replacements = [];
+        foreach ($offsets['prefix'] ?? [] as $offset) {
+            $replacements[$offset] = [$prefix, CodePack::DEFAULT_INSTALL_PREFIX];
+        }
+        $depth = (string) (substr_count($prefix, '/') + 1);
+        foreach ($offsets['depth'] ?? [] as $offset) {
+            $replacements[$offset] = [$depth, '1'];
+        }
+        ksort($replacements, \SORT_NUMERIC);
+
+        $normalized = '';
+        $cursor = 0;
+        foreach ($replacements as $offset => [$actual, $canonical]) {
+            $literalLength = $offset - \strlen($normalized);
+            $position = $cursor + $literalLength;
+            if (substr($contents, $position, \strlen($actual)) !== $actual) {
+                return null;
+            }
+
+            $normalized .= substr($contents, $cursor, $literalLength).$canonical;
+            $cursor = $position + \strlen($actual);
+        }
+
+        return hash('sha256', $normalized.substr($contents, $cursor));
     }
 }

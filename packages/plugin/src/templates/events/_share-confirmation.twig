@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="{{ craft.app.language }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ 'Create a preview link'|t('calendar') }}</title>
+</head>
+<body>
+    <main>
+        <h1>{{ 'Create a preview link'|t('calendar') }}</h1>
+        <p>{{ 'Anyone with the link can view this event until the link expires.'|t('calendar') }}</p>
+        <form method="post" action="{{ actionUrl('calendar/events/share-event', params) }}">
+            {{ csrfInput() }}
+            <button type="submit">{{ 'Create preview link'|t('calendar') }}</button>
+        </form>
+    </main>
+</body>
+</html>

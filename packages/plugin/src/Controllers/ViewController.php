@@ -69,7 +69,7 @@ class ViewController extends BaseController
         }
 
         return $this->asJson(array_map(
-            static fn (Event $event) => (new EventToCalendarViewDataTransformer($event))->transform(),
+            static fn (Event $event) => (new EventToCalendarViewDataTransformer($event))->transformForControlPanel(),
             $eventQuery->all(),
         ));
     }
