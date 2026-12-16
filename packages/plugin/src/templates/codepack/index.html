@@ -1,6 +1,8 @@
 {% extends "calendar/layouts/_settings" %}
 {% import "_includes/forms" as forms %}
 
+{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\CodePackBundle') %}
+
 {% set selectedSubnavItem = "settings" %}
 {% set title = "Demo Templates"|t('calendar') %}
 

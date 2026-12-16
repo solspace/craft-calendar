@@ -7,7 +7,6 @@ use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\CodePack\CodePack;
 use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
-use Solspace\Calendar\Resources\Bundles\CodePackBundle;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
@@ -36,8 +35,6 @@ class CodePackController extends BaseController
      */
     public function actionListContents(): Response
     {
-        $this->view->registerAssetBundle(CodePackBundle::class);
-
         $crumbs = [
             [
                 'label' => Calendar::t(Calendar::getInstance()->name),
