@@ -566,19 +566,6 @@ class EventsController extends BaseController
             $showPreviewButton = true;
         }
 
-        $shareUrl = null;
-        if ($event->enabled) {
-            $shareUrl = $event->getUrl();
-        } else {
-            $shareUrl = UrlHelper::actionUrl(
-                'calendar/events/share-event',
-                [
-                    'eventId' => $event->getId(),
-                    'siteId' => $event->siteId,
-                ]
-            );
-        }
-
         if (\Craft::$app->request->getIsCpRequest()) {
             \Craft::$app->view->registerTranslations(
                 Calendar::TRANSLATION_CATEGORY,
@@ -756,7 +743,7 @@ class EventsController extends BaseController
                 'userElementType' => User::class,
                 'continueEditingUrl' => 'calendar/events/{id}/{site.handle}',
                 'showPreviewBtn' => $showPreviewButton,
-                'shareUrl' => $shareUrl,
+                ...$this->getEventShareOptions($event),
                 'site' => $event->getSite(),
                 'eventData' => (new EventToUiDataTransformer($event))->transform(),
                 'eventConfig' => [
@@ -843,6 +830,24 @@ class EventsController extends BaseController
 
         $transformer = new UiDataToEventTransformer($event, $eventBuilderData);
         $transformer->transform();
+    }
+
+    /** @return array{shareUrl: ?string, shareRequiresToken: bool} */
+    private function getEventShareOptions(Event $event): array
+    {
+        $shareRequiresToken = Event::STATUS_ENABLED !== $event->getStatus();
+        $shareUrl = $event->id ? $event->getUrl() : null;
+        if ($shareUrl && $shareRequiresToken) {
+            $shareUrl = UrlHelper::actionUrl(
+                'calendar/events/share-event',
+                [
+                    'eventId' => $event->getId(),
+                    'siteId' => $event->siteId,
+                ]
+            );
+        }
+
+        return ['shareUrl' => $shareUrl, 'shareRequiresToken' => $shareRequiresToken];
     }
 
     /**
