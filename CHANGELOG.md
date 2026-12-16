@@ -4,13 +4,11 @@
 
 > [!IMPORTANT]
 > ### Upgrade notes
-> - **Requirements** - Use PHP 8.1 or later on Craft 4 and PHP 8.2 or later on Craft 5. Calendar requires Carbon 3.15.2 or later within Carbon 3. On Craft 4, run `composer update --dry-run` with your planned Calendar 5.1.0 dependency constraints before deploying to check whether Composer’s advisory policy blocks Craft’s SVG sanitizer dependency.
-> - **GraphQL and ICS** - Existing ICS subscriptions keep working. If you query Calendar fields through GraphQL, verify that the schema grants access to the calendars you use. `icsHash` now returns `null`. Use `icsSharingEnabled` to check sharing status. If you need the feed URL, copy it from **Calendar → Calendars**. If a feed credential was exposed, turn sharing off and back on and give subscribers the new URL.
-> - **Preview links** - Shared preview links work until they expire. If custom code creates preview links automatically, switch it to a POST with a Craft CSRF token.
-> - **Custom calendar JSON** - If your code consumes month, quick-create, or recurrence JSON, check that it uses the supported fields and filters listed under **Security** below.
-> - **Staff permissions** - Existing permissions carry over. Staff who clone calendars need **Create Calendars** if they don’t already have it. **Administrate Calendars** alone is insufficient. Craft administrators can already clone calendars.
-> - **Guest forms** - If a custom guest form sets the author or publication status, let Calendar assign the author and use the selected calendar’s publication default for that site.
-> - **Installed demos** - If you use the bundled demos, you can refresh a verified copy at its existing path. For customized copies, see [Demo Templates](https://docs.solspace.com/craft/calendar/v5/configuration/demo-templates/).
+>
+> - **Requirements** - Calendar 5.1 requires PHP 8.1+ on Craft 4, PHP 8.2+ on Craft 5, and Carbon 3.15.2 or later in the 3.x series. On Craft 4, run `composer update --dry-run` with your planned 5.1.0 dependency constraints before deploying.
+> - **Custom integrations** - If you use Calendar’s GraphQL fields, verify your schema permissions. If you consume Calendar’s JSON endpoints, check the response fields and filters.
+>
+> See the [Calendar 5.1.0 release notes](https://docs.solspace.com/craft/calendar/v5/setup/release-notes/#v5-1-0) for the full upgrade checklist.
 
 ### Changed
 - Calendar now requires PHP 8.1 or newer on Craft CMS 4, and PHP 8.2 or newer on Craft CMS 5.
