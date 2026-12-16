@@ -9,13 +9,14 @@
 > - **GraphQL and ICS** - The deprecated `icsHash` now returns `null`. Use `icsSharingEnabled` to check sharing status and copy feed URLs from **Calendar → Calendars**. If an ICS hash was exposed, turn sharing off and back on, then give subscribers the new URL.
 > - **Custom requests and JSON** - Send CSRF-protected POST requests to create preview links or dismiss the demo banner, and pass `siteId` for multisite deletes. Check any code that consumes month, quick-create, or recurrence JSON. Calendar data is limited to display fields, month `criteria` accepts `title`, `search`, and `allDay`, and recurrence returns only `event.readableRepeatRule` for readable events.
 > - **Guest forms and roles** - Let Calendar assign the author and apply the selected site’s publication default for guest submissions. Review event and site permissions if staff lose access, and grant **Create Calendars** to users who need to clone calendars.
-> - **Installed demos** - Refresh installed copies of `fullcalendar.html`, `layouts/_event.html`, and `resources/event.json.html`. If Calendar cannot verify the install, reinstall at a new path or merge those template changes manually.
+> - **Installed demos** - Reinstall verified demos at their existing path. This includes unmodified 5.0.x demos at `calendar-demo`. For customized demos, merge the updates to `fullcalendar.html`, `layouts/_event.html`, and `resources/event.json.html` or install a fresh copy at a different path.
 
 ### Changed
 - Calendar now requires PHP 8.1 or newer on Craft CMS 4, and PHP 8.2 or newer on Craft CMS 5.
 - Updated the Calendar plugin icon, its control panel icon mask, and the plugin description.
 
 ### Fixed
+- Fixed demo pages on Craft Solo when guests are allowed to use only selected calendars.
 - Fixed an issue where Matrix entries on Calendar events could fail to save and propagate across sites.
 - Fixed multi-site event queries that could return an empty or incomplete page when a preferred site was set. Queries now resolve the preferred site before paginating, while preserving recurring occurrences.
 

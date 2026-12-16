@@ -8,6 +8,7 @@ use craft\services\ProjectConfig;
 use craft\services\Routes;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Library\CodePack\CodePack;
+use Solspace\Calendar\Library\CodePack\Components\InstallDirectory;
 use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
 use Symfony\Component\Filesystem\Filesystem;
 use yii\base\Component;
@@ -134,6 +135,61 @@ class CodePackInstallTest extends TestCase
 
         self::assertFileExists($this->root.'/templates/calendar-demo/.calendar-demo.sha256');
         self::assertCount(1, $this->routes);
+    }
+
+    /** @dataProvider legacyInstallCases */
+    public function testLegacyFingerprintDoesNotBypassReinstallChecks(
+        bool $confirmReinstall,
+        bool $modified,
+        bool $hasInvalidMarker,
+        bool $accepted,
+    ): void {
+        $root = $this->root.'/templates';
+        $destination = $root.'/calendar-demo';
+        $marker = $destination.'/.calendar-demo.sha256';
+        $original = new InstallDirectory($root, 'calendar-demo');
+        $this->filesystem->dumpFile($original->getStagingPath().'/index.twig', 'Old bundled template');
+        self::assertFalse($original->validate(false));
+        $original->publish(false);
+        $legacyFingerprint = file_get_contents($marker);
+        self::assertIsString($legacyFingerprint);
+        $this->filesystem->remove($marker);
+
+        if ($modified) {
+            $this->filesystem->dumpFile($destination.'/index.twig', 'Customized template');
+        }
+        if ($hasInvalidMarker) {
+            $this->filesystem->dumpFile($marker, 'invalid marker');
+        }
+
+        $update = new InstallDirectory($root, 'calendar-demo');
+        $this->filesystem->dumpFile($update->getStagingPath().'/index.twig', 'New bundled template');
+
+        if (!$accepted) {
+            $this->expectException(CodePackException::class);
+        }
+
+        try {
+            self::assertTrue($update->validate($confirmReinstall, [$legacyFingerprint]));
+            $update->publish(true);
+            self::assertSame('New bundled template', file_get_contents($destination.'/index.twig'));
+            self::assertFileExists($marker);
+        } finally {
+            $update->discard(true);
+            if (!$accepted) {
+                self::assertSame($modified ? 'Customized template' : 'Old bundled template', file_get_contents($destination.'/index.twig'));
+            }
+        }
+    }
+
+    public static function legacyInstallCases(): array
+    {
+        return [
+            'confirmed exact stock install' => [true, false, false, true],
+            'missing confirmation' => [false, false, false, false],
+            'customized template' => [true, true, false, false],
+            'invalid existing marker' => [true, false, true, false],
+        ];
     }
 
     public function testExistingUnrelatedRouteStopsInstallation(): void
