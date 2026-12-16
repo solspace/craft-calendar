@@ -170,7 +170,7 @@ class CodePackInstallTest extends TestCase
         }
 
         try {
-            self::assertTrue($update->validate($confirmReinstall, [$legacyFingerprint]));
+            self::assertTrue($update->validate($confirmReinstall, [$legacyFingerprint => []]));
             $update->publish(true);
             self::assertSame('New bundled template', file_get_contents($destination.'/index.twig'));
             self::assertFileExists($marker);
@@ -190,6 +190,38 @@ class CodePackInstallTest extends TestCase
             'customized template' => [true, true, false, false],
             'invalid existing marker' => [true, false, true, false],
         ];
+    }
+
+    public function testLegacyFingerprintNormalizesOnlyExpectedCustomPathLocations(): void
+    {
+        $root = $this->root.'/templates';
+        $prefix = 'custom/demo';
+        $destination = $root.'/'.$prefix;
+        $template = '<a href="/calendar-demo/events">Calendar</a>{% set baseUrlSegments = 1 %}';
+        $fingerprint = hash('sha256', json_encode(['index.twig' => hash('sha256', $template)], \JSON_THROW_ON_ERROR));
+        $legacy = [$fingerprint => [
+            'index.twig' => [
+                'prefix' => [strpos($template, 'calendar-demo')],
+                'depth' => [strpos($template, '1 %}')],
+            ],
+        ]];
+        $this->filesystem->dumpFile($destination.'/index.twig', str_replace(
+            ['calendar-demo', '1 %}'],
+            [$prefix, '2 %}'],
+            $template,
+        ));
+
+        $update = new InstallDirectory($root, $prefix);
+
+        try {
+            $this->filesystem->dumpFile($update->getStagingPath().'/index.twig', 'New template');
+            self::assertTrue($update->validate(true, $legacy, $prefix));
+            file_put_contents($destination.'/index.twig', 'Site owner changes', \FILE_APPEND);
+            $this->expectException(CodePackException::class);
+            $update->validate(true, $legacy, $prefix);
+        } finally {
+            $update->discard();
+        }
     }
 
     public function testExistingUnrelatedRouteStopsInstallation(): void

@@ -7,9 +7,9 @@
 > [!IMPORTANT]
 > - **Craft 4** - Check dependency resolution with `composer update --dry-run` before deploying. Composer may block Craft 4’s SVG sanitizer dependency under its security advisory policy.
 > - **GraphQL and ICS** - The deprecated `icsHash` now returns `null`. Use `icsSharingEnabled` to check sharing status and copy feed URLs from **Calendar → Calendars**. If an ICS hash was exposed, turn sharing off and back on, then give subscribers the new URL.
-> - **Custom requests and JSON** - Send CSRF-protected POST requests to create preview links or dismiss the demo banner, and pass `siteId` for multisite deletes. Check any code that consumes month, quick-create, or recurrence JSON. Calendar data is limited to display fields, month `criteria` accepts `title`, `search`, and `allDay`, and recurrence returns only `event.readableRepeatRule` for readable events.
+> - **Custom requests and JSON** - Send CSRF-protected POST requests to create preview links or dismiss the demo banner, and pass `siteId` for multisite deletes. Legacy preview URLs open a confirmation form. Check custom clients that consume month, quick-create, or recurrence JSON. Control-panel month and quick-create responses include the event slug and site name and language. Month `criteria` accepts `title`, `search`, and `allDay`, and recurrence returns only `event.readableRepeatRule` for readable events.
 > - **Guest forms and roles** - Let Calendar assign the author and apply the selected site’s publication default for guest submissions. Review event and site permissions if staff lose access, and grant **Create Calendars** to users who need to clone calendars.
-> - **Installed demos** - Reinstall verified demos at their existing path. This includes unmodified 5.0.x demos at `calendar-demo`. For customized demos, merge the updates to `fullcalendar.html`, `layouts/_event.html`, and `resources/event.json.html` or install a fresh copy at a different path.
+> - **Installed demos** - Reinstall verified demos at their existing path. This includes unmodified 5.0.x demos at their default or custom install path. For customized demos, merge the updates to `fullcalendar.html`, `layouts/_event.html`, and `resources/event.json.html` or install a fresh copy at a different path.
 
 ### Changed
 - Calendar now requires PHP 8.1 or newer on Craft CMS 4, and PHP 8.2 or newer on Craft CMS 5.

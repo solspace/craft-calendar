@@ -44,6 +44,22 @@ class EventToCalendarViewDataTransformer
         ];
     }
 
+    public function transformForControlPanel(): array
+    {
+        $data = $this->transform();
+        if (!\Craft::$app->getRequest()->getIsCpRequest()) {
+            return $data;
+        }
+
+        $site = $this->event->getSite();
+
+        $data['slug'] = $this->event->slug;
+        $data['site']['name'] = $site->name;
+        $data['site']['language'] = $site->language;
+
+        return $data;
+    }
+
     private function getReadableRepeatRule(): ?string
     {
         $event = $this->event;

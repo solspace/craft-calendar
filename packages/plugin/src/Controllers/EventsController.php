@@ -14,6 +14,7 @@ use craft\helpers\DateTimeHelper;
 use craft\helpers\Json;
 use craft\helpers\UrlHelper;
 use craft\i18n\Locale;
+use craft\web\View;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Library\Exceptions\EventException;
@@ -330,7 +331,10 @@ class EventsController extends BaseController
      */
     public function actionShareEvent(int $eventId, int $siteId): Response
     {
-        $this->requirePostRequest();
+        $request = \Craft::$app->getRequest();
+        if (!$request->getIsGet()) {
+            $this->requirePostRequest();
+        }
 
         $event = $this->getEventsService()->getEventById($eventId, $siteId, true);
         if (!$event) {
@@ -344,6 +348,18 @@ class EventsController extends BaseController
         }
 
         $params = ['eventId' => $event->id, 'siteId' => $event->siteId];
+
+        if ($request->getIsGet()) {
+            $response = $this->renderTemplate(
+                'calendar/events/_share-confirmation',
+                ['params' => $params],
+                View::TEMPLATE_MODE_CP,
+            );
+            $response->getHeaders()->set('Cache-Control', 'no-store');
+            $response->getHeaders()->set('X-Frame-Options', 'DENY');
+
+            return $response;
+        }
 
         // Create the token and redirect to the entry URL with the token in place
         $token = \Craft::$app->getTokens()->createToken(['calendar/events/view-shared-event', $params]);
