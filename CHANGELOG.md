@@ -5,11 +5,13 @@
 ### Upgrade notes
 
 > [!IMPORTANT]
-> - **Craft 4** - Check dependency resolution with `composer update --dry-run` before deploying. Composer may block Craft 4’s SVG sanitizer dependency under its security advisory policy.
-> - **GraphQL and ICS** - The deprecated `icsHash` now returns `null`. Use `icsSharingEnabled` to check sharing status and copy feed URLs from **Calendar → Calendars**. If an ICS hash was exposed, turn sharing off and back on, then give subscribers the new URL.
-> - **Custom requests and JSON** - Send CSRF-protected POST requests to create preview links or dismiss the demo banner, and pass `siteId` for multisite deletes. Legacy preview URLs open a confirmation form. Check custom clients that consume month, quick-create, or recurrence JSON. Control-panel month and quick-create responses include the event slug and site name and language. Month `criteria` accepts `title`, `search`, and `allDay`, and recurrence returns only `event.readableRepeatRule` for readable events.
-> - **Guest forms and roles** - Let Calendar assign the author and apply the selected site’s publication default for guest submissions. Review event and site permissions if staff lose access, and grant **Create Calendars** to users who need to clone calendars.
-> - **Installed demos** - Reinstall verified demos at their existing path. This includes unmodified 5.0.x demos at their default or custom install path. For customized demos, merge the updates to `fullcalendar.html`, `layouts/_event.html`, and `resources/event.json.html` or install a fresh copy at a different path.
+> - **Requirements** - Use PHP 8.1 or later on Craft 4 and PHP 8.2 or later on Craft 5. Calendar requires Carbon 3.15.2 or later within Carbon 3. On Craft 4, run `composer update --dry-run` before deploying to check whether Composer’s advisory policy blocks Craft’s SVG sanitizer dependency.
+> - **GraphQL and ICS** - Existing ICS subscriptions keep working. If you query Calendar fields through GraphQL, verify that the schema grants access to the calendars you use. Replace any use of `icsHash`, which now returns `null`, with `icsSharingEnabled` for sharing status or a feed URL copied from **Calendar → Calendars**. If a feed credential was exposed, turn sharing off and back on and give subscribers the new URL.
+> - **Preview links** - Shared preview links work until they expire. If custom code creates preview links automatically, switch it to a POST with a Craft CSRF token.
+> - **Custom calendar JSON** - If your code consumes month, quick-create, or recurrence JSON, check that it uses the supported fields and filters listed under **Security** below.
+> - **Staff permissions** - Existing permissions carry over. Staff who clone calendars need **Create Calendars** if they don’t already have it. **Administrate Calendars** alone is insufficient. Craft administrators can already clone calendars.
+> - **Guest forms** - If a custom guest form sets the author or publication status, let Calendar assign the author and use the selected calendar’s publication default for that site.
+> - **Installed demos** - If you use the bundled demos, you can refresh a verified copy at its existing path. For customized copies, see [Demo Templates](https://docs.solspace.com/craft/calendar/v5/configuration/demo-templates/#reinstalling-or-updating-the-demo).
 
 ### Changed
 - Calendar now requires PHP 8.1 or newer on Craft CMS 4, and PHP 8.2 or newer on Craft CMS 5.
@@ -23,14 +25,14 @@
 ### Security
 - Rendered event titles as plain text in the control panel and bundled demo templates to prevent scripts from running when an event is viewed.
 - Enforced GraphQL calendar schema permissions for Calendar fields and stopped exposing ICS feed credentials through `icsHash`.
-- Required an authorized POST request to issue an event preview link and bound the token to its event and site.
-- Checked permissions on the original event before edits, moves, or deletions. Calendar moves also check the destination, and calendar popups pass the selected site when deleting an event or occurrence.
-- Limited calendar JSON to authorized events and the fields used by the calendar interface. Recurrence responses no longer include complete event data.
+- Required an authorized POST request to issue an event preview link and bound the token to its event and site. Legacy URLs for creating a preview link show a confirmation form to authorized editors.
+- Checked permissions on the original event before edits, moves, or deletions. Calendar moves also check the destination. Built-in calendar popups pass the selected site when deleting an event or occurrence. Custom multisite views should pass `siteId` as well.
+- Limited calendar JSON to authorized events and display fields. Control-panel month and quick-create responses include the event slug and site name and language. Month requests accept `rangeStart`, `rangeEnd`, `calendars`, and `siteId` as top-level parameters and `title`, `search`, and `allDay` in `criteria`. Recurrence responses return only `event.readableRepeatRule` for readable events.
 - Required permission to edit the selected Craft site before quick-creating an event there.
 - Enforced Craft's deployment admin lock for Calendar settings, demo installation, and demo banner dismissal.
 - Required **Create Calendars** to clone a calendar and applied the same permission to the Clone control.
 - Enforced the selected calendar's per-site publication default for new public submissions from users who lack permission to set status.
-- Required POST to dismiss the administrator demo banner.
+- Required a CSRF-protected POST to dismiss the administrator demo banner, including from custom code.
 - Protected existing site files and routes during demo installation. Recognized demo installs can be reinstalled after confirmation, and failed installs roll back their changes.
 - Restricted posted author changes to signed-in calendar editors in both the current and legacy event forms.
 - Raised the minimum Carbon version to 3.15.2 to address denial-of-service vulnerabilities in date formatting and interval parsing.
