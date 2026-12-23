@@ -25,8 +25,7 @@ export const scrollBar = css`
 `;
 
 export const editedOccurrenceAccent = css`
-  color: var(--violet-700, #6d28d9);
-  color: light-dark(var(--violet-700, #6d28d9), var(--violet-300, #c4b5fd));
+  color: var(--link-color);
 `;
 
 export const labelText = css`

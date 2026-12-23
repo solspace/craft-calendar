@@ -22,14 +22,14 @@
       "_translations-Cke5ZUlz.js"
     ]
   },
-  "_calendar.day-preview-d7gXr86n.js": {
-    "file": "assets/calendar.day-preview-d7gXr86n.js",
+  "_calendar.day-preview-D4mM4YWu.js": {
+    "file": "assets/calendar.day-preview-D4mM4YWu.js",
     "name": "calendar.day-preview",
     "imports": [
       "_translations-Cke5ZUlz.js",
       "_http-CG5Mu1NH.js",
       "_date-picker.theme-DUH7dQAJ.js",
-      "_mixins-CJ2hO1zL.js",
+      "_mixins-BAYgvkMp.js",
       "_calendar.events-CEKnM6VZ.js"
     ]
   },
@@ -40,13 +40,13 @@
       "_translations-Cke5ZUlz.js"
     ]
   },
-  "_calendar.event-content-vNoXTFXq.js": {
-    "file": "assets/calendar.event-content-vNoXTFXq.js",
+  "_calendar.event-content-DdVJY2Jy.js": {
+    "file": "assets/calendar.event-content-DdVJY2Jy.js",
     "name": "calendar.event-content",
     "imports": [
       "_translations-Cke5ZUlz.js",
       "_date-picker.theme-DUH7dQAJ.js",
-      "_mixins-CJ2hO1zL.js",
+      "_mixins-BAYgvkMp.js",
       "_dist-vyfbbwW-.js",
       "_calendar.create-session-ClqG7idS.js",
       "_calendar.events-CEKnM6VZ.js",
@@ -92,13 +92,13 @@
       "_components-BUl2hRLI.js"
     ]
   },
-  "_create-with-ai-Dmv5LlL2.js": {
-    "file": "assets/create-with-ai-Dmv5LlL2.js",
+  "_create-with-ai-CZ0C5Ba7.js": {
+    "file": "assets/create-with-ai-CZ0C5Ba7.js",
     "name": "create-with-ai",
     "imports": [
       "_translations-Cke5ZUlz.js",
       "_http-CG5Mu1NH.js",
-      "_mixins-CJ2hO1zL.js",
+      "_mixins-BAYgvkMp.js",
       "_calendar.create-session-ClqG7idS.js",
       "_components-BUl2hRLI.js",
       "_create-with-ai.styles-COeYg3Km.js"
@@ -161,8 +161,8 @@
       "_calendar.events-CEKnM6VZ.js"
     ]
   },
-  "_mixins-CJ2hO1zL.js": {
-    "file": "assets/mixins-CJ2hO1zL.js",
+  "_mixins-BAYgvkMp.js": {
+    "file": "assets/mixins-BAYgvkMp.js",
     "name": "mixins",
     "imports": [
       "_translations-Cke5ZUlz.js"
@@ -177,7 +177,7 @@
     "name": "translations"
   },
   "src/index.tsx": {
-    "file": "assets/overview-xi_qAgt_.js",
+    "file": "assets/overview-DRMSGQ1V.js",
     "name": "overview",
     "src": "src/index.tsx",
     "isEntry": true,
@@ -186,15 +186,15 @@
       "_create-event-DSZya0iR.js",
       "_http-CG5Mu1NH.js",
       "_date-picker.theme-DUH7dQAJ.js",
-      "_mixins-CJ2hO1zL.js",
-      "_create-with-ai-Dmv5LlL2.js",
-      "_calendar.event-content-vNoXTFXq.js",
+      "_mixins-BAYgvkMp.js",
+      "_create-with-ai-CZ0C5Ba7.js",
+      "_calendar.event-content-DdVJY2Jy.js",
       "_date-picker-CN-eI1X2.js",
       "_calendar.create-session-ClqG7idS.js",
       "_dist-vyfbbwW-.js",
       "_calendar.events-CEKnM6VZ.js",
       "_calendar.now-indicator-DnPQni2Q.js",
-      "_calendar.day-preview-d7gXr86n.js",
+      "_calendar.day-preview-D4mM4YWu.js",
       "_components-BUl2hRLI.js",
       "_calendar.edited-occurrence-icon-DH-Vxww3.js",
       "_calendar-preview.operations-DiHZ2C5B.js",
@@ -229,7 +229,7 @@
     ]
   },
   "src/standalone/event-builder/index.tsx": {
-    "file": "assets/event-builder--dGHixEs.js",
+    "file": "assets/event-builder-D880jfO8.js",
     "name": "event-builder",
     "src": "src/standalone/event-builder/index.tsx",
     "isEntry": true,
@@ -239,12 +239,12 @@
       "_date-picker.theme-DUH7dQAJ.js",
       "_calendar-preview.operations-DiHZ2C5B.js",
       "_ai-button-DOiUrCX3.js",
-      "_create-with-ai-Dmv5LlL2.js",
+      "_create-with-ai-CZ0C5Ba7.js",
       "_open-event-create-with-ai-AyWFumb6.js",
       "_date-picker-CN-eI1X2.js",
       "_calendar.edited-occurrence-icon-DH-Vxww3.js",
       "_calendar.events-CEKnM6VZ.js",
-      "_mixins-CJ2hO1zL.js",
+      "_mixins-BAYgvkMp.js",
       "_components-BUl2hRLI.js"
     ]
   },
@@ -280,19 +280,19 @@
     ]
   },
   "src/standalone/widgets/agenda/index.tsx": {
-    "file": "assets/widget-agenda-BLQIA1u7.js",
+    "file": "assets/widget-agenda-TZCHpYU2.js",
     "name": "widget-agenda",
     "src": "src/standalone/widgets/agenda/index.tsx",
     "isEntry": true,
     "imports": [
       "_http-CG5Mu1NH.js",
-      "_calendar.event-content-vNoXTFXq.js",
-      "_calendar.day-preview-d7gXr86n.js",
+      "_calendar.event-content-DdVJY2Jy.js",
+      "_calendar.day-preview-D4mM4YWu.js",
       "_calendar.events-CEKnM6VZ.js",
       "_calendar.now-indicator-DnPQni2Q.js",
       "_date-picker.theme-DUH7dQAJ.js",
       "_translations-Cke5ZUlz.js",
-      "_mixins-CJ2hO1zL.js",
+      "_mixins-BAYgvkMp.js",
       "_loader-DXjQpocR.js"
     ]
   },
@@ -310,19 +310,19 @@
     ]
   },
   "src/standalone/widgets/mini/index.tsx": {
-    "file": "assets/widget-mini-DDJ_bP27.js",
+    "file": "assets/widget-mini-D0mDJd5W.js",
     "name": "widget-mini",
     "src": "src/standalone/widgets/mini/index.tsx",
     "isEntry": true,
     "imports": [
       "_loader-DXjQpocR.js",
       "_http-CG5Mu1NH.js",
-      "_calendar.day-preview-d7gXr86n.js",
+      "_calendar.day-preview-D4mM4YWu.js",
       "_calendar.events-CEKnM6VZ.js",
       "_calendar.now-indicator-DnPQni2Q.js",
       "_date-picker.theme-DUH7dQAJ.js",
       "_translations-Cke5ZUlz.js",
-      "_mixins-CJ2hO1zL.js"
+      "_mixins-BAYgvkMp.js"
     ]
   }
 }

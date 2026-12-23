@@ -198,16 +198,23 @@ export const CalendarPreviewWrapper = styled.div`
           }
 
           &.fc-has-event {
-            background-color: var(--gray-150);
-          }
+            background-color: light-dark(
+              color-mix(in srgb, var(--gray-200) 78%, var(--pane-bg)),
+              color-mix(in srgb, var(--link-color, #8bb8ee) 25%, var(--pane-bg))
+            );
+            color: var(--text-color);
 
-          &.fc-extra-date {
-            background-color: var(--gray-150);
+            .fc-daygrid-day-number {
+              font-weight: 600;
+            }
           }
 
           &.fc-excluded-date {
-            background: color-mix(in srgb, var(--red-100) 72%, white);
-            color: var(--gray-600);
+            background-color: light-dark(
+              color-mix(in srgb, var(--red-100) 72%, white),
+              color-mix(in srgb, var(--fg-error, #ff7b72) 14%, var(--pane-bg))
+            );
+            color: light-dark(var(--gray-600), var(--fg-error, #ff7b72));
           }
 
           &.fc-cancelled-date {

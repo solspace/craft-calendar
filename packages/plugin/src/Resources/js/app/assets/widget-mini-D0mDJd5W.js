@@ -1,4 +1,4 @@
-import{a as e,i as t,n,o as r,r as i,s as a,t as o}from"./loader-DXjQpocR.js";import{n as s,r as c}from"./http-CG5Mu1NH.js";import{i as l,n as u,t as d}from"./calendar.day-preview-d7gXr86n.js";import{n as f}from"./calendar.events-CEKnM6VZ.js";import{r as p}from"./calendar.now-indicator-DnPQni2Q.js";import{x as m}from"./date-picker.theme-DUH7dQAJ.js";import{a as h,d as g,l as _,s as v,t as y}from"./translations-Cke5ZUlz.js";import{a as b,i as x}from"./mixins-CJ2hO1zL.js";var S=g(_()),C=h(l)`
+import{a as e,i as t,n,o as r,r as i,s as a,t as o}from"./loader-DXjQpocR.js";import{n as s,r as c}from"./http-CG5Mu1NH.js";import{i as l,n as u,t as d}from"./calendar.day-preview-D4mM4YWu.js";import{n as f}from"./calendar.events-CEKnM6VZ.js";import{r as p}from"./calendar.now-indicator-DnPQni2Q.js";import{x as m}from"./date-picker.theme-DUH7dQAJ.js";import{a as h,d as g,l as _,s as v,t as y}from"./translations-Cke5ZUlz.js";import{a as b,i as x}from"./mixins-BAYgvkMp.js";var S=g(_()),C=h(l)`
   ${a}
 
   && .fc-scrollgrid, && .fc-theme-standard td, && .fc-theme-standard th { border: 0; }

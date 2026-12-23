@@ -20,8 +20,7 @@ import{a as e,c as t,d as n,i as r,l as i}from"./translations-Cke5ZUlz.js";var a
     background-color: ${e5};
   }
 `;var t5=r`
-  color: var(--violet-700, #6d28d9);
-  color: light-dark(var(--violet-700, #6d28d9), var(--violet-300, #c4b5fd));
+  color: var(--link-color);
 `;r`
   font-family:
     system-ui,

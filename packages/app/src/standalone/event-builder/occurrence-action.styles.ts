@@ -35,6 +35,10 @@ export const OccurrenceActionButton = styled.button`
     color: var(--link-color);
   }
 
+  &.occurrence-edit:hover:not(:disabled) {
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
   &:is(.occurrence-discard, .occurrence-remove):hover:not(:disabled) {
     color: var(--fg-error, var(--error-color, #b42318));
     background-color: var(--bg-error, #f851491a);
