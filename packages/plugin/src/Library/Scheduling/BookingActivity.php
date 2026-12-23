@@ -66,6 +66,11 @@ final class BookingActivity
         }
     }
 
+    public static function recordEmailDelivery(int $bookingId, string $notification, string $outcome): void
+    {
+        self::insert($bookingId, 'email', ['audience' => 'requester', 'notification' => $notification, 'outcome' => $outcome]);
+    }
+
     public static function forBooking(int $bookingId, ?int $limit = null, int $offset = 0): array
     {
         $rows = (new Query())->select(['type', 'data', 'dateCreated'])->from(self::TABLE)

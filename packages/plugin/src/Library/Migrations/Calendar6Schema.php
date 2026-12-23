@@ -65,6 +65,8 @@ abstract class Calendar6Schema extends StreamlinedInstallMigration
                 ->addIndex(['calendarId', 'bookingStatus', 'startDate']),
 
             $this->bookingActivityTable(),
+            $this->bookingEmailDeliveryTable(),
+            $this->bookingMailgunTokensTable(),
 
             (new Table('calendar_booking_spam'))
                 ->addField('id', $this->primaryKey())
@@ -254,6 +256,31 @@ abstract class Calendar6Schema extends StreamlinedInstallMigration
             ->addField('data', $this->text()->notNull())
             ->addForeignKey('bookingId', 'calendar_bookings', 'id', ForeignKey::CASCADE)
             ->addIndex(['bookingId', 'id'])
+        ;
+    }
+
+    protected function bookingEmailDeliveryTable(): Table
+    {
+        return (new Table('calendar_booking_email_delivery'))
+            ->setPrimaryKey('reference')
+            ->addField('reference', $this->string(32)->notNull())
+            ->addField('provider', $this->string(16)->notNull())
+            ->addField('bookingId', $this->integer()->notNull())
+            ->addField('notification', $this->string(32)->notNull())
+            ->addField('recipientDigest', $this->string(64)->notNull())
+            ->addField('delivered', $this->boolean()->notNull()->defaultValue(false))
+            ->addField('bounced', $this->boolean()->notNull()->defaultValue(false))
+            ->addForeignKey('bookingId', 'calendar_bookings', 'id', ForeignKey::CASCADE)
+        ;
+    }
+
+    protected function bookingMailgunTokensTable(): Table
+    {
+        return (new Table('calendar_booking_mailgun_tokens'))
+            ->setPrimaryKey('digest')
+            ->addField('digest', $this->string(64)->notNull())
+            ->addField('expiresAt', $this->bigInteger()->notNull())
+            ->addIndex(['expiresAt'])
         ;
     }
 }

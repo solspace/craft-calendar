@@ -1850,4 +1850,6 @@ return [
     'Booking End (UTC)' => 'Rezervācijas beigas (UTC)',
     'Last Updated (UTC)' => 'Pēdējoreiz atjaunināts (UTC)',
     'In Trash' => 'Atkritnē',
+    'Delivered' => 'Piegādāts',
+    'Bounced' => 'Atgriezts',
 ];

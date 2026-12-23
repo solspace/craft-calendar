@@ -1877,4 +1877,6 @@ return [
     'Booking End (UTC)' => 'Fin de la réservation (UTC)',
     'Last Updated (UTC)' => 'Dernière mise à jour (UTC)',
     'In Trash' => 'Dans la corbeille',
+    'Delivered' => 'Distribué',
+    'Bounced' => 'Rejeté',
 ];

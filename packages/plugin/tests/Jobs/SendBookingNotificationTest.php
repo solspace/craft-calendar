@@ -6,11 +6,19 @@ use craft\config\GeneralConfig;
 use craft\db\Connection;
 use craft\mail\Mailer;
 use craft\mail\Message;
+use craft\mail\transportadapters\Smtp;
+use craft\mailgun\MailgunAdapter;
+use craft\models\MailSettings;
 use craft\web\View;
+use craftcms\postmark\Adapter as PostmarkAdapter;
 use PHPUnit\Framework\TestCase;
+use putyourlightson\sendgrid\mail\SendgridAdapter;
 use Solspace\Calendar\Jobs\SendBookingNotification;
 use Solspace\Calendar\Library\Scheduling\BookingActivity;
+use Solspace\Calendar\Library\Scheduling\BookingEmailDelivery;
+use Solspace\Calendar\Library\Scheduling\BookingEmailWebhook;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Header\MetadataHeader;
 use yii\console\ErrorHandler;
 use yii\log\Logger;
 use yii\mail\MailEvent;
@@ -291,6 +299,116 @@ class SendBookingNotificationTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Craft\'s mailer returned false. Check Settings → Email');
         $this->job()->execute(null);
+    }
+
+    public function testSendGridCallbackMustMatchTheSignedBody(): void
+    {
+        if (!\extension_loaded('openssl')) {
+            self::markTestSkipped('Requires OpenSSL.');
+        }
+        $publicKey = <<<'PEM'
+            -----BEGIN PUBLIC KEY-----
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEj4aQMJ1MaQ7Hliz6ZSJlvJy99hI1
+            jUlUjuyln6XYYbW8UV+76ip6HHQviFDPlE+vQEc23A7SgfaOz5mSxIe+cw==
+            -----END PUBLIC KEY-----
+            PEM;
+        $signature = 'MEQCIArxi9vZMDicg9+LSmBAtk/5XdrgbyaYJYqgUlg0i897AiBLdkzrkaTYg6+T3r+T7RnlDhC+enPPVJiGD3pUbs62xg==';
+        $timestamp = '1781520000';
+        $body = '[{"event":"delivered"}]';
+        self::assertTrue(BookingEmailWebhook::verifySendgrid($publicKey, $timestamp, $signature, $body));
+        self::assertFalse(BookingEmailWebhook::verifySendgrid($publicKey, $timestamp, $signature, $body."\n"));
+        self::assertFalse(BookingEmailWebhook::verifySendgrid($publicKey, '1781520001', $signature, $body));
+    }
+
+    public function testUnsupportedTransportDoesNotAttachDeliveryMetadata(): void
+    {
+        $message = (new Message())->setTo('customer@example.test');
+        $settings = new MailSettings(['transportType' => Smtp::class, 'transportSettings' => ['host' => 'smtp.example.test']]);
+        BookingEmailDelivery::tag($message, 42, 'confirmed', $settings);
+
+        self::assertFalse($message->getSymfonyEmail()->getHeaders()->has('X-SMTPAPI'));
+        self::assertFalse($message->getSymfonyEmail()->getHeaders()->has('X-Metadata-calendar_booking_delivery'));
+    }
+
+    /** @dataProvider deliveryTransports */
+    public function testProviderFeedbackMatchesCustomerAndRecordsEachOutcomeOnce(string $provider, string $transport, ?string $host, string $headerName, string $credential): void
+    {
+        if (!\extension_loaded('pdo_sqlite') || ('sendgrid' === $provider && !\extension_loaded('openssl'))) {
+            self::markTestSkipped('Requires SQLite and OpenSSL for SendGrid.');
+        }
+        $db = new Connection(['dsn' => 'sqlite::memory:']);
+        \Craft::$app->db = $db;
+        $db->createCommand('CREATE TABLE calendar_booking_activity (id INTEGER PRIMARY KEY, bookingId INTEGER, type TEXT, data TEXT, dateCreated TEXT, dateUpdated TEXT, uid TEXT)')->execute();
+        $db->createCommand('CREATE TABLE calendar_booking_email_delivery (reference TEXT PRIMARY KEY, provider TEXT, bookingId INTEGER, notification TEXT, recipientDigest TEXT, delivered INTEGER DEFAULT 0, bounced INTEGER DEFAULT 0)')->execute();
+        $db->createCommand('CREATE TABLE calendar_booking_mailgun_tokens (digest TEXT PRIMARY KEY, expiresAt INTEGER)')->execute();
+
+        $message = (new Message())->setTo('customer@example.test');
+        $settings = new MailSettings(['transportType' => $transport, 'transportSettings' => ['host' => $host]]);
+        $previous = getenv($credential);
+        putenv($credential.'='.str_repeat('a', 64));
+
+        try {
+            BookingEmailDelivery::tag($message, 42, 'confirmed', $settings);
+        } finally {
+            putenv(false === $previous ? $credential : $credential.'='.$previous);
+        }
+
+        $header = $message->getSymfonyEmail()->getHeaders()->get($headerName);
+        self::assertNotNull($header);
+        if (!$host) {
+            self::assertInstanceOf(MetadataHeader::class, $header);
+        }
+        $reference = match ($headerName) {
+            'X-SMTPAPI' => json_decode($header->getBody(), true)['unique_args'][BookingEmailDelivery::ARGUMENT],
+            'X-Mailgun-Variables' => json_decode($header->getBody(), true)[BookingEmailDelivery::ARGUMENT],
+            default => $header->getBody(),
+        };
+
+        BookingEmailDelivery::record($provider, $reference, 'staff@example.test', 'delivered');
+        BookingEmailDelivery::record('another-provider', $reference, 'customer@example.test', 'delivered');
+        self::assertSame([], BookingActivity::forBooking(42));
+
+        $metadata = [BookingEmailDelivery::ARGUMENT => $reference];
+        for ($i = 0; $i < 2; ++$i) {
+            match ($provider) {
+                'sendgrid' => BookingEmailWebhook::recordSendgrid($metadata + ['event' => 'delivered', 'email' => 'CUSTOMER@example.test']),
+                'postmark' => BookingEmailWebhook::recordPostmark(['RecordType' => 'Delivery', 'Recipient' => 'CUSTOMER@example.test', 'Metadata' => $metadata]),
+                'mailgun' => BookingEmailWebhook::recordMailgun(['event' => 'delivered', 'recipient' => 'CUSTOMER@example.test', 'user-variables' => $metadata], ['digest' => 'delivery', 'expiresAt' => time() + 60]),
+            };
+            match ($provider) {
+                'sendgrid' => BookingEmailWebhook::recordSendgrid($metadata + ['event' => 'bounce', 'type' => 'bounce', 'email' => 'customer@example.test']),
+                'postmark' => BookingEmailWebhook::recordPostmark(['RecordType' => 'Bounce', 'Type' => 'HardBounce', 'Email' => 'customer@example.test', 'Metadata' => $metadata]),
+                'mailgun' => BookingEmailWebhook::recordMailgun(['event' => 'failed', 'severity' => 'permanent', 'recipient' => 'customer@example.test', 'user-variables' => $metadata], ['digest' => 'bounce', 'expiresAt' => time() + 60]),
+            };
+        }
+        self::assertSame([
+            ['audience' => 'requester', 'notification' => 'confirmed', 'outcome' => 'bounced'],
+            ['audience' => 'requester', 'notification' => 'confirmed', 'outcome' => 'delivered'],
+        ], array_column(BookingActivity::forBooking(42), 'data'));
+    }
+
+    public static function deliveryTransports(): array
+    {
+        return [
+            ['sendgrid', Smtp::class, 'smtp.sendgrid.net', 'X-SMTPAPI', 'CALENDAR_SENDGRID_WEBHOOK_PUBLIC_KEY'],
+            ['sendgrid', SendgridAdapter::class, null, 'X-Metadata-calendar_booking_delivery', 'CALENDAR_SENDGRID_WEBHOOK_PUBLIC_KEY'],
+            ['postmark', Smtp::class, 'smtp.postmarkapp.com', 'X-PM-Metadata-calendar_booking_delivery', 'CALENDAR_POSTMARK_WEBHOOK_TOKEN'],
+            ['postmark', PostmarkAdapter::class, null, 'X-Metadata-calendar_booking_delivery', 'CALENDAR_POSTMARK_WEBHOOK_TOKEN'],
+            ['mailgun', Smtp::class, 'smtp.eu.mailgun.org', 'X-Mailgun-Variables', 'CALENDAR_MAILGUN_WEBHOOK_SIGNING_KEY'],
+            ['mailgun', MailgunAdapter::class, null, 'X-Metadata-calendar_booking_delivery', 'CALENDAR_MAILGUN_WEBHOOK_SIGNING_KEY'],
+        ];
+    }
+
+    public function testMailgunVerificationRejectsInvalidAndExpiredSignatures(): void
+    {
+        $key = 'fixture-signing-key';
+        $now = 1781520000;
+        $token = 'fixtureToken123';
+        $signature = ['timestamp' => $now, 'token' => $token, 'signature' => hash_hmac('sha256', $now.$token, $key)];
+
+        self::assertSame(hash('sha256', $token), BookingEmailWebhook::verifyMailgun($key, $signature, $now)['digest']);
+        self::assertNull(BookingEmailWebhook::verifyMailgun('wrong-key', $signature, $now));
+        self::assertNull(BookingEmailWebhook::verifyMailgun($key, $signature, $now + 10 * 3600));
     }
 
     public function testReadsMessageErrorWhenAvailable(): void

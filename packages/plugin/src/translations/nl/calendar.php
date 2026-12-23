@@ -1877,4 +1877,6 @@ return [
     'Booking End (UTC)' => 'Einde boeking (UTC)',
     'Last Updated (UTC)' => 'Laatst bijgewerkt (UTC)',
     'In Trash' => 'In prullenbak',
+    'Delivered' => 'Afgeleverd',
+    'Bounced' => 'Geweigerd',
 ];

@@ -3,12 +3,15 @@
 namespace Solspace\Calendar\Jobs;
 
 use craft\db\Query;
+use craft\helpers\App;
 use craft\mail\Mailer;
 use craft\mail\Message;
 use craft\queue\BaseJob;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Library\Scheduling\BookingActivity;
+use Solspace\Calendar\Library\Scheduling\BookingEmailDelivery;
+use Solspace\Calendar\Library\Scheduling\BookingEmailWebhook;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use yii\log\Logger;
 use yii\mail\MailEvent;
@@ -65,6 +68,15 @@ class SendBookingNotification extends BaseJob
         }
         if (null !== $this->htmlBody) {
             $message->setHtmlBody($this->htmlBody);
+        }
+        if ($message instanceof Message && !$mailer->useFileTransport && null !== $this->bookingId
+            && 'requester' === $this->activityAudience && BookingEmailWebhook::enabled()
+            && !\Craft::$app->getConfig()->getGeneral()->getTestToEmailAddress()) {
+            try {
+                BookingEmailDelivery::tag($message, $this->bookingId, $this->activityNotification, App::mailSettings());
+            } catch (\Throwable) {
+                \Craft::error('Could not register booking email delivery tracking.', __METHOD__);
+            }
         }
         // Apply individual sender overrides after Craft has resolved its site defaults.
         $senderOverride = function (MailEvent $event) use ($message): void {

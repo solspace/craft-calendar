@@ -31,7 +31,7 @@
         <ol class="booking-activity-list">
             {% for entry in activity %}
                 {% set email = entry.type == 'email' %}
-                {% set failed = email and entry.data.outcome != 'sent' %}
+                {% set failed = email and entry.data.outcome in ['failed', 'queueFailed', 'bounced'] %}
                 {% set icon = email ? (failed ? 'triangle-exclamation' : 'envelope') : {
                     confirmed: 'check',
                     trashed: 'trash',
@@ -49,6 +49,8 @@
                             {% set audience = entry.data.audience == 'admin' ? 'Staff'|t('calendar') : 'Guest'|t('calendar') %}
                             <span class="light">{{ audience }} · {{ {
                                 sent: 'Sent'|t('calendar'),
+                                delivered: 'Delivered'|t('calendar'),
+                                bounced: 'Bounced'|t('calendar'),
                                 failed: 'Send failed'|t('calendar'),
                                 queueFailed: 'Could not queue'|t('calendar'),
                             }[entry.data.outcome] }}</span>

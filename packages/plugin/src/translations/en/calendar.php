@@ -1879,4 +1879,6 @@ return [
     'Booking End (UTC)' => 'Booking End (UTC)',
     'Last Updated (UTC)' => 'Last Updated (UTC)',
     'In Trash' => 'In Trash',
+    'Delivered' => 'Delivered',
+    'Bounced' => 'Bounced',
 ];
