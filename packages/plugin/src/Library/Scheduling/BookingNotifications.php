@@ -88,7 +88,7 @@ class BookingNotifications
             'cpEditUrl' => 'admin' === $audience ? $booking->getCpEditUrl() : null,
             'manageUrl' => 'requester' === $audience ? BookingManagement::urlForBooking($booking, $calendar) : null,
         ] + self::statusVariables($booking->bookingStatus, $audience)
-            + self::dateTimeVariables($start, $end, \Craft::$app->getSites()->getCurrentSite()->language);
+            + self::dateTimeVariables($start, $end, self::notificationLocale($booking, $calendar, $audience));
     }
 
     public static function sampleVariables(string $audience, string $bookingStatus = Booking::REQUESTED, ?string $locale = null, bool $rescheduled = false): array
@@ -174,7 +174,7 @@ class BookingNotifications
             $start = (new \DateTimeImmutable($previous['startDate'], $utc))->setTimezone($zone);
             $end = (new \DateTimeImmutable($previous['endDate'], $utc))->setTimezone($zone);
             $variables['previous'] = ['calendarName' => $previousCalendar?->name ?? Calendar::t('Previous resource')]
-                + self::dateTimeVariables($start, $end, \Craft::$app->getSites()->getCurrentSite()->language);
+                + self::dateTimeVariables($start, $end, self::notificationLocale($booking, $calendar, $audience));
         }
         $reasonMessage = 'requester' === $audience ? match ($booking->bookingStatus) {
             Booking::DECLINED => $booking->declineReasonMessage,
@@ -191,6 +191,13 @@ class BookingNotifications
 
             return self::render(self::defaults($audience, $rescheduled), $variables, $reasonMessage);
         }
+    }
+
+    private static function notificationLocale(Booking $booking, CalendarModel $calendar, string $audience): string
+    {
+        $site = 'requester' === $audience ? BookingManagement::customerSite($booking, $calendar) : null;
+
+        return ($site ?? \Craft::$app->getSites()->getCurrentSite())->language;
     }
 
     private static function statusVariables(string $status, string $audience): array

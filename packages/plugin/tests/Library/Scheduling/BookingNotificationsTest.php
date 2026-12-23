@@ -3,12 +3,14 @@
 namespace Solspace\Tests\Unit\Calendar\Library\Scheduling;
 
 use craft\models\FieldLayout;
+use craft\models\Site;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Library\Scheduling\BookingNotifications;
 use Solspace\Calendar\Models\BookingNotificationSettings;
 use Solspace\Calendar\Models\CalendarModel;
+use Solspace\Calendar\Models\CalendarSiteSettingsModel;
 use Solspace\Calendar\Services\CalendarsService;
 use Solspace\Tests\Unit\Calendar\Support\BookingNotificationView;
 use Twig\Environment;
@@ -52,6 +54,11 @@ class BookingNotificationsTest extends TestCase
                     public function getCurrentSite(): object
                     {
                         return (object) ['language' => $this->language];
+                    }
+
+                    public function getSiteById(int $id, bool $withDisabled): ?Site
+                    {
+                        return 2 === $id && !$withDisabled ? new Site(['id' => $id, 'language' => 'fr']) : null;
                     }
                 };
             }
@@ -100,6 +107,23 @@ class BookingNotificationsTest extends TestCase
         self::assertTrue($settings->validate());
         self::assertSame([], $settings->templates['requester']['events']);
         self::assertFalse($settings->shouldSend('requester', ['confirmed']));
+    }
+
+    public function testRequesterDatesUseTheBookingSiteWhileStaffKeepTheirCurrentLocale(): void
+    {
+        $booking = $this->getMockBuilder(Booking::class)->disableOriginalConstructor()->onlyMethods(['getFieldLayout', 'getCpEditUrl'])->getMock();
+        $booking->method('getCpEditUrl')->willReturn(null);
+        $booking->method('getFieldLayout')->willReturn(new FieldLayout());
+        $booking->customerSiteId = 2;
+        $booking->startDate = new \DateTimeImmutable('2026-10-12T14:00:00Z');
+        $booking->endDate = new \DateTimeImmutable('2026-10-12T15:00:00Z');
+        $calendar = new CalendarModel(['type' => 'booking', 'scheduling' => ['timezone' => 'UTC']]);
+        $calendar->setSiteSettings([new CalendarSiteSettingsModel(['siteId' => 2])]);
+
+        self::assertSame('lundi 12 octobre 2026', BookingNotifications::variables($booking, $calendar, 'requester')['formattedDate']);
+        self::assertSame('Monday, October 12, 2026', BookingNotifications::variables($booking, $calendar, 'admin')['formattedDate']);
+        $calendar->setSiteSettings([]);
+        self::assertSame('Monday, October 12, 2026', BookingNotifications::variables($booking, $calendar, 'requester')['formattedDate']);
     }
 
     public function testMalformedNotificationControlsAreRejectedAndCannotEnableImportedRules(): void

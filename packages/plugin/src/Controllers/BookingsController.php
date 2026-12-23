@@ -737,6 +737,7 @@ class BookingsController extends BaseController
         }
         $booking = new Booking();
         $booking->calendarId = $calendar->id;
+        $booking->customerSiteId = \Craft::$app->getSites()->getCurrentSite()->id;
         $booking->startDate = $this->parseStart((string) $request->getRequiredBodyParam('start'));
         $booking->endDate = $booking->startDate->setTimestamp($booking->startDate->getTimestamp() + $settings->duration * 60);
         $booking->bookingStatus = $settings->requireApproval ? Booking::REQUESTED : Booking::CONFIRMED;

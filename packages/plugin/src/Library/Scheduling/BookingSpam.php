@@ -23,7 +23,7 @@ class BookingSpam
             return false;
         }
 
-        $data = array_intersect_key($booking->getRecordData(), array_flip(['calendarId', 'startDate', 'endDate', 'customerName', 'customerEmail', 'notes']));
+        $data = array_intersect_key($booking->getRecordData(), array_flip(['calendarId', 'customerSiteId', 'startDate', 'endDate', 'customerName', 'customerEmail', 'notes']));
         Db::insert(self::TABLE, $data + ['fields' => $fields, 'reason' => $reason->value]);
 
         return true;
@@ -91,6 +91,7 @@ class BookingSpam
 
         $booking = new Booking([
             'calendarId' => (int) $row['calendarId'],
+            'customerSiteId' => isset($row['customerSiteId']) ? (int) $row['customerSiteId'] : null,
             'startDate' => $replacement ?? $originalStart,
             'endDate' => $replacement?->setTimestamp($replacement->getTimestamp() + $duration * 60) ?? $originalEnd,
             'customerName' => $row['customerName'],

@@ -715,7 +715,17 @@ class BookingsService extends Component
             $notification = null !== $previous && ['changed'] === $events ? 'rescheduled' : $booking->bookingStatus;
 
             try {
-                $message = BookingNotifications::renderForBooking($booking, $calendar, $audience, $templates, $previous);
+                $site = 'requester' === $audience ? BookingManagement::customerSite($booking, $calendar) : null;
+                $language = \Craft::$app->language;
+                if ($site) {
+                    \Craft::$app->language = $site->language;
+                }
+
+                try {
+                    $message = BookingNotifications::renderForBooking($booking, $calendar, $audience, $templates, $previous);
+                } finally {
+                    \Craft::$app->language = $language;
+                }
                 $job = new SendBookingNotification([
                     'recipient' => $recipient,
                     'staffNotesExcluded' => true,

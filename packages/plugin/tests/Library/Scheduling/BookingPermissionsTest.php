@@ -46,7 +46,7 @@ class BookingPermissionsTest extends TestCase
         $property->setValue(null, null);
         $this->db = new Connection(['dsn' => 'sqlite::memory:']);
         $this->db->createCommand('CREATE TABLE elements (id INTEGER PRIMARY KEY, title TEXT)')->execute();
-        $this->db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY, calendarId INTEGER, startDate TEXT, endDate TEXT, customerName TEXT, customerEmail TEXT, notes TEXT, bookingStatus TEXT, buffer INTEGER)')->execute();
+        $this->db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY, calendarId INTEGER, customerSiteId INTEGER, startDate TEXT, endDate TEXT, customerName TEXT, customerEmail TEXT, notes TEXT, bookingStatus TEXT, buffer INTEGER)')->execute();
         $this->user = $this->getMockBuilder(User::class)->disableOriginalConstructor()->onlyMethods(['can'])->getMock();
         $this->user->admin = false;
         $this->user->method('can')->willReturnCallback(fn ($permission) => \in_array($permission, $this->grants, true));

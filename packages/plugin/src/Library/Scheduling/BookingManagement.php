@@ -3,6 +3,7 @@
 namespace Solspace\Calendar\Library\Scheduling;
 
 use craft\helpers\UrlHelper;
+use craft\models\Site;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\SchedulingSettings;
@@ -27,12 +28,21 @@ final class BookingManagement
         if (!$booking->id || !$booking->uid || !$booking->customerEmail || !\in_array(true, self::actions($booking, $calendar->getSchedulingSettings()), true)) {
             return null;
         }
-        $siteId = \Craft::$app->getSites()->getCurrentSite()->id;
+        $siteId = self::customerSite($booking, $calendar)?->id ?? \Craft::$app->getSites()->getCurrentSite()->id;
         $data = json_encode([$booking->id, $booking->uid, $booking->customerEmail, $siteId], \JSON_THROW_ON_ERROR);
         $encrypted = \Craft::$app->getSecurity()->encryptByKey($data, info: self::PURPOSE);
         $token = rtrim(strtr(base64_encode($encrypted), '+/', '-_'), '=');
 
         return self::url($calendar, $token, $siteId);
+    }
+
+    public static function customerSite(Booking $booking, CalendarModel $calendar): ?Site
+    {
+        if (null === $booking->customerSiteId || !$calendar->getSiteSettingsForSite($booking->customerSiteId)) {
+            return null;
+        }
+
+        return \Craft::$app->getSites()->getSiteById($booking->customerSiteId, false);
     }
 
     public static function url(CalendarModel $calendar, string $token, int $siteId): string

@@ -25,6 +25,7 @@ class Booking extends Element
     public const CANCELLED = 'cancelled';
 
     public ?int $calendarId = null;
+    public ?int $customerSiteId = null;
     public ?\DateTimeImmutable $startDate = null;
     public ?\DateTimeImmutable $endDate = null;
     public string $customerName = '';
@@ -281,6 +282,7 @@ class Booking extends Element
         return [
             'id' => $this->id,
             'calendarId' => $this->calendarId,
+            'customerSiteId' => $this->customerSiteId,
             'startDate' => Db::prepareDateForDb($this->startDate),
             'endDate' => Db::prepareDateForDb($this->endDate),
             'customerName' => $this->customerName,

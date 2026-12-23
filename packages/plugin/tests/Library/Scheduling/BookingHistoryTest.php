@@ -45,7 +45,7 @@ class BookingHistoryTest extends TestCase
         $this->db = new Connection(['dsn' => 'sqlite::memory:']);
         $this->db->createCommand('CREATE TABLE elements (id INTEGER PRIMARY KEY, dateDeleted TEXT)')->execute();
         $this->db->createCommand('CREATE TABLE calendar_calendars (id INTEGER PRIMARY KEY, type TEXT, scheduling TEXT)')->execute();
-        $this->db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY, calendarId INTEGER, startDate TEXT, endDate TEXT, customerName TEXT, customerEmail TEXT, notes TEXT, bookingStatus TEXT, declineReasonLabel TEXT, declineReasonMessage TEXT, declineReasonIcon TEXT, cancellationReasonLabel TEXT, cancellationReasonMessage TEXT, cancellationReasonIcon TEXT, buffer INTEGER, statusChangedAt TEXT, statusChangedById INTEGER, statusChangedByName TEXT, statusChangeSource TEXT)')->execute();
+        $this->db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY, calendarId INTEGER, customerSiteId INTEGER, startDate TEXT, endDate TEXT, customerName TEXT, customerEmail TEXT, notes TEXT, bookingStatus TEXT, declineReasonLabel TEXT, declineReasonMessage TEXT, declineReasonIcon TEXT, cancellationReasonLabel TEXT, cancellationReasonMessage TEXT, cancellationReasonIcon TEXT, buffer INTEGER, statusChangedAt TEXT, statusChangedById INTEGER, statusChangedByName TEXT, statusChangeSource TEXT)')->execute();
         $settings = (new SchedulingSettings(['timezone' => 'America/Winnipeg']))->toArray();
         $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'booking', 'scheduling' => json_encode($settings)])->execute();
         $this->db->createCommand()->insert('elements', ['id' => 42])->execute();

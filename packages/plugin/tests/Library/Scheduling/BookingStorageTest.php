@@ -86,7 +86,8 @@ class BookingStorageTest extends TestCase
         $this->db->createCommand()->createTable('calendar_events', ['id' => 'integer PRIMARY KEY', 'calendarId' => 'integer'])->execute();
         $this->db->createCommand()->createTable('calendar_calendars', ['id' => 'integer PRIMARY KEY', 'type' => 'string', 'scheduling' => 'text'])->execute();
         $this->db->createCommand()->createTable('calendar_bookings', [
-            'id' => 'integer PRIMARY KEY', 'calendarId' => 'integer', 'startDate' => 'datetime', 'endDate' => 'datetime',
+            'id' => 'integer PRIMARY KEY', 'calendarId' => 'integer',
+            'customerSiteId' => 'integer', 'startDate' => 'datetime', 'endDate' => 'datetime',
             'customerName' => 'string', 'customerEmail' => 'string', 'notes' => 'text', 'bookingStatus' => 'string', 'buffer' => 'integer',
             'declineReasonLabel' => 'text', 'declineReasonMessage' => 'text', 'declineReasonIcon' => 'text',
             'cancellationReasonLabel' => 'text', 'cancellationReasonMessage' => 'text', 'cancellationReasonIcon' => 'text',
