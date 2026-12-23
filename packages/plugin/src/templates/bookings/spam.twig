@@ -124,9 +124,6 @@
                             if (restoreLabel) {
                                 restoreLabel.textContent = footerButton.title;
                                 footerButton.removeAttribute('title');
-                                footerButton.removeAttribute('data-spam-review');
-                                footerButton.removeAttribute('aria-haspopup');
-                                footerButton.classList.replace('request-action-reschedule', 'request-action-confirm');
                                 const picker = slideout.$content[0].querySelector('[data-spam-slot-picker]');
                                 if (picker) {
                                     setupSlotPicker(slideout, picker, action.form.elements.namedItem('start'), footerButton, button.dataset.spamReview);
@@ -233,15 +230,15 @@
             const $dialog = $('<div/>', {class: 'modal fitted', 'aria-labelledby': titleId}).appendTo(Garnish.$bod);
             const $body = $('<div/>', {class: 'body'}).appendTo($dialog);
             const title = button.hasAttribute('data-spam-bulk-discard')
-                ? {{ 'Discard selected spam requests?'|t('calendar')|json_encode|raw }}
-                : {{ 'Discard spam request?'|t('calendar')|json_encode|raw }};
+                ? {{ 'Delete selected spam requests?'|t('calendar')|json_encode|raw }}
+                : {{ 'Delete spam request?'|t('calendar')|json_encode|raw }};
             $('<h2/>', {id: titleId, text: title}).appendTo($body);
             $('<p/>', {text: button.hasAttribute('data-spam-bulk-discard')
                 ? {{ 'This permanently deletes the selected requests.'|t('calendar')|json_encode|raw }}
                 : {{ 'This permanently deletes the request.'|t('calendar')|json_encode|raw }}}).appendTo($body);
             const $buttons = $('<div/>', {class: 'buttons right'}).appendTo($('<div/>', {class: 'footer'}).appendTo($dialog));
             const $cancel = $('<button/>', {type: 'button', class: 'btn', text: Craft.t('app', 'Cancel')}).appendTo($buttons);
-            const $confirm = $('<button/>', {type: 'button', class: 'btn booking-decline-btn', text: Craft.t('app', 'Discard')}).appendTo($buttons);
+            const $confirm = $('<button/>', {type: 'button', class: 'btn booking-decline-btn', text: Craft.t('app', 'Delete')}).appendTo($buttons);
             const modal = new Garnish.Modal($dialog, {
                 triggerElement: button,
                 onFadeIn: () => $cancel.trigger('focus'),

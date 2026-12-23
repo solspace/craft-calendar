@@ -1,0 +1,14 @@
+.modal.fitted.booking-confirmation-modal { width:440px; max-width:calc(100vw - 40px); }
+.booking-confirmation-layout { display:flex; flex-direction:column; block-size:100%; }
+.booking-confirmation-layout > :is(.header, .footer) { flex:none; }
+.booking-confirmation-layout > .header h2 { margin:0; }
+.booking-confirmation-layout > .body { display:flex; flex-direction:column; gap:12px; padding:16px 24px; min-block-size:0; overflow-y:auto; }
+.booking-confirmation-layout > .body > * { flex:none; }
+.booking-confirmation-layout .body p { margin:0; overflow-wrap:anywhere; }
+.booking-confirmation-layout .request-decline-reason { margin:0; }
+.request-decline-reason .select { width:100%; }
+.request-decline-reason .selectize-control.single > .selectize-input { display:flex; align-items:center; }
+.request-decline-reason-dropdown .selectize-dropdown-content { max-height:min(240px,45vh); }
+.request-decline-reason-choice { display:flex; align-items:center; gap:8px; }
+.request-decline-reason-icon { display:grid; place-items:center; flex:0 0 14px; }
+.request-decline-reason-icon svg { display:block; width:14px; height:14px; fill:currentColor; }

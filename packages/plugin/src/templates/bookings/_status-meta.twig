@@ -3,7 +3,7 @@
     {% set localTimestamp = date(booking.statusChangedAt, displayTimezone) %}
     {% set changedDate = localTimestamp.format('Y-m-d') %}
     {% set changedTime = localTimestamp.format('g:i a') %}
-    <p class="light booking-status-meta" title="{{ booking.statusChangedAt|datetime('full') }}">
+    <p class="booking-status-meta" title="{{ booking.statusChangedAt|datetime('full') }}">
         {% if booking.statusChangeSource == 'user' %}
             {% set actor = booking.statusChangedById ? craft.users.id(booking.statusChangedById).status(null).one() : null %}
             {% set actorUrl = actor ? actor.cpEditUrl : null %}
@@ -22,5 +22,5 @@
         {% endif %}
     </p>
 {% elseif booking.id %}
-    <p class="light booking-status-meta">{{ 'No status change details were recorded for this booking.'|t('calendar') }}</p>
+    <p class="booking-status-meta">{{ 'No status change details were recorded for this booking.'|t('calendar') }}</p>
 {% endif %}

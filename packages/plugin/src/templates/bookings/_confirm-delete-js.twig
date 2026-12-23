@@ -1,45 +1,112 @@
-function confirmBookingDeletion(customer, triggerElement, count = null) {
+function confirmBookingDeletion(bookings, triggerElement, customer = null) {
     return new Promise(resolve => {
-        let confirmed = false;
+        let trashOptions = null;
+        const count = bookings.length;
+        const single = customer !== null;
+        const status = single ? bookings[0].status : null;
         const id = 'booking-delete-' + Craft.randomString(10);
         const $container = $('<div/>', {
-            class: 'modal fitted booking-delete-modal',
+            class: 'modal fitted booking-delete-modal booking-confirmation-modal',
             'aria-labelledby': id + '-title',
-            'aria-describedby': id + '-message ' + id + '-note',
-        }).appendTo(Garnish.$bod);
-        const $body = $('<div/>', {class: 'body'}).appendTo($container);
+        }).hide();
+        const $layout = $('<div/>', {class: 'booking-confirmation-layout'}).appendTo($container);
+        const $header = $('<div/>', {class: 'header'}).appendTo($layout);
         $('<h2/>', {
             id: id + '-title',
-            text: Craft.t('calendar', 'Move to Trash'),
-        }).appendTo($body);
-        $('<p/>', {
-            id: id + '-message',
-            text: count === null
-                ? Craft.t('calendar', 'Move the booking for {customer} to Trash?', {customer})
+            text: single
+                ? (status === 'requested' ? {{ 'Move request to Trash?'|t('calendar')|json_encode|raw }} : {{ 'Move booking to Trash?'|t('calendar')|json_encode|raw }})
                 : Craft.t('calendar', '{count, plural, =1{Move 1 selected booking to Trash?} other{Move # selected bookings to Trash?}}', {count}),
-        }).appendTo($body);
-        $('<p/>', {
-            id: id + '-note',
-            class: 'light booking-delete-note',
-            text: Craft.t('calendar', 'This will release the reserved time. You can restore the booking from Trash.'),
-        }).appendTo($body);
+        }).appendTo($header);
+        const $body = $('<div/>', {class: 'body'}).appendTo($layout);
+        if (single) {
+            const message = {
+                confirmed: {{ 'The booking for {customer} will be cancelled and its time slot released.'|json_encode|raw }},
+                requested: {{ 'The request from {customer} will be declined.'|json_encode|raw }},
+            }[status] ?? {{ 'The booking for {customer} can be restored from Trash.'|json_encode|raw }};
+            const $message = $('<p/>', {id: id + '-message'}).appendTo($body);
+            appendBookingConfirmationMessage($message, Craft.t('calendar', message, {customer: bookingCustomerToken}), customer);
+        }
+        const decisions = [
+            {
+                status: 'confirmed',
+                target: 'cancelled',
+                note: {{ '{count, plural, one{# confirmed booking will be cancelled and its time slot released.} other{# confirmed bookings will be cancelled and their time slots released.}}'|json_encode|raw }},
+                reason: {{ 'Cancellation reason'|t('calendar')|json_encode|raw }},
+                email: {{ '{count, plural, one{Send a cancellation email to the requester} other{Send # cancellation emails to requesters}}'|json_encode|raw }},
+            },
+            {
+                status: 'requested',
+                target: 'declined',
+                note: {{ '{count, plural, one{# request will be declined.} other{# requests will be declined.}}'|json_encode|raw }},
+                reason: {{ 'Decline reason'|t('calendar')|json_encode|raw }},
+                email: {{ '{count, plural, one{Send a decline email to the requester} other{Send # decline emails to requesters}}'|json_encode|raw }},
+            },
+        ].flatMap((decision) => {
+            const rows = bookings.filter(booking => booking.status === decision.status);
+            if (!rows.length) return [];
+
+            const resources = new Set(rows.map(booking => booking.resource));
+            const resource = resources.size === 1 ? rows[0].resource : {{ 'Requested resource'|t('calendar')|json_encode|raw }};
+            const optionId = id + '-' + decision.target;
+            const $group = $('<div/>', {class: 'booking-trash-decision'}).appendTo($body);
+            if (!single) {
+                $('<p/>', {id: optionId + '-message', text: Craft.t('calendar', decision.note, {count: rows.length})}).appendTo($group);
+            }
+            const reason = addBookingReasonField($group, optionId, decision.target, resource, single ? undefined : decision.reason);
+            const eligible = rows.filter(booking => booking.canEmail).length;
+            let email = null;
+            if (eligible) {
+                const $field = $('<div/>', {class: 'booking-trash-email'}).appendTo($group);
+                email = $('<input/>', {type: 'checkbox', class: 'checkbox', id: optionId + '-email'}).appendTo($field);
+                $('<label/>', {
+                    for: optionId + '-email', text: Craft.t('calendar', decision.email, {count: eligible}),
+                }).appendTo($field);
+            }
+            if (!$group.children().length) $group.remove();
+            return [{status: decision.status, reason, email}];
+        });
+        if (decisions.length || !single) {
+            const note = {
+                confirmed: {{ 'It will stay cancelled if restored.'|t('calendar')|json_encode|raw }},
+                requested: {{ 'It will stay declined if restored.'|t('calendar')|json_encode|raw }},
+            }[status] ?? (decisions.length
+                ? {{ 'Restored bookings keep their new status.'|t('calendar')|json_encode|raw }}
+                : {{ 'You can restore bookings from Trash.'|t('calendar')|json_encode|raw }});
+            $('<p/>', {id: id + '-note', class: 'instructions light', text: note}).appendTo($body);
+        }
+        $container.attr('aria-describedby', $body.find('p[id]').get().map(p => p.id).join(' '));
         const $buttons = $('<div/>', {class: 'buttons right'})
-            .appendTo($('<div/>', {class: 'footer'}).appendTo($container));
+            .appendTo($('<div/>', {class: 'footer'}).appendTo($layout));
         const $cancel = $('<button/>', {
             type: 'button', class: 'btn', text: Craft.t('app', 'Cancel'),
         }).appendTo($buttons);
         const $confirm = $('<button/>', {
-            type: 'button', class: 'btn submit', text: Craft.t('calendar', 'Move to Trash'),
+            type: 'button', class: 'btn caution', text: Craft.t('calendar', 'Move to Trash'),
         }).appendTo($buttons);
-        const modal = new Garnish.Modal($container, {
+        const modal = new Garnish.Modal($container.appendTo(Garnish.$bod), {
             triggerElement,
             onFadeIn: () => $cancel.trigger('focus'),
-            onHide: () => resolve(confirmed),
-            onFadeOut: () => modal.destroy(),
+            onHide: () => resolve(trashOptions),
+            onFadeOut: () => {
+                decisions.forEach(({reason}) => reason?.[0].selectize?.destroy());
+                modal.destroy();
+            },
         });
+        decisions.forEach(({email}) => email?.on('change', () => {
+            $confirm.text(decisions.some(option => option.email?.prop('checked'))
+                ? {{ 'Move to Trash & send email'|t('calendar')|json_encode|raw }}
+                : {{ 'Move to Trash'|t('calendar')|json_encode|raw }});
+        }));
         $cancel.on('click', () => modal.hide());
         $confirm.on('click', () => {
-            confirmed = true;
+            trashOptions = Object.fromEntries(bookings.map(booking => {
+                const decision = decisions.find(option => option.status === booking.status);
+                return [booking.id, {
+                    status: booking.status,
+                    reason: decision?.reason?.val() ?? '',
+                    sendEmail: booking.canEmail && !!decision?.email?.prop('checked'),
+                }];
+            }));
             modal.hide();
         });
     });

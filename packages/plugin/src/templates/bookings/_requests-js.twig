@@ -10,6 +10,7 @@ const requestCheckboxes = () => [...results.querySelectorAll('[data-request-sele
 const selectedCheckboxes = () => requestCheckboxes().filter(checkbox => selectedRequests.has(checkbox.value));
 
 let pending = null, debounce = null, generation = 0, saving = false, historyToken = null, historyCustomer = '', historyStatus = null, queuedUrl = null;
+let historyBatchTokens = [];
 function updateSelection() {
     const checkboxes = requestCheckboxes();
     const count = selectedCheckboxes().length;
@@ -121,16 +122,31 @@ function moderationMessage(status) {
     };
     return Craft.t('calendar', messages[status], {customer: historyCustomer});
 }
-function updateHistoryMessage(status) {
+function updateHistoryMessage(status, skippedCount = 0) {
     historyBar.dataset.status = status;
     historyBar.querySelector('[data-icon]').dataset.icon = status === 'confirmed' ? 'check' : 'info';
-    historyBar.querySelector('[data-request-history-message]').textContent = moderationMessage(status);
+    let message;
+    if (historyBatchTokens.length) {
+        const restored = status === 'requested';
+        message = Craft.t('calendar', restored
+            ? {{ '{count, plural, one{1 request restored to Requested.} other{# requests restored to Requested.}}'|json_encode|raw }}
+            : {{ '{count, plural, =0{No requests declined.} =1{1 request declined.} other{# requests declined.}}'|json_encode|raw }}, {count: historyBatchTokens.length});
+        if (skippedCount) {
+            message += ' ' + Craft.t('calendar', restored
+                ? {{ '{count, plural, one{1 request could not be restored.} other{# requests could not be restored.}}'|json_encode|raw }}
+                : {{ '{count, plural, one{1 request could not be declined again.} other{# requests could not be declined again.}}'|json_encode|raw }}, {count: skippedCount});
+        }
+    } else {
+        message = moderationMessage(status);
+    }
+    historyBar.querySelector('[data-request-history-message]').textContent = message;
 }
-function remembered(token, customer, status) {
+function remembered(token, customer, status, batchTokens = []) {
     historyToken = token;
+    historyBatchTokens = batchTokens;
     historyCustomer = customer;
     historyStatus = status;
-    historyBar.classList.toggle('hidden', typeof token !== 'string');
+    historyBar.classList.toggle('hidden', typeof token !== 'string' && !batchTokens.length);
     updateHistoryMessage(status);
     historyBar.querySelector('[data-request-undo]').classList.remove('hidden');
     historyBar.querySelector('[data-request-redo]').classList.add('hidden');
@@ -145,38 +161,11 @@ results.addEventListener('change', event => {
     });
     updateSelection();
 });
-function confirmSelectedDecline(triggerElement, count) {
-    return new Promise(resolve => {
-        let confirmed = false;
-        const id = 'request-decline-' + Craft.randomString(10);
-        const $container = $('<div/>', {
-            class: 'modal fitted request-decline-modal',
-            'aria-labelledby': id + '-title',
-            'aria-describedby': id + '-message',
-        }).appendTo(Garnish.$bod);
-        const $body = $('<div/>', {class: 'body'}).appendTo($container);
-        $('<h2/>', {id: id + '-title', text: Craft.t('calendar', 'Decline selected')}).appendTo($body);
-        $('<p/>', {
-            id: id + '-message',
-            text: Craft.t('calendar', {{ '{count, plural, =1{Decline 1 selected request?} other{Decline # selected requests?}}'|json_encode|raw }}, {count}),
-        }).appendTo($body);
-        const $buttons = $('<div/>', {class: 'buttons right'})
-            .appendTo($('<div/>', {class: 'footer'}).appendTo($container));
-        const $cancel = $('<button/>', {type: 'button', class: 'btn', text: Craft.t('app', 'Cancel')}).appendTo($buttons);
-        const $decline = $('<button/>', {type: 'button', class: 'btn submit', text: Craft.t('calendar', 'Decline selected')}).appendTo($buttons);
-        const modal = new Garnish.Modal($container, {
-            triggerElement,
-            onFadeIn: () => $cancel.trigger('focus'),
-            onHide: () => resolve(confirmed),
-            onFadeOut: () => modal.destroy(),
-        });
-        $cancel.on('click', () => modal.hide());
-        $decline.on('click', () => { confirmed = true; modal.hide(); });
-    });
-}
+{% include 'calendar/bookings/_confirm-booking-decision-js' %}
 async function moderateSelected(button) {
     if (saving || pending) return;
-    const requests = selectedCheckboxes().map(checkbox => selectedRequests.get(checkbox.value));
+    const selection = selectedCheckboxes();
+    const requests = selection.map(checkbox => selectedRequests.get(checkbox.value));
     if (!requests.length) return;
     const status = button.dataset.requestBulkStatus;
     saving = true;
@@ -185,12 +174,21 @@ async function moderateSelected(button) {
     updateSelection();
     let submitted = false;
     try {
-        if (status === 'declined' && !await confirmSelectedDecline(button, requests.length)) return;
+        let declineReason;
+        if (status === 'declined') {
+            const rows = selection.map(checkbox => checkbox.closest('[data-request-id]'));
+            const emailCount = rows.filter(row => row.hasAttribute('data-requester-decline-email')).length;
+            const resources = new Set(rows.map(row => row.dataset.requestResource));
+            const resourceName = resources.size === 1 ? rows[0].dataset.requestResource : {{ 'Requested resource'|t('calendar')|json_encode|raw }};
+            const customer = rows.length === 1 ? rows[0].querySelector('.request-customer').textContent.trim() : null;
+            declineReason = await confirmBookingDecision(button, requests.length, emailCount, resourceName, {customer});
+            if (declineReason === null) return;
+        }
         submitted = true;
         bulkSummary.textContent = '';
         bulkSummary.classList.remove('has-skips');
         const {data} = await Craft.sendActionRequest('POST', 'calendar/bookings/moderate-selected-requests', {
-            data: {bookingStatus: status, requests},
+            data: {bookingStatus: status, requests, declineReason},
         });
         for (const id of data.completedIds) {
             selectedRequests.delete(String(id));
@@ -205,7 +203,12 @@ async function moderateSelected(button) {
             ? {{ '{count, plural, =0{No requests confirmed.} =1{1 request confirmed.} other{# requests confirmed.}}'|json_encode|raw }}
             : {{ '{count, plural, =0{No requests declined.} =1{1 request declined.} other{# requests declined.}}'|json_encode|raw }};
         const attention = {{ '{count, plural, =1{1 request needs attention.} other{# requests need attention.}}'|json_encode|raw }};
-        bulkSummary.textContent = [Craft.t('calendar', message, {count}), skipped ? Craft.t('calendar', attention, {count: skipped}) : ''].filter(Boolean).join(' ');
+        const historyTokens = data.historyTokens ?? [];
+        if (historyTokens.length) remembered(null, '', status, historyTokens);
+        bulkSummary.textContent = [
+            historyTokens.length ? '' : Craft.t('calendar', message, {count}),
+            skipped ? Craft.t('calendar', attention, {count: skipped}) : '',
+        ].filter(Boolean).join(' ');
         bulkSummary.classList.toggle('has-skips', skipped > 0);
         const availability = form.elements.namedItem('availability').selectize;
         if (skipped && !queuedUrl && availability.getValue() === 'available') {
@@ -249,6 +252,7 @@ results.addEventListener('click', async event => {
     if (button.hasAttribute('data-request-review')) {
         new Craft.CpScreenSlideout('calendar/bookings/review-request', {
             params: {bookingId: row.dataset.requestId},
+            triggerElement: button,
             onSubmit: ev => {
                 selectedRequests.delete(row.dataset.requestId);
                 bulkIssues.delete(row.dataset.requestId);
@@ -258,12 +262,20 @@ results.addEventListener('click', async event => {
         });
         return;
     }
+    const status = button.dataset.requestStatus;
     saving = true;
     clearTimeout(debounce);
     results.setAttribute('aria-busy', 'true');
+    let submitted = false;
     try {
+        let declineReason;
+        if (status === 'declined') {
+            declineReason = await confirmBookingDecision(button, null, Number(row.hasAttribute('data-requester-decline-email')), row.dataset.requestResource, {customer});
+            if (declineReason === null) return;
+        }
+        submitted = true;
         const response = await Craft.sendActionRequest('POST', 'calendar/bookings/moderate-request', {data: {
-            ...requestData(row), bookingStatus: button.dataset.requestStatus,
+            ...requestData(row), bookingStatus: status, declineReason,
         }});
         if (!response.data.success) throw new Error(response.data.message);
         selectedRequests.delete(row.dataset.requestId);
@@ -271,20 +283,33 @@ results.addEventListener('click', async event => {
         remembered(response.data.historyToken, customer, response.data.bookingStatus);
         Craft.cp.displayNotice(moderationMessage(response.data.bookingStatus));
     } catch (error) { Craft.cp.displayError(error.response?.data?.message || error.message || Craft.t('calendar', 'Could not save booking status.')); }
-    finally { saving = false; results.removeAttribute('aria-busy'); await reload(queuedUrl || new URL(window.location.href)); queuedUrl = null; }
+    finally {
+        const url = queuedUrl || (submitted ? new URL(window.location.href) : null);
+        saving = false;
+        queuedUrl = null;
+        if (url) await reload(url);
+        else results.removeAttribute('aria-busy');
+    }
 });
 historyBar.addEventListener('click', async event => {
     const button = event.target.closest('[data-request-undo], [data-request-redo]');
-    if (!button || !historyToken || saving) return;
+    if (!button || (!historyToken && !historyBatchTokens.length) || saving) return;
     saving = true;
     const direction = button.hasAttribute('data-request-undo') ? 'undo' : 'redo';
     historyBar.querySelectorAll('button').forEach(item => item.disabled = true);
     try {
-        const response = await Craft.sendActionRequest('POST', 'calendar/bookings/history', {data: {token: historyToken, direction}});
+        const batch = historyBatchTokens.length > 0;
+        const data = batch ? {tokens: historyBatchTokens, direction} : {token: historyToken, direction};
+        const response = await Craft.sendActionRequest('POST', 'calendar/bookings/history', {data});
         if (!response.data.success) throw new Error(response.data.message);
+        if (batch) {
+            const {completedTokens, skipped} = response.data;
+            if (!completedTokens.length) throw new Error(skipped[0]);
+            historyBatchTokens = completedTokens;
+        }
         historyBar.querySelector('[data-request-undo]').classList.toggle('hidden', direction === 'undo');
         historyBar.querySelector('[data-request-redo]').classList.toggle('hidden', direction === 'redo');
-        updateHistoryMessage(direction === 'undo' ? 'requested' : historyStatus);
+        updateHistoryMessage(direction === 'undo' ? 'requested' : historyStatus, response.data.skipped?.length ?? 0);
     } catch (error) { Craft.cp.displayError(error.response?.data?.message || error.message || Craft.t('calendar', 'Could not save booking status.')); }
     finally { saving = false; historyBar.querySelectorAll('button').forEach(item => item.disabled = false); await reload(queuedUrl || new URL(window.location.href)); queuedUrl = null; }
 });

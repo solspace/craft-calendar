@@ -4,8 +4,9 @@
     background:var(--bg-error,color-mix(in srgb,var(--booking-decline-color) 6%,var(--pane-bg,#fff)));
     box-shadow:inset 0 0 0 1px var(--border-error,color-mix(in srgb,var(--booking-decline-color) 35%,transparent));
 }
-.btn.booking-decline-btn:hover:not(:disabled) {
-    color:var(--booking-decline-color);
-    background:color-mix(in srgb,var(--booking-decline-color) 14%,var(--pane-bg,#fff));
+.btn:is(.booking-decline-btn, .caution.booking-decline-confirm-btn):hover:not(:disabled) {
+    color:light-dark(#9f1820,#ffaaa5);
+    background-color:light-dark(#ffc6c8,rgb(248 81 73 / 25%)) !important;
+    box-shadow:inset 0 0 0 1px light-dark(#eb797e,rgb(248 81 73 / 65%));
 }
 .btn.booking-decline-btn:focus-visible { outline:2px solid var(--focus-ring-color,var(--link-color)); outline-offset:2px; }

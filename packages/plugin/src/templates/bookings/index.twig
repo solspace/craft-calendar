@@ -35,9 +35,11 @@
 {% endblock %}
 
 {% css %}
-{% include 'calendar/bookings/_status-colors-css' %}
 {% include 'calendar/bookings/_confirm-delete-css' %}
+{% include 'calendar/bookings/_decline-button-css' %}
+{% include 'calendar/bookings/_booking-decision-css' %}
 {% include 'calendar/bookings/_calendar-picker-css' %}
+{% include 'calendar/bookings/_status-colors-css' %}
 .booking-filters { display:flex; align-items:center; flex-wrap:wrap; gap:10px; width:100%; margin:0; }
 .booking-new-button { margin-inline-start:auto; flex-shrink:0; white-space:nowrap; }
 .booking-filters > .select.selectize { width:180px; flex-shrink:0; }
@@ -66,20 +68,42 @@
 .booking-timestamp { min-width:135px; white-space:nowrap; }
 .booking-timestamp-time { display:block; }
 .booking-actions-cell { width:44px; white-space:nowrap; }
+.booking-actions-cell > .btn { display:block; }
 .booking-list-pane { background:var(--pane-bg,var(--white,#fff)); box-shadow:var(--pane-shadow); border-radius:var(--radius-lg,5px); overflow:hidden; }
 .booking-table .sel .booking-status-control .selectize-input { --text-color:var(--gray-900); --ui-control-color:var(--gray-600); color:var(--gray-900); }
 .booking-table .sel .booking-actions-cell .btn { --text-color:var(--gray-900); --icon-color:var(--gray-600) !important; }
-.booking-bulk-actions { display:flex; justify-content:center; gap:8px; }
+.booking-bulk-actions { display:flex; align-items:center; gap:8px; }
+.booking-bulk-actions > .btn.menubtn {
+    height:28px;
+    min-height:28px;
+    gap:6px;
+    padding-inline:8px;
+    font-size:12px;
+}
+.booking-bulk-actions > .btn.menubtn::after { margin-inline-start:0; }
+.booking-bulk-actions > .btn[data-icon]::before { font-size:12px; }
 .booking-bulk-actions.hidden { display:none; }
 .booking-trash-note { margin-bottom:16px; }
-.booking-status-cell { width:180px; }
+.booking-status-cell { width:148px; }
 .booking-status-control { display:flex; align-items:center; gap:8px; }
-.booking-status-control > .select.selectize { flex:1; width:160px; min-width:0; }
+.booking-status-control > .select.selectize { display:flex; align-items:center; width:128px; min-width:0; }
 .booking-status-control .select select { width:100%; }
+.booking-status-control .selectize-control.single > .selectize-input {
+    display:flex;
+    align-items:center;
+    box-sizing:border-box;
+    min-height:28px;
+    padding-block:4px;
+    font-size:13px;
+    line-height:18px;
+}
 .booking-status-control .spinner { flex-shrink:0; }
 .booking-table .booking-empty { padding-block:32px; text-align:center; }
-.booking-filters .selectize-input .item > .flex, .booking-status-control .selectize-input .item > .flex, .booking-picker-dropdown .option > .flex { gap:8px; }
-.booking-filters .selectize-input .status, .booking-status-control .selectize-input .status, .booking-picker-dropdown .status { width:12px; height:12px; margin:0; }
+.booking-filters .selectize-input .item > .flex, .booking-picker-dropdown .option > .flex { gap:8px; }
+.booking-filters .selectize-input .status, .booking-picker-dropdown .status { width:12px; height:12px; margin:0; }
+.booking-status-control .selectize-input .item > .flex, .booking-row-status-dropdown .option > .flex { gap:6px; }
+.booking-status-cell .status, .booking-row-status-dropdown .status { width:8px; height:8px; flex:0 0 8px; margin:0; }
+:root body .selectize-dropdown.booking-row-status-dropdown .option { padding-block:7px; font-size:13px; line-height:18px; }
 .booking-filters .selectize-input .color.small, .booking-picker-dropdown .color.small { width:12px; height:12px; flex:0 0 12px; margin:0; }
 {% include 'calendar/bookings/_request-warning-css' %}
 {% endcss %}

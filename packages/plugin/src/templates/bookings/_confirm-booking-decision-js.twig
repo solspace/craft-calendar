@@ -1,0 +1,125 @@
+{% set bookingDecision = bookingDecision ?? false %}
+{% set editorDecision = editorDecision ?? false %}
+const bookingDecisionReasons = {{ {
+    declined: declineReasonOptions,
+    cancelled: cancellationReasonOptions ?? [],
+}|map(reasons => reasons|map(preset => {
+    label: preset.label,
+    icon: preset.icon ? iconSvg(preset.icon) ~ '' : '',
+    message: editorDecision ? preset.message : '',
+}))|json_encode(constant('JSON_HEX_TAG'))|raw }};
+function addBookingReasonField($body, id, status, resourceName, label = {{ 'Reason'|t('calendar')|json_encode|raw }}) {
+    const reasons = bookingDecisionReasons[status];
+    const noReason = {{ 'No reason selected'|t('calendar')|json_encode|raw }};
+    if (!Object.keys(reasons).length) return null;
+    const $field = $('<div/>', {class: 'field request-decline-reason'}).appendTo($body);
+    const $heading = $('<div/>', {class: 'heading'}).appendTo($field);
+    const $label = $('<label/>', {id: id + '-reason-label', text: label}).appendTo($heading);
+    const reasonSelect = $('<select/>', {id: id + '-reason'}).hide().appendTo($('<div/>', {class: 'select selectize'}).appendTo($field));
+    $('<option/>', {value: '', text: noReason}).appendTo(reasonSelect);
+    for (const [key, preset] of Object.entries(reasons)) {
+        $('<option/>', {value: key, text: preset.label.replaceAll('{resource}', () => resourceName)}).appendTo(reasonSelect);
+    }
+    const renderReason = (item, escape) => {
+        const icon = reasons[item.value]?.icon;
+        const graphic = icon ? `<span class="request-decline-reason-icon" aria-hidden="true">${icon}</span>` : '';
+        return `<span class="request-decline-reason-choice">${graphic}<span>${escape(item.text)}</span></span>`;
+    };
+    reasonSelect.selectize({
+        dropdownParent: 'body',
+        dropdownClass: 'selectize-dropdown calendar-choice-dropdown request-decline-reason-dropdown',
+        plugins: ['auto_position', 'selectize-plugin-a11y', 'select_on_focus'],
+        searchField: ['text'],
+        allowEmptyOption: true,
+        selectOnTab: false,
+        placeholder: noReason,
+        render: {
+            option: (item, escape) => `<div class="option" role="option">${renderReason(item, escape)}</div>`,
+            item: (item, escape) => `<div class="item">${renderReason(item, escape)}</div>`,
+        },
+    });
+    const $input = reasonSelect[0].selectize.$control_input;
+    $label.attr('for', $input.attr('id'));
+    $input.addClass('prevent-autofocus').attr('aria-labelledby', $label.attr('id'));
+    return reasonSelect;
+}
+const bookingCustomerToken = '{customer}';
+function appendBookingConfirmationMessage($message, message, customer) {
+    if (!customer) {
+        $message.text(message);
+        return;
+    }
+    message.split(bookingCustomerToken).forEach((part, index) => {
+        if (index) $('<strong/>', {text: customer}).appendTo($message);
+        $message.append(document.createTextNode(part));
+    });
+}
+
+function confirmBookingDecision(triggerElement, count, emailCount, resourceName, {status = 'declined', confirmedFocus = null, customer = null} = {}) {
+    return new Promise(resolve => {
+        const cancellation = status === 'cancelled';
+        let reason = null;
+        const id = 'request-decline-' + Craft.randomString(10);
+        const title = count === null
+            ? (cancellation ? {{ 'Cancel booking?'|t('calendar')|json_encode|raw }} : {{ (bookingDecision ? 'Decline booking?' : 'Decline request?')|t('calendar')|json_encode|raw }})
+            : Craft.t('calendar', cancellation
+                ? {{ '{count, plural, one{Cancel # selected booking?} other{Cancel # selected bookings?}}'|json_encode|raw }}
+                : {{ (bookingDecision ? '{count, plural, one{Decline # selected booking?} other{Decline # selected bookings?}}' : '{count, plural, =1{Decline 1 selected request?} other{Decline # selected requests?}}')|json_encode|raw }}, {count});
+        const $container = $('<div/>', {
+            class: 'modal fitted request-decline-modal booking-confirmation-modal',
+            'aria-labelledby': id + '-title',
+            'aria-describedby': emailCount ? id + '-message ' + id + '-email' : id + '-message',
+        }).hide();
+        const $layout = $('<div/>', {class: 'booking-confirmation-layout'}).appendTo($container);
+        const $header = $('<div/>', {class: 'header'}).appendTo($layout);
+        $('<h2/>', {id: id + '-title', text: title}).appendTo($header);
+        const $body = $('<div/>', {class: 'body'}).appendTo($layout);
+        const message = customer
+            ? (cancellation
+                ? {{ (editorDecision ? 'Save to cancel the booking for {customer} and release its time. Find it under Cancelled in {bookings}.' : 'The booking for {customer} will be cancelled and its time released. Find it under Cancelled in {bookings}.')|json_encode|raw }}
+                : {{ (editorDecision ? 'Save to decline the booking for {customer}. Find it under Declined in {bookings}.' : (bookingDecision ? 'The booking for {customer} will be declined. Find it under Declined in {bookings}.' : 'The request from {customer} will leave the Requests queue. Find it under Declined in {bookings}.'))|json_encode|raw }})
+            : (cancellation
+                ? {{ (editorDecision ? 'Save this booking to cancel it and release its time. You can find it in {bookings} by filtering for Cancelled.' : 'Cancelled bookings release their time. You can find them in {bookings} by filtering for Cancelled.')|json_encode|raw }}
+                : {{ (editorDecision ? 'Save this booking to decline it and release its time. You can find it in {bookings} by filtering for Declined.' : (bookingDecision ? 'Declined bookings release their time. You can find them in {bookings} by filtering for Declined.' : 'Declined requests leave the Requests queue. You can find them in {bookings} by filtering for Declined.'))|json_encode|raw }});
+        appendBookingConfirmationMessage($('<p/>', {id: id + '-message'}).appendTo($body), Craft.t('calendar', message, {
+            bookings: {{ craft.calendar.bookingLabel|json_encode(constant('JSON_HEX_TAG'))|raw }},
+            customer: bookingCustomerToken,
+        }), customer);
+        const reasonSelect = addBookingReasonField($body, id, status, resourceName);
+        if (emailCount) {
+            const notice = count === null
+                ? (cancellation
+                    ? {{ (editorDecision ? 'The requester will receive a cancellation email when you save.' : 'The requester will receive a cancellation email.')|t('calendar')|json_encode|raw }}
+                    : {{ (editorDecision ? 'The requester will receive a decline email when you save.' : 'The requester will receive a decline email.')|t('calendar')|json_encode|raw }})
+                : Craft.t('calendar', cancellation
+                    ? {{ '{count, plural, one{A cancellation email will be sent.} other{# cancellation emails will be sent.}}'|json_encode|raw }}
+                    : {{ '{count, plural, one{A decline email will be sent.} other{# decline emails will be sent.}}'|json_encode|raw }}, {count: emailCount});
+            $('<p/>', {id: id + '-email', class: 'instructions light', text: notice}).appendTo($body);
+        }
+        const $buttons = $('<div/>', {class: 'buttons right'})
+            .appendTo($('<div/>', {class: 'footer'}).appendTo($layout));
+        const $cancel = $('<button/>', {type: 'button', class: 'btn', text: cancellation ? {{ 'Go back'|t('calendar')|json_encode|raw }} : {{ 'Cancel'|t('app')|json_encode|raw }}}).appendTo($buttons);
+        {% if editorDecision %}
+        const decisionLabel = {{ 'Continue'|t('app')|json_encode|raw }};
+        {% else %}
+        let decisionLabel = cancellation ? {{ 'Confirm cancellation'|t('calendar')|json_encode|raw }} : {{ 'Decline'|t('calendar')|json_encode|raw }};
+        if (emailCount) {
+            decisionLabel = Craft.t('calendar', cancellation
+                ? {{ '{count, plural, one{Cancel & send email} other{Cancel & send emails}}'|json_encode|raw }}
+                : {{ '{count, plural, one{Decline & send email} other{Decline & send emails}}'|json_encode|raw }}, {count: emailCount});
+        }
+        {% endif %}
+        const $confirm = $('<button/>', {type: 'button', class: cancellation ? 'btn caution' : 'btn caution booking-decline-confirm-btn', text: decisionLabel}).appendTo($buttons);
+        const modal = new Garnish.Modal($container.appendTo(Garnish.$bod), {
+            triggerElement: () => reason !== null && confirmedFocus ? confirmedFocus : triggerElement,
+            onFadeIn: () => $cancel.trigger('focus'),
+            onHide: () => resolve(reason),
+            onFadeOut: () => {
+                reasonSelect?.[0].selectize?.destroy();
+                modal.destroy();
+            },
+        });
+        $cancel.on('click', () => modal.hide());
+        $confirm.on('click', () => { reason = reasonSelect?.val() ?? ''; modal.hide(); });
+    });
+}

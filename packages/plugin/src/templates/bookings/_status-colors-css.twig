@@ -1,4 +1,52 @@
-:is(.booking-status-card, .status.booking-requested) {
-    --booking-requested-accent:light-dark(#937800,var(--yellow-300,#fde047));
+:is(.booking-status-card, .booking-status-control, .booking-block.requested, .booking-schedule-tooltip.requested, .status.booking-requested, .request-review-status--requested) {
+    --booking-requested-accent:light-dark(#c59300,var(--yellow-300,#fde047));
 }
 .status.booking-requested { background-color:var(--booking-requested-accent); }
+
+:is(.booking-status-control, .booking-status-picker) > .select.selectize > .selectize-control.single > .selectize-input,
+.request-review-status--requested {
+    --light-status-tint:9%;
+    --dark-status-tint:22%;
+    --status-overlay:light-dark(
+        color-mix(in srgb,var(--status-accent,transparent) var(--light-status-tint),white),
+        color-mix(in srgb,var(--status-accent,transparent) var(--dark-status-tint),transparent)
+    );
+    border:1px solid light-dark(
+        color-mix(in srgb,var(--status-accent,transparent) 44%,white),
+        color-mix(in srgb,var(--status-accent,transparent) 50%,var(--button-bg))
+    );
+    background-image:linear-gradient(var(--status-overlay),var(--status-overlay));
+    box-shadow:none;
+}
+.request-review-status--requested {
+    --status-accent:var(--booking-requested-accent);
+    --button-bg:var(--pane-bg);
+    background-color:var(--button-bg);
+    color:var(--button-text-color);
+}
+:is(.booking-status-control, .booking-status-picker) > .select.selectize > .selectize-control.single > .selectize-input:is(:hover, .dropdown-active) {
+    --light-status-tint:14%;
+    --dark-status-tint:30%;
+}
+.booking-status-card.requested, .booking-block.requested, .booking-schedule-tooltip.requested,
+:is(.booking-status-control, .booking-status-picker) .selectize-input:has(.item[data-value="requested"]) { --status-accent:var(--booking-requested-accent); }
+.booking-status-card.confirmed, .booking-block.confirmed, .booking-schedule-tooltip.confirmed, .calendar-booking-preview,
+:is(.booking-status-control, .booking-status-picker) .selectize-input:has(.item:is([data-value="confirmed"], [data-value="confirmed-at-different-time"])) { --status-accent:var(--green-600); }
+:is(.booking-block, .calendar-booking-preview) {
+    --booking-status-ink:light-dark(
+        color-mix(in srgb,var(--status-accent) 59%,black),
+        color-mix(in srgb,var(--status-accent) 56%,white)
+    );
+    --booking-status-background:light-dark(
+        color-mix(in srgb,var(--status-accent) 15%,var(--pane-bg,#fff)),
+        color-mix(in srgb,var(--status-accent) 23%,var(--pane-bg,#fff))
+    );
+}
+.booking-status-card.declined,
+:is(.booking-status-control, .booking-status-picker) .selectize-input:has(.item[data-value="declined"]) { --status-accent:var(--bg-disabled); }
+.booking-status-card.cancelled,
+:is(.booking-status-control, .booking-status-picker) .selectize-input:has(.item[data-value="cancelled"]) { --status-accent:var(--gray-500); }
+:is(.booking-status-control, .booking-status-picker) .selectize-input:has(input:focus-visible) {
+    outline:2px solid var(--focus-ring-color,var(--link-color));
+    outline-offset:1px;
+}

@@ -1,4 +1,22 @@
 {% import '_includes/forms' as forms %}
+{% macro statusReason(booking, status, pending, visible) %}
+    {% set cancelled = status == 'cancelled' %}
+    {% set label = cancelled ? booking.cancellationReasonLabel : (status == 'declined' ? booking.declineReasonLabel : null) %}
+    {% if pending or label %}
+        {% set icon = label ? (cancelled ? booking.cancellationReasonIcon : booking.declineReasonIcon) : null %}
+        {% set svg = icon ? iconSvg(icon) : null %}
+        <div class="booking-decline-reason"{% if pending %} data-pending-status-reason{% else %} data-status-reason="{{ status }}"{% endif %}{{ not visible or not label ? ' hidden' }}>
+            <p class="booking-decline-reason-heading" data-reason-heading>{{ (cancelled ? 'Cancellation reason' : 'Decline reason')|t('calendar') }}</p>
+            <div class="booking-decline-reason-summary">
+                {% if pending or svg %}<span class="booking-decline-reason-icon" aria-hidden="true"{{ not svg ? ' hidden' }}>{{ svg|raw }}</span>{% endif %}
+                <div>
+                    <p class="booking-decline-reason-label" data-reason-label>{{ label }}</p>
+                    <p class="booking-decline-reason-message" data-reason-message>{{ label ? (cancelled ? booking.cancellationReasonMessage : booking.declineReasonMessage) : '' }}</p>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endmacro %}
 {% set statusColors = {requested: 'booking-requested', confirmed: 'green', declined: 'red', cancelled: 'disabled'} %}
 {% set statusDropdownOptions = statusOptions|map((label, value) => {label, value, data: {status: statusColors[value]}}) %}
 {% set statusIcons = {requested: 'clock', confirmed: 'check', declined: 'xmark', cancelled: 'ban'} %}
@@ -10,7 +28,7 @@
                     <span data-status-icon="{{ status }}"{% if status != booking.bookingStatus %} hidden{% endif %}>{{ iconSvg(icon) }}</span>
                 {% endfor %}
             </span>
-            {{ forms.selectize({disabled: not (canChangeStatus ?? true), name: 'bookingStatus', id: 'booking-status', options: statusDropdownOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-status-dropdown', searchField: [], extraPlugins: false}, value: booking.bookingStatus, inputAttributes: {aria: {label: 'Booking Status'|t('calendar'), invalid: booking.hasErrors('bookingStatus') ? 'true' : null, describedby: booking.hasErrors('bookingStatus') ? 'booking-status-errors' : null}}}) }}
+            {{ forms.selectize({disabled: not (canChangeStatus ?? true), name: 'bookingStatus', id: 'booking-status', options: statusDropdownOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-status-dropdown', searchField: [], openOnFocus: false, extraPlugins: false}, value: booking.bookingStatus, inputAttributes: {aria: {label: 'Booking Status'|t('calendar'), invalid: booking.hasErrors('bookingStatus') ? 'true' : null, describedby: booking.hasErrors('bookingStatus') ? 'booking-status-errors' : null}}}) }}
             {% if canChangeStatus is defined and not canChangeStatus %}<input type="hidden" name="bookingStatus" value="{{ booking.bookingStatus }}">{% endif %}
             {% if booking.statusChangedAt %}
                 <time class="booking-status-relative" datetime="{{ booking.statusChangedAt|atom }}" data-now="{{ 'now'|date('U') }}" title="{{ booking.statusChangedAt|datetime('full') }}">{{ booking.statusChangedAt|calendarRelativeTime }}</time>
@@ -18,5 +36,10 @@
         </div>
         {% include 'calendar/bookings/_status-meta' %}
     </div>
+    {{ _self.statusReason(booking, originalStatus, false, booking.bookingStatus == originalStatus) }}
+    {% if canChangeStatus and booking.id %}
+        {% set pendingReason = booking.bookingStatus != originalStatus and (statusReason ?? '') is not empty %}
+        {{ _self.statusReason(booking, pendingReason ? booking.bookingStatus : null, true, pendingReason) }}
+    {% endif %}
     {% if booking.hasErrors('bookingStatus') %}<div class="booking-status-body" id="booking-status-errors">{{ forms.errorList(booking.getErrors('bookingStatus')) }}</div>{% endif %}
 </section>

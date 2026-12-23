@@ -1,5 +1,6 @@
 (() => {
     {% include 'calendar/bookings/_confirm-delete-js' %}
+    {% include 'calendar/bookings/_confirm-booking-decision-js' with {bookingDecision: true} %}
     const form = document.querySelector('.booking-filters');
     const results = document.getElementById('booking-results');
     const search = document.getElementById('booking-filter-search');
@@ -166,9 +167,21 @@
         });
     }
 
+    function trashBookingFromRow(row) {
+        const status = row.dataset.bookingStatus;
+        const target = {confirmed: 'cancelled', requested: 'declined'}[status];
+        return {
+            id: row.dataset.bookingRow,
+            status,
+            resource: row.dataset.bookingResource,
+            canEmail: !!target && row.hasAttribute(`data-requester-${target}-email`),
+        };
+    }
+
     async function changeSelectedBookings(button, trigger) {
         if (trigger.disabled || results.getAttribute('aria-busy') === 'true' || writesInProgress) return;
-        const ids = selectedBookings().map(checkbox => checkbox.value);
+        const selection = selectedBookings();
+        const ids = selection.map(checkbox => checkbox.value);
         if (!ids.length) return;
         const status = button.dataset.bookingSetStatus;
         const action = status ? 'set-status' : button.dataset.bookingBulkAction;
@@ -178,10 +191,25 @@
         updateSelection();
         let submitted = false;
         try {
-            if (action === 'delete' && !await confirmBookingDeletion(null, trigger, ids.length)) return;
+            const trashOptions = action === 'delete'
+                ? await confirmBookingDeletion(selection.map(checkbox => trashBookingFromRow(checkbox.closest('tr'))), trigger)
+                : undefined;
+            if (trashOptions === null) return;
+            let statusReason;
+            if (status === 'declined' || status === 'cancelled') {
+                const rows = selection.map(checkbox => checkbox.closest('[data-booking-row]'))
+                    .filter(row => row.querySelector('[data-saved-status]')?.dataset.savedStatus !== status);
+                if (!rows.length) return;
+                const emailCount = rows.filter(row => row.hasAttribute(`data-requester-${status}-email`)).length;
+                const resources = new Set(rows.map(row => row.dataset.bookingResource));
+                const resourceName = resources.size === 1 ? rows[0].dataset.bookingResource : {{ 'Requested resource'|t('calendar')|json_encode|raw }};
+                const customer = rows.length === 1 ? rows[0].querySelector('.booking-customer a').textContent.trim() : null;
+                statusReason = await confirmBookingDecision(trigger, rows.length, emailCount, resourceName, {status, customer});
+                if (statusReason === null) return;
+            }
             submitted = true;
             retrySelection = {url: selectionUrl, ids};
-            const response = await Craft.sendActionRequest('POST', 'calendar/bookings/' + action + '-selected', {data: {bookingIds: ids, ...(status ? {bookingStatus: status} : {})}});
+            const response = await Craft.sendActionRequest('POST', 'calendar/bookings/' + action + '-selected', {data: {bookingIds: ids, trashOptions, ...(status ? {bookingStatus: status, statusReason} : {})}});
             const completed = response.data.completedIds || [];
             retrySelection.ids = ids.filter(id => !completed.map(String).includes(id));
             const notice = action === 'set-status'
@@ -227,8 +255,11 @@
         row.setAttribute('aria-busy', 'true');
         row.querySelectorAll('select').forEach(select => select.selectize?.disable());
         try {
-            if (action === 'delete' && !await confirmBookingDeletion(button.dataset.customer, button)) return;
-            const response = await Craft.sendActionRequest('POST', 'calendar/bookings/' + action, {data: {bookingId: button.dataset.bookingId}});
+            const trashOptions = action === 'delete'
+                ? await confirmBookingDeletion([trashBookingFromRow(row)], button, button.dataset.customer)
+                : undefined;
+            if (trashOptions === null) return;
+            const response = await Craft.sendActionRequest('POST', 'calendar/bookings/' + action, {data: {bookingId: button.dataset.bookingId, trashOptions}});
             if (!response.data.success) throw new Error(response.data.message);
             Craft.cp.displayNotice(Craft.t('calendar', action === 'delete' ? 'Booking moved to Trash.' : 'Booking restored.'));
             if (!pendingUrl) pendingUrl = filterUrl();

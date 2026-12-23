@@ -24,7 +24,16 @@
 {% endblock %}
 {% block main %}<div class="content-grid__main"><div id="content">{{ block('content') }}</div></div>{% endblock %}
 {% block content %}
-<div class="request-history hidden" role="status" aria-live="polite"><span data-icon="info" aria-hidden="true"></span><span data-request-history-message></span><button type="button" class="btn small" data-request-undo>{{ 'Undo'|t('app') }}</button><button type="button" class="btn small hidden" data-request-redo>{{ 'Redo'|t('app') }}</button></div>
+<div class="request-history hidden" role="status" aria-live="polite">
+    <span data-icon="info" aria-hidden="true"></span>
+    <span data-request-history-message></span>
+    <button type="button" class="btn" data-request-undo>
+        <span class="request-action-icon" aria-hidden="true">{{ iconSvg('rotate-left') }}</span>{{ 'Undo'|t('app') }}
+    </button>
+    <button type="button" class="btn hidden" data-request-redo>
+        <span class="request-action-icon" aria-hidden="true">{{ iconSvg('rotate-right') }}</span>{{ 'Redo'|t('app') }}
+    </button>
+</div>
 <div class="request-bulk-summary" data-request-bulk-summary role="status"></div>
 <div id="request-results">{% include 'calendar/bookings/_requests-list' %}</div>
 {% endblock %}

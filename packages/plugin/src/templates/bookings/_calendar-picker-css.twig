@@ -20,15 +20,15 @@
     align-items:center;
     height:34px;
     box-sizing:border-box;
-    background:var(--button-bg);
+    background-color:var(--button-bg);
     color:var(--button-text-color);
     box-shadow:none;
 }
 :is(.booking-filters, .booking-request-filters, .booking-toolbar, .booking-status-picker) .select.selectize > .selectize-control.single > .selectize-input:not(.disabled, .dropdown-active):hover {
-    background:var(--button-bg--hover);
+    background-color:var(--button-bg--hover);
 }
 :is(.booking-filters, .booking-request-filters, .booking-toolbar, .booking-status-picker) .select.selectize > .selectize-control.single > .selectize-input.dropdown-active {
-    background:var(--button-bg--active);
+    background-color:var(--button-bg--active);
 }
 :is(.booking-filters, .booking-request-filters, .booking-toolbar, .booking-status-picker, .booking-calendar-control) .select.selectize > .selectize-control.single > .selectize-input:has(input:focus-visible) {
     outline:2px solid var(--focus-ring-color,var(--link-color));
@@ -40,8 +40,6 @@
 }
 
 :is(.booking-filters, .booking-request-filters, .booking-toolbar) .select.selectize > .selectize-control.single::after {
-    color:var(--button-text-color);
-    border-color:currentColor;
     inset-block-start:calc(50% - .21875rem - 1px);
     inset-inline-end:10px;
 }

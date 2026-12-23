@@ -5,10 +5,20 @@
 {% set selectedSubnavItem = 'bookings' %}
 {% set fullPageForm = true %}
 {% set timezone = calendars[booking.calendarId].schedulingSettings.timezone %}
-{% block actionButton %}{% if canDeleteBooking %}<button type="button" class="btn" id="booking-delete">{{ 'Delete'|t('app') }}</button>{% endif %}{% if canSaveBooking %}<button type="submit" class="btn submit">{{ 'Save'|t('app') }}</button>{% endif %}{% endblock %}
+{% block actionButton %}
+    {% if canDeleteBooking %}<button type="button" class="btn" id="booking-delete">{{ 'Delete'|t('app') }}</button>{% endif %}
+    {% if canSaveBooking %}
+        {% set pendingDecision = booking.id and canChangeStatus and booking.bookingStatus != originalStatus and booking.bookingStatus in ['declined', 'cancelled'] %}
+        {% if booking.id %}
+            <span id="booking-save-reminder" class="booking-save-reminder" role="status">{{ (pendingDecision or (saveFailed ?? false)) ? 'Unsaved changes'|t('calendar') : '' }}</span>
+        {% endif %}
+        <button type="submit" class="btn submit" id="booking-save">{{ pendingDecision ? (booking.bookingStatus == 'declined' ? 'Save & decline' : 'Save & cancel booking')|t('calendar') : 'Save'|t('app') }}</button>
+    {% endif %}
+{% endblock %}
 {% block content %}
 {{ actionInput('calendar/bookings/save') }}{{ csrfInput() }}{{ redirectInput('calendar/bookings') }}
 {% if booking.id %}{{ hiddenInput('bookingId', booking.id) }}{% endif %}
+{{ hiddenInput('statusReason', statusReason ?? '', {id: 'booking-status-reason'}) }}
 <div class="booking-editor">
 <fieldset class="booking-permission-fields"{{ not canSaveBooking ? ' disabled' }}>
 {% include 'calendar/bookings/_status-card' %}
@@ -83,8 +93,18 @@ if (deleteBooking) deleteBooking.addEventListener('click', async () => {
     if (deleteBooking.disabled) return;
     deleteBooking.disabled = true;
     try {
-        if (!await confirmBookingDeletion({{ booking.customerName|json_encode(15)|raw }}, deleteBooking)) return;
-        const response = await Craft.sendActionRequest('POST', 'calendar/bookings/delete', {data: {bookingId: {{ booking.id ?: 'null' }}}});
+        const trashBooking = {{ {
+            id: booking.id,
+            status: originalStatus,
+            resource: calendars[booking.calendarId].name,
+            canEmail: booking.customerEmail|trim is not empty and (
+                (originalStatus == 'confirmed' and requesterCancellationEmailEnabled) or
+                (originalStatus == 'requested' and requesterDeclineEmailEnabled)
+            ),
+        }|json_encode(15)|raw }};
+        const trashOptions = await confirmBookingDeletion([trashBooking], deleteBooking, {{ booking.customerName|json_encode(15)|raw }});
+        if (trashOptions === null) return;
+        const response = await Craft.sendActionRequest('POST', 'calendar/bookings/delete', {data: {bookingId: trashBooking.id, trashOptions}});
         if (!response.data.success) throw new Error(response.data.message);
         Craft.cp.removeListener(Garnish.$win, 'beforeunload');
         window.location.href = {{ cpUrl('calendar/bookings')|json_encode|raw }};
@@ -96,6 +116,7 @@ if (deleteBooking) deleteBooking.addEventListener('click', async () => {
 });
 const bookingTimezones = {{ calendars|map(calendar => calendar.schedulingSettings.timezone)|json_encode|raw }};
 const bookingTimezoneNames = {{ calendars|map(calendar => calendar.schedulingSettings.timezone|calendarTimezoneName)|json_encode|raw }};
+const bookingResourceNames = {{ calendars|map(calendar => calendar.name)|json_encode(constant('JSON_HEX_TAG'))|raw }};
 const bookingCalendar = document.getElementById('booking-calendar');
 const bookingDate = document.getElementById('booking-date');
 {% include 'calendar/bookings/_date-picker-js' %}
@@ -121,12 +142,72 @@ const bookingStatusSelect = document.getElementById('booking-status');
 const bookingStatusCard = document.getElementById('booking-status-card');
 const bookingStatusIcons = [...bookingStatusCard.querySelectorAll('[data-status-icon]')];
 const bookingStatuses = bookingStatusIcons.map(icon => icon.dataset.statusIcon);
-$(bookingStatusCard).on('change', '#booking-status', () => {
+const savedStatus = {{ originalStatus|json_encode|raw }};
+const bookingStatusReason = document.getElementById('booking-status-reason');
+const saveReminder = document.getElementById('booking-save-reminder');
+const bookingSave = document.getElementById('booking-save');
+const decisionSaveLabels = {{ {declined: 'Save & decline'|t('calendar'), cancelled: 'Save & cancel booking'|t('calendar')}|json_encode|raw }};
+const savedReason = bookingStatusCard.querySelector('[data-status-reason]');
+const pendingReason = bookingStatusCard.querySelector('[data-pending-status-reason]');
+const reasonHeadings = {{ {declined: 'Decline reason'|t('calendar'), cancelled: 'Cancellation reason'|t('calendar')}|json_encode|raw }};
+const decisionEmails = {{ {declined: requesterDeclineEmailEnabled, cancelled: requesterCancellationEmailEnabled}|json_encode|raw }};
+let selectedStatus = bookingStatusSelect.value;
+let decidingStatus = false;
+const $bookingForm = $(bookingDate.form);
+const initialFormValues = saveReminder ? $bookingForm.serialize() : '';
+function updateSaveReminder() {
+    if (!saveReminder || decidingStatus) return;
+    const unsaved = {{ (saveFailed ?? false) ? 'true' : 'false' }} || selectedStatus !== savedStatus || $bookingForm.serialize() !== initialFormValues;
+    const message = unsaved ? {{ 'Unsaved changes'|t('calendar')|json_encode|raw }} : '';
+    if (saveReminder.textContent !== message) saveReminder.textContent = message;
+}
+if (saveReminder) new Craft.FormObserver($bookingForm, updateSaveReminder);
+{% include 'calendar/bookings/_confirm-booking-decision-js' with {bookingDecision: true, editorDecision: true} %}
+function updatePendingReason() {
+    if (!pendingReason) return;
+    const reason = bookingDecisionReasons[selectedStatus]?.[bookingStatusReason.value];
+    pendingReason.hidden = !reason;
+    if (!reason) return;
+    const resource = () => bookingResourceNames[bookingCalendar.value];
+    pendingReason.querySelector('[data-reason-heading]').textContent = reasonHeadings[selectedStatus];
+    pendingReason.querySelector('[data-reason-label]').textContent = reason.label.replaceAll('{resource}', resource);
+    pendingReason.querySelector('[data-reason-message]').textContent = reason.message.replaceAll('{resource}', resource);
+    const icon = pendingReason.querySelector('.booking-decline-reason-icon');
+    icon.innerHTML = reason.icon;
+    icon.hidden = !reason.icon;
+}
+$(bookingStatusCard).on('change', '#booking-status', async () => {
     const status = bookingStatusSelect.value;
-    if (!bookingStatuses.includes(status)) return;
+    if (!bookingStatuses.includes(status) || status === selectedStatus || decidingStatus) return;
+    const needsDecision = {{ booking.id ? 'true' : 'false' }} && status !== savedStatus && (status === 'declined' || status === 'cancelled');
+    let reason = '';
+    if (needsDecision) {
+        const picker = bookingStatusSelect.selectize;
+        decidingStatus = true;
+        try {
+            const emailCount = Number(decisionEmails[status] && !!bookingDate.form.elements.namedItem('customerEmail').value.trim());
+            const customer = bookingDate.form.elements.namedItem('customerName').value.trim();
+            reason = await confirmBookingDecision(picker.$control_input[0], null, emailCount, bookingResourceNames[bookingCalendar.value], {status, confirmedFocus: bookingSave, customer});
+        } finally {
+            decidingStatus = false;
+        }
+        if (reason === null) {
+            picker.setValue(selectedStatus, true);
+            updateSaveReminder();
+            return;
+        }
+    }
+    selectedStatus = status;
+    bookingStatusReason.value = reason;
+    if (bookingSave) {
+        bookingSave.textContent = needsDecision ? decisionSaveLabels[status] : {{ 'Save'|t('app')|json_encode|raw }};
+    }
+    updateSaveReminder();
     bookingStatusCard.classList.remove(...bookingStatuses);
     bookingStatusCard.classList.add(status);
     bookingStatusIcons.forEach(icon => { icon.hidden = icon.dataset.statusIcon !== status; });
+    if (savedReason) savedReason.hidden = status !== savedStatus;
+    updatePendingReason();
 });
 const originalBookingTime = {calendarId: bookingCalendar.value, start: bookingStart.value, end: bookingEnd.value, label: {{ (booking.startDate and booking.endDate ? (booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel ~ ' - ' ~ booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel) : '')|json_encode|raw }}};
 {% include 'calendar/bookings/_status-relative-js' %}
@@ -230,13 +311,21 @@ async function loadBookingSlots(resetSelection = false) {
         if (request === bookingSlotsRequest) bookingSlotsLoading = false;
     }
 }
-$(bookingCalendar.form).on('change', '#booking-calendar', () => loadBookingSlots(true));
+$(bookingCalendar.form).on('change', '#booking-calendar', () => {
+    updatePendingReason();
+    loadBookingSlots(true);
+});
 bookingDate.addEventListener('change', () => loadBookingSlots(true));
 bookingSlotsRetry.addEventListener('click', () => loadBookingSlots());
 bookingIncludeBooked.addEventListener('change', () => {
     bookingSlots.querySelectorAll('[data-unavailable]').forEach(button => { button.hidden = !bookingIncludeBooked.checked; });
 });
 bookingDate.form.addEventListener('submit', event => {
+    if (decidingStatus) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+    }
     // A request can be released without moving it to a new time. Keep its saved
     // timestamps on load so an unavailable request doesn't become an unsaved edit.
     const releasingOriginal = {{ booking.id ? 'true' : 'false' }} && ['declined', 'cancelled'].includes(bookingStatusSelect.value)
@@ -253,11 +342,36 @@ bookingDate.form.addEventListener('submit', event => {
 loadBookingSlots();
 {% endjs %}
 {% css %}
-{% include 'calendar/bookings/_status-colors-css' %}
 .booking-permission-fields { border:0; padding:0; margin:0; min-width:0; }
+.booking-save-reminder { align-self:center; }
+.booking-save-reminder:empty { position:absolute; }
+.booking-save-reminder:not(:empty) {
+    --reminder-color:var(--fg-warning,#76531b);
+    --reminder-background:var(--bg-warning,#fffbef);
+    padding:7px 10px;
+    border:1px solid var(--border-warning,color-mix(in srgb,var(--reminder-color) 35%,transparent));
+    border-radius:var(--small-border-radius,5px);
+    color:var(--reminder-color);
+    background:var(--reminder-background);
+    font-size:13px;
+    font-weight:600;
+    line-height:18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .booking-save-reminder:not(:empty) { animation: booking-save-pulse 1.4s ease-in-out 3; }
+    @keyframes booking-save-pulse {
+        50% {
+            background-color:color-mix(in srgb,var(--reminder-color) 16%,var(--reminder-background));
+            border-color:var(--reminder-color);
+        }
+    }
+}
 
 {% include 'calendar/bookings/_confirm-delete-css' %}
+{% include 'calendar/bookings/_decline-button-css' %}
+{% include 'calendar/bookings/_booking-decision-css' %}
 {% include 'calendar/bookings/_calendar-picker-css' %}
+{% include 'calendar/bookings/_status-colors-css' %}
 {% include 'calendar/bookings/_date-picker-css' %}
 .booking-editor { max-width:960px; }
 .booking-editor .field { margin:0 0 22px; }
@@ -278,46 +392,19 @@ loadBookingSlots();
 .booking-unavailable-request strong { display:block; line-height:20px; }
 .booking-unavailable-request p { margin:6px 0 0; font-size:12px; line-height:1.5; }
 .booking-status-card {
-    --status-color:var(--booking-requested-accent);
-    --status-background:color-mix(in srgb,var(--status-color) 7%,var(--pane-bg,#fff));
-    --status-border:color-mix(in srgb,var(--status-color) 32%,var(--pane-bg,#fff));
-    --status-icon-background:color-mix(in srgb,var(--status-color) 15%,var(--pane-bg,#fff));
+    --status-background:light-dark(
+        color-mix(in srgb,var(--status-accent) 7%,var(--pane-bg,#fff)),
+        color-mix(in srgb,var(--status-accent) 13%,var(--pane-bg,#fff))
+    );
+    --status-border:color-mix(in srgb,var(--status-accent) 32%,var(--pane-bg,#fff));
+    --status-muted-text:light-dark(rgb(0 0 0 / 64%),rgb(255 255 255 / 62%));
     border:1px solid var(--status-border);
-    border-inline-start:3px solid var(--status-color);
+    border-inline-start:3px solid var(--status-accent);
     border-radius:6px;
     background:var(--status-background);
     padding:14px 16px;
     margin-bottom:24px;
 }
-:is(.booking-status-card, .booking-status-dropdown) {
-    --booking-confirmed-accent:var(--fg-success,var(--success-color,#008a5b));
-}
-.booking-status-card.requested {
-    --status-background:light-dark(
-        color-mix(in srgb,var(--yellow-200,#fef08a) 44%,var(--pane-bg,#fff)),
-        color-mix(in srgb,var(--status-color) 10%,var(--pane-bg,#fff))
-    );
-    --status-border:light-dark(
-        var(--yellow-300,#fde047),
-        color-mix(in srgb,var(--status-color) 32%,var(--pane-bg,#fff))
-    );
-    --status-icon-background:light-dark(
-        var(--yellow-200,#fef08a),
-        color-mix(in srgb,var(--status-color) 17%,var(--pane-bg,#fff))
-    );
-}
-.booking-status-card.confirmed {
-    --status-color:var(--booking-confirmed-accent);
-    --status-background:light-dark(
-        color-mix(in srgb,var(--status-color) 7%,var(--pane-bg,#fff)),
-        color-mix(in srgb,var(--status-color) 13%,var(--pane-bg,#fff))
-    );
-}
-.booking-status-picker .selectize-input .status.green, .booking-status-dropdown .option .status.green {
-    background-color:var(--booking-confirmed-accent);
-}
-.booking-status-card.declined { --status-color:var(--fg-error,var(--error-color,#cf1124)); }
-.booking-status-card.cancelled { --status-color:var(--light-text-color,#5c697a); }
 .booking-status-header { display:flex; align-items:center; column-gap:75px; row-gap:12px; flex-wrap:wrap; }
 .booking-status-picker {
     --button-bg:var(--pane-bg);
@@ -330,27 +417,51 @@ loadBookingSlots();
     flex-wrap:wrap;
     max-width:100%;
 }
-.booking-status-relative { font-size:12px; line-height:1.5; white-space:nowrap; color:var(--light-text-color,#596673); }
+.booking-status-relative { font-size:12px; line-height:1.5; white-space:nowrap; color:var(--status-muted-text); }
 .booking-status-icon {
     display:grid;
     place-items:center;
+    box-sizing:border-box;
     width:34px;
     height:34px;
     flex:0 0 34px;
+    border:1px solid color-mix(in srgb,var(--status-accent) 42%,var(--pane-bg,#fff));
     border-radius:6px;
-    background:var(--status-icon-background);
-    color:var(--status-color);
+    background:light-dark(
+        color-mix(in srgb,var(--status-accent) 20%,var(--pane-bg,#fff)),
+        color-mix(in srgb,var(--status-accent) 30%,var(--pane-bg,#fff))
+    );
+    color:light-dark(
+        color-mix(in srgb,var(--status-accent) 62%,black),
+        color-mix(in srgb,var(--status-accent) 58%,white)
+    );
 }
 .booking-status-icon svg { display:block; width:16px; height:16px; fill:currentColor; }
 .booking-status-picker .select.selectize { margin:0; width:148px; max-width:100%; }
 .booking-status-picker .select.selectize > .selectize-control.single > .selectize-input {
-    box-shadow:inset 0 0 0 1px var(--border-hairline-medium);
+    padding-block:6px;
 }
 .booking-status-picker .selectize-input .item > .flex, .booking-status-dropdown .option > .flex { gap:8px; align-items:center; }
 .booking-status-picker .selectize-input .status, .booking-status-dropdown .status { width:10px; height:10px; flex:0 0 10px; margin:0; }
 .booking-status-body { padding-inline-start:44px; }
-.booking-status-header .booking-status-meta { flex:1 1 280px; min-width:0; margin:0; font-size:12px; line-height:1.5; color:var(--light-text-color,#596673); }
+.booking-status-header .booking-status-meta { flex:1 1 280px; min-width:0; margin:0; font-size:12px; line-height:1.5; color:var(--status-muted-text); }
 .booking-status-body .errors { margin:8px 0 0; }
+.booking-decline-reason {
+    margin-block-start:12px;
+    margin-inline-start:44px;
+    padding-block-start:10px;
+    border-block-start:1px solid var(--status-border);
+    overflow-wrap:anywhere;
+}
+.booking-decline-reason p { margin:0; }
+.booking-decline-reason .booking-decline-reason-heading { margin-block-end:4px; font-size:12px; font-weight:600; color:var(--status-muted-text); }
+.booking-decline-reason-summary { display:flex; align-items:flex-start; gap:8px; }
+.booking-decline-reason-summary > div { min-width:0; }
+.booking-decline-reason-label { font-weight:600; line-height:20px; }
+.booking-decline-reason-message { max-width:68ch; font-size:13px; line-height:20px; color:var(--status-muted-text); }
+.booking-decline-reason-message:empty { display:none; }
+.booking-decline-reason-icon:not([hidden]) { display:grid; place-items:center; flex:0 0 14px; height:20px; }
+.booking-decline-reason-icon svg { display:block; width:14px; height:14px; fill:currentColor; }
 .booking-confirmation-note { margin:10px 0 0; font-size:12px; line-height:1.5; }
 .booking-picker-controls, .booking-contact-grid { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:24px; }
 .booking-picker-controls { margin-bottom:24px; max-width:720px; }

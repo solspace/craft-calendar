@@ -2,8 +2,11 @@
 {% import '_includes/forms' as forms %}
 {% set calendar = calendars[booking.calendarId] %}
 {% set timezone = calendar.schedulingSettings.timezone %}
+{% set proposedStart = proposedStart ?? null %}
+{% set choosingTime = unavailable or proposedStart is not null %}
 <input type="hidden" name="bookingId" value="{{ booking.id }}">
 <input type="hidden" name="bookingStatus" value="confirmed" data-request-decision>
+<input type="hidden" name="declineReason" value="">
 <input type="hidden" name="originalCalendarId" value="{{ booking.calendarId }}">
 <input type="hidden" name="originalStartDate" value="{{ booking.startDate|atom }}">
 <input type="hidden" name="originalEndDate" value="{{ booking.endDate|atom }}">
@@ -17,10 +20,10 @@
     <section class="request-review-section request-review-reschedule">
         <div class="request-review-section-heading">
             <h3>{{ 'Availability'|t('calendar') }}</h3>
-            <button type="button" class="btn small{{ unavailable or not bookingPermissions[booking.calendarId].reschedule ? ' hidden' }}" data-request-alternative aria-expanded="{{ unavailable ? 'true' : 'false' }}" aria-controls="{{ containerId }}-time-picker">{{ 'Choose another time'|t('calendar') }}</button>
+            <button type="button" class="btn small{{ choosingTime or not bookingPermissions[booking.calendarId].reschedule ? ' hidden' }}" data-request-alternative aria-expanded="{{ choosingTime ? 'true' : 'false' }}" aria-controls="{{ containerId }}-time-picker">{{ 'Choose another time'|t('calendar') }}</button>
         </div>
         <p class="light request-review-help">{{ 'Requested times are reserved only after confirmation.'|t('calendar') }}</p>
-        <div id="{{ containerId }}-time-picker" data-request-time-picker class="{{ not unavailable or not bookingPermissions[booking.calendarId].reschedule ? 'hidden' }}">
+        <div id="{{ containerId }}-time-picker" data-request-time-picker class="{{ not choosingTime or not bookingPermissions[booking.calendarId].reschedule ? 'hidden' }}">
             <div class="request-review-date-controls">
                 <div class="field request-review-calendar-field">
                     <div class="heading"><label id="{{ containerId }}-calendar-label">{{ resourceLabels.singular }}</label></div>
@@ -43,7 +46,7 @@
                         </ul>
                     </div>
                 </div>
-                {{ forms.textField({id: containerId ~ '-date', label: 'Date'|t('calendar'), type: 'date', value: booking.startDate|date('Y-m-d', timezone), inputAttributes: {data: {'request-date': true}}}) }}
+                {{ forms.textField({id: containerId ~ '-date', label: 'Date'|t('calendar'), type: 'date', value: (proposedStart ?? booking.startDate)|date('Y-m-d', timezone), inputAttributes: {data: {'request-date': true}}}) }}
                 {% if not unavailable %}<button type="button" class="btn small" data-request-original>{{ 'Keep requested time'|t('calendar') }}</button>{% endif %}
             </div>
             <div class="light request-review-slot-message" role="status" aria-live="polite" data-request-slot-message></div>
@@ -69,7 +72,7 @@
         {% endif %}
     {% endif %}
     <div class="request-review-actions">
-        <button type="button" class="btn booking-decline-btn" data-request-decline>{{ 'Decline Request'|t('calendar') }}</button>
+        <button type="button" class="btn booking-decline-btn" data-request-decline aria-haspopup="dialog">{{ 'Decline Request'|t('calendar') }}</button>
         <a class="btn" href="{{ booking.cpEditUrl }}">{{ (bookingPermissions[booking.calendarId].edit ? 'Edit booking' : 'View Booking')|t('calendar') }}</a>
     </div>
 </div>
@@ -90,9 +93,27 @@
 .request-calendar-option-label { display:inline-flex; align-items:center; gap:9px; max-width:100%; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; }
 .request-calendar-menu .sel { font-weight:600; }
 .request-review-date-controls > .btn { margin-bottom:1px; }
+.request-review-slots .btn[aria-pressed="true"] {
+    background:light-dark(#def6e7,rgb(51 208 116 / 22%));
+    color:light-dark(#14633e,#8ce5b3);
+    box-shadow:inset 0 0 0 1px light-dark(#94d5ad,rgb(51 208 116 / 40%));
+}
+.request-review-slots .btn:disabled {
+    display:inline-flex;
+    flex-direction:column;
+    align-items:center;
+    gap:2px;
+    background:var(--secondary-pane-bg);
+    color:var(--light-text-color);
+    box-shadow:inset 0 0 0 1px var(--border-hairline);
+    cursor:not-allowed;
+    opacity:1;
+}
+.request-review-slot-state { font-size:11px; font-weight:600; line-height:1.4; }
+.request-review-slot-state > [data-icon] { width:1em; height:1em; flex:0 0 1em; margin:0; font-size:inherit; }
 {% include 'calendar/bookings/_decline-button-css' %}
 {% include 'calendar/bookings/_date-picker-css' %}
-.request-review-actions { display:flex; align-items:center; gap:var(--s,8px); }
+.request-review-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s,8px); }
 {% endcss %}
 {% js %}
 (() => {
@@ -103,6 +124,7 @@
     const saveButton = screen.$saveBtn[0];
     const footer = saveButton.closest('.cp-screen-footer, .slideout-footer, .footer, footer') || screen.$footer[0];
     footer.prepend(actions);
+    actions.prepend(saveButton);
     footer.classList.add('calendar-review-footer');
     saveButton.classList.add('calendar-confirm-booking');
     if (!document.getElementById('calendar-review-footer-styles')) {
@@ -110,20 +132,14 @@
         style.id = 'calendar-review-footer-styles';
         style.textContent = `
             .calendar-review-footer { display:flex; align-items:center; gap:8px; }
-            .calendar-review-footer .request-review-actions { margin-right:auto; flex-shrink:0; }
+            .calendar-review-footer .request-review-actions { margin-inline-end:auto; }
             .calendar-review-footer .btn.submit.calendar-confirm-booking {
-                --primary-button-bg:#2563eb;
-                --primary-button-bg--hover:#1e40af;
-                --primary-button-bg--active:#1e3a8a;
-                --primary-button-text-color:#fff;
-                background:#2563eb !important;
-                color:#fff !important;
+                --primary-button-bg:light-dark(#16734a,#44cf8e);
+                --primary-button-bg--hover:light-dark(#125e3d,#65dda3);
+                --primary-button-bg--active:light-dark(#0f5134,#79e5b1);
+                --primary-button-text-color:light-dark(#fff,#10291d);
             }
-            .calendar-review-footer .btn.submit.calendar-confirm-booking:not(:disabled,.disabled,.inactive,.loading):hover,
-            .calendar-review-footer .btn.submit.calendar-confirm-booking:not(:disabled,.disabled,.inactive,.loading).hover { background:#1e40af !important; }
-            .calendar-review-footer .btn.submit.calendar-confirm-booking:not(:disabled,.disabled,.inactive,.loading):active,
-            .calendar-review-footer .btn.submit.calendar-confirm-booking:not(:disabled,.disabled,.inactive,.loading).active { background:#1e3a8a !important; }
-            .calendar-review-footer .calendar-confirm-booking:focus-visible { outline:2px solid #1d4ed8; outline-offset:2px; }
+            .calendar-review-footer .calendar-confirm-booking:focus-visible { outline:2px solid var(--primary-button-bg); outline-offset:2px; }
         `;
         document.head.append(style);
     }
@@ -165,19 +181,27 @@
     const slots = form.querySelector('[data-request-slots]');
     const message = form.querySelector('[data-request-slot-message]');
     let revision = 0, controller = null;
+    let selectedProposal = '';
     const unavailable = {{ unavailable ? 'true' : 'false' }};
     const canReschedule = {{ bookingPermissions[booking.calendarId].reschedule ? 'true' : 'false' }};
+    const originalSlot = {{ {
+        start: booking.startDate|atom,
+        date: booking.startDate|date('Y-m-d', timezone),
+        calendar: booking.calendarId ~ '',
+        label: (booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel) ~ ' – ' ~ (booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel),
+    }|json_encode|raw }};
     function sync() {
         const expanded = !picker.classList.contains('hidden');
-        const calendarChanged = calendarPicker.value !== String({{ booking.calendarId|json_encode|raw }});
-        screen.$saveBtn.prop('disabled', (unavailable || expanded || calendarChanged) && !start.value);
+        const calendarChanged = calendarPicker.value !== originalSlot.calendar;
+        screen.$saveBtn.prop('disabled', (unavailable || expanded || calendarChanged) && !start.value && !selectedProposal);
         alternative.classList.toggle('hidden', expanded || !canReschedule);
         alternative.setAttribute('aria-expanded', String(expanded));
     }
-    async function loadSlots() {
+    async function loadSlots(preferredStart = null) {
         if (!canReschedule) return;
         controller?.abort(); controller = new AbortController();
         const signal = controller.signal, current = ++revision;
+        selectedProposal = '';
         start.value = ''; calendarTarget.value = calendarPicker.value; sync(); slots.replaceChildren();
         if (!date.value || !date.checkValidity()) {
             message.textContent = date.validationMessage || {{ 'Choose a date to see available times.'|t('calendar')|json_encode|raw }};
@@ -188,26 +212,87 @@
             const response = await Craft.sendActionRequest('GET', 'calendar/bookings/available-slots', {params: {calendarId: calendarPicker.value, bookingId: {{ booking.id }}, date: date.value}, signal});
             if (signal.aborted || revision !== current || !form.isConnected) return;
             const available = response.data.slots.filter(slot => slot.available !== false);
-            message.textContent = available.length ? '' : Craft.t('calendar', 'No available times for this date.');
-            available.forEach(slot => {
+            const showUnavailableOriginal = calendarPicker.value === originalSlot.calendar && date.value === originalSlot.date
+                && !available.some(slot => Date.parse(slot.start) === Date.parse(originalSlot.start));
+            const preferredSlot = preferredStart && available.find(slot => Date.parse(slot.start) === Date.parse(preferredStart));
+            selectedProposal = preferredSlot ? preferredSlot.start : '';
+            if (!available.length) {
+                message.textContent = Craft.t('calendar', 'No available times for this date.');
+            } else if (preferredStart && !preferredSlot) {
+                message.textContent = Craft.t('calendar', 'The proposed time is unavailable. Choose another time.');
+            } else {
+                message.textContent = '';
+            }
+            const displayedSlots = showUnavailableOriginal
+                ? [...available, originalSlot].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+                : available;
+            displayedSlots.forEach(slot => {
                 const button = document.createElement('button');
-                button.type = 'button'; button.className = 'btn'; button.setAttribute('aria-pressed', 'false');
+                button.type = 'button'; button.className = 'btn';
                 button.textContent = slot.label;
-                button.addEventListener('click', () => { start.value = slot.start; slots.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button))); sync(); screen.$saveBtn.find('.label').text(Craft.t('calendar', 'Confirm Booking')); });
+                if (slot === originalSlot) {
+                    button.disabled = true;
+                    const state = document.createElement('span');
+                    state.className = 'request-availability request-warning request-review-slot-state';
+                    const warningIcon = document.createElement('span');
+                    warningIcon.dataset.icon = 'alert';
+                    warningIcon.setAttribute('aria-hidden', 'true');
+                    const label = document.createElement('span');
+                    label.textContent = {{ 'Unavailable'|t('calendar')|json_encode|raw }};
+                    state.append(warningIcon, label);
+                    button.append(' ', state);
+                } else {
+                    button.setAttribute('aria-pressed', String(slot === preferredSlot));
+                    button.addEventListener('click', () => {
+                        selectedProposal = '';
+                        start.value = slot.start;
+                        slots.querySelectorAll('button[aria-pressed]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+                        sync();
+                        screen.$saveBtn.find('.label').text(Craft.t('calendar', 'Confirm Booking'));
+                    });
+                }
                 slots.append(button);
             });
+            sync();
         } catch (error) { if (!signal.aborted) message.textContent = error.response?.data?.message || Craft.t('calendar', 'Could not load available times.'); }
     }
     alternative.addEventListener('click', () => { picker.classList.remove('hidden'); loadSlots(); date.focus(); });
-    date.addEventListener('change', loadSlots);
+    date.addEventListener('change', () => loadSlots());
     calendarPicker.addEventListener('change', () => { syncCalendarMenu(); picker.classList.remove('hidden'); loadSlots(); });
-    form.querySelector('[data-request-decline]').addEventListener('click', () => { decision.value = 'declined'; start.value = ''; calendarTarget.value = {{ booking.calendarId }}; screen.$saveBtn.prop('disabled', false); screen.handleSubmit(new Event('submit', {cancelable: true})); });
-    form.querySelector('[data-request-original]')?.addEventListener('click', () => { controller?.abort(); ++revision; start.value = ''; calendarPicker.value = {{ booking.calendarId }}; calendarTarget.value = calendarPicker.value; syncCalendarMenu(); picker.classList.add('hidden'); sync(); alternative.focus(); });
+    {% include 'calendar/bookings/_confirm-booking-decision-js' %}
+    form.querySelector('[data-request-decline]').addEventListener('click', async event => {
+        const emailCount = {{ requesterDeclineEmailEnabled and booking.customerEmail|trim is not empty ? 1 : 0 }};
+        const reason = await confirmBookingDecision(event.currentTarget, null, emailCount, {{ calendar.name|json_encode(constant('JSON_HEX_TAG'))|raw }}, {
+            customer: {{ booking.customerName|json_encode(constant('JSON_HEX_TAG'))|raw }},
+        });
+        if (reason === null || !form.isConnected) return;
+        decision.value = 'declined';
+        form.elements.namedItem('declineReason').value = reason;
+        start.value = '';
+        calendarTarget.value = {{ booking.calendarId }};
+        screen.$saveBtn.prop('disabled', false);
+        screen.handleSubmit(new Event('submit', {cancelable: true}));
+    });
+    form.querySelector('[data-request-original]')?.addEventListener('click', () => { controller?.abort(); ++revision; selectedProposal = ''; start.value = ''; calendarPicker.value = {{ booking.calendarId }}; calendarTarget.value = calendarPicker.value; syncCalendarMenu(); picker.classList.add('hidden'); sync(); alternative.focus(); });
+    const submit = screen.submit;
+    screen.submit = function() {
+        if (screen.$saveBtn.prop('disabled')) return;
+        if (decision.value !== 'confirmed' || !selectedProposal) return submit.call(this);
+        // Craft serializes the form synchronously. Keep the proposal out of the unsaved-changes check.
+        start.value = selectedProposal;
+        try {
+            return submit.call(this);
+        } finally {
+            start.value = '';
+        }
+    };
     const handleError = screen.handleSubmitError;
     screen.handleSubmitError = function(error) { decision.value = 'confirmed'; sync(); return handleError.call(this, error); };
     screen.on('beforeClose', () => { controller?.abort(); ++revision; });
     syncCalendarMenu();
     sync();
-    if (unavailable && canReschedule) loadSlots();
+    if ({{ choosingTime ? 'true' : 'false' }} && canReschedule) {
+        loadSlots({{ (proposedStart ? proposedStart|atom : null)|json_encode|raw }});
+    }
 })();
 {% endjs %}

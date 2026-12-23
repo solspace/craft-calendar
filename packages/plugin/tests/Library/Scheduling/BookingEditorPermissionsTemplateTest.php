@@ -37,6 +37,9 @@ class BookingEditorPermissionsTemplateTest extends TestCase
             public int $id = 1;
             public int $calendarId = 7;
             public string $bookingStatus = Booking::REQUESTED;
+            public ?string $declineReasonLabel = null;
+            public ?string $declineReasonMessage = null;
+            public ?string $declineReasonIcon = null;
             public \DateTimeImmutable $startDate;
             public \DateTimeImmutable $endDate;
             public ?\DateTimeImmutable $statusChangedAt = null;
@@ -71,7 +74,7 @@ class BookingEditorPermissionsTemplateTest extends TestCase
             }
         };
         foreach ([false, true] as $canEdit) {
-            $variables = $fixture->variables() + ['booking' => $booking, 'now' => new \DateTimeImmutable(), 'statusOptions' => Booking::statusOptions(), 'fieldLayout' => ['tabs' => [['name' => 'Details', 'elements' => [$field]]]], 'canSaveBooking' => $canEdit, 'canChooseTime' => false, 'canChangeStatus' => false, 'canDeleteBooking' => false];
+            $variables = $fixture->variables() + ['booking' => $booking, 'now' => new \DateTimeImmutable(), 'statusOptions' => Booking::statusOptions(), 'fieldLayout' => ['tabs' => [['name' => 'Details', 'elements' => [$field]]]], 'originalStatus' => Booking::REQUESTED, 'canSaveBooking' => $canEdit, 'canChooseTime' => false, 'canChangeStatus' => false, 'canDeleteBooking' => false];
             $output = $twig->render('calendar/bookings/edit', $variables);
             $dom = new \DOMDocument();
             @$dom->loadHTML($output);
@@ -83,7 +86,43 @@ class BookingEditorPermissionsTemplateTest extends TestCase
             self::assertSame($canEdit ? 1 : 2, $xpath->query('//fieldset[@disabled]')->length);
             self::assertSame($canEdit ? 1 : 0, $xpath->query('//button[@type="submit"]')->length);
             self::assertSame(0, $xpath->query('//button[@id="booking-delete"]')->length);
+            self::assertSame($canEdit ? 1 : 0, $xpath->query('//*[@id="booking-save-reminder" and not(text())]')->length);
             self::assertSame(!$canEdit, $field->static);
         }
+
+        $booking->bookingStatus = Booking::DECLINED;
+        $booking->declineReasonLabel = 'Studio <A> is closed';
+        $booking->declineReasonMessage = 'Please choose another date.';
+        $variables['originalStatus'] = Booking::DECLINED;
+        $output = $twig->render('calendar/bookings/edit', $variables);
+        self::assertStringContainsString('Studio &lt;A&gt; is closed', $output);
+        self::assertStringContainsString('Please choose another date.', $output);
+        self::assertStringNotContainsString('class="booking-decline-reason-icon"', $output);
+        $booking->declineReasonIcon = 'lock';
+        self::assertStringContainsString('<span class="booking-decline-reason-icon" aria-hidden="true"><svg data-icon="lock"></svg></span>', $twig->render('calendar/bookings/edit', $variables));
+        $variables['canChangeStatus'] = true;
+        $variables['originalStatus'] = Booking::REQUESTED;
+        $variables['statusReason'] = 'selected-reason';
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($twig->render('calendar/bookings/edit', $variables));
+        $xpath = new \DOMXPath($dom);
+        self::assertSame('Unsaved changes', $xpath->query('//*[@id="booking-save-reminder"]')->item(0)->textContent);
+        self::assertSame('Save & decline', $xpath->query('//*[@id="booking-save"]')->item(0)->textContent);
+        self::assertSame('Studio <A> is closed', $xpath->query('//*[@data-pending-status-reason and not(@hidden)]//*[@data-reason-label]')->item(0)->textContent);
+        self::assertSame('Please choose another date.', $xpath->query('//*[@data-pending-status-reason and not(@hidden)]//*[@data-reason-message]')->item(0)->textContent);
+        $variables['originalStatus'] = Booking::DECLINED;
+        @$dom->loadHTML($twig->render('calendar/bookings/edit', $variables));
+        self::assertSame('', (new \DOMXPath($dom))->query('//*[@id="booking-save-reminder"]')->item(0)->textContent);
+        self::assertSame('Save', (new \DOMXPath($dom))->query('//*[@id="booking-save"]')->item(0)->textContent);
+        $booking->bookingStatus = Booking::REQUESTED;
+        $variables['originalStatus'] = Booking::REQUESTED;
+        $variables['statusReason'] = '';
+        self::assertStringNotContainsString('Please choose another date.', $twig->render('calendar/bookings/edit', $variables));
+        $variables['canChangeStatus'] = false;
+        $variables['saveFailed'] = true;
+        @$dom->loadHTML($twig->render('calendar/bookings/edit', $variables));
+        $xpath = new \DOMXPath($dom);
+        self::assertSame('Unsaved changes', $xpath->query('//*[@id="booking-save-reminder"]')->item(0)->textContent);
+        self::assertSame('Save', $xpath->query('//*[@id="booking-save"]')->item(0)->textContent);
     }
 }

@@ -26,7 +26,7 @@
             {% set timezone = calendar.schedulingSettings.timezone %}
             {% set startTimezoneLabel = booking.startDate|calendarTimezoneAbbreviation(timezone) %}
             {% set endTimezoneLabel = booking.endDate|calendarTimezoneAbbreviation(timezone) %}
-            <tr data-can-status="{{ permissions.status ? 'true' : 'false' }}" data-can-delete="{{ permissions.delete ? 'true' : 'false' }}" data-can-restore="{{ permissions.restore ? 'true' : 'false' }}" data-booking-row="{{ booking.id }}" class="{{ not trashed and (unavailableRequestIds[booking.id] ?? false) ? 'booking-request-unavailable' }}">
+            <tr data-can-status="{{ permissions.status ? 'true' : 'false' }}" data-can-delete="{{ permissions.delete ? 'true' : 'false' }}" data-can-restore="{{ permissions.restore ? 'true' : 'false' }}" data-booking-row="{{ booking.id }}" data-booking-status="{{ booking.bookingStatus }}" data-booking-resource="{{ calendar.name }}"{% if booking.customerEmail|trim is not empty %}{% if requesterDeclineEmailEnabled %} data-requester-declined-email{% endif %}{% if requesterCancellationEmailEnabled %} data-requester-cancelled-email{% endif %}{% endif %} class="{{ not trashed and (unavailableRequestIds[booking.id] ?? false) ? 'booking-request-unavailable' }}">
                 <td class="checkbox-cell">{{ forms.checkbox({id: 'booking-select-' ~ booking.id, value: booking.id, disabled: trashed ? not permissions.restore : not (permissions.status or permissions.delete), inputAttributes: {data: {'booking-select': true}, aria: {label: 'Select booking for {customer}'|t('calendar', {customer: booking.customerName})}}}) }}</td>
                 <td class="booking-customer">{% if trashed %}<strong>{{ booking.customerName }}</strong>{% else %}<a href="{{ booking.cpEditUrl }}">{{ booking.customerName }}</a>{% endif %}<div class="light booking-secondary">{{ booking.customerEmail }}</div></td>
                 <td><span class="booking-calendar"><span class="color-indicator" style="background:{{ calendar.color }}" aria-hidden="true"></span>{{ calendar.name }}</span></td>
@@ -44,7 +44,7 @@
                 <td class="booking-status-cell">
                     {% if trashed or not permissions.status %}<span class="booking-calendar"><span class="status {{ statusColors[booking.bookingStatus] }}" aria-hidden="true"></span>{{ statusOptions[booking.bookingStatus] }}</span>{% else %}
                     <div class="booking-status-control" data-booking-id="{{ booking.id }}">
-                        {{ forms.selectize({id: 'booking-status-' ~ booking.id, value: booking.bookingStatus, options: rowStatusOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-picker-dropdown', searchField: [], extraPlugins: false}, inputAttributes: {data: {'saved-status': booking.bookingStatus}, aria: {label: 'Status for {customer}'|t('calendar', {customer: booking.customerName})}}}) }}
+                        {{ forms.selectize({id: 'booking-status-' ~ booking.id, value: booking.bookingStatus, options: rowStatusOptions, selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-row-status-dropdown', searchField: [], openOnFocus: false, extraPlugins: false}, inputAttributes: {data: {'saved-status': booking.bookingStatus}, aria: {label: 'Status for {customer}'|t('calendar', {customer: booking.customerName})}}}) }}
                         <span class="spinner hidden" aria-hidden="true"></span>
                     </div>
                     {% endif %}
@@ -68,14 +68,14 @@
     </div>
     <div class="booking-bulk-actions hidden" role="group" aria-label="{{ 'Selected bookings'|t('calendar') }}">
         {% if not trashed %}
-        <button type="button" class="btn secondary menubtn" data-booking-status-trigger aria-label="{{ 'Set status'|t('app') }}">{{ 'Set status'|t('app') }}</button>
+        <button type="button" class="btn menubtn" data-booking-status-trigger aria-label="{{ 'Set status'|t('app') }}">{{ 'Set status'|t('app') }}</button>
         <div class="menu">
             <ul>
                 {% for value, label in statusOptions %}<li><a data-booking-set-status="{{ value }}"><span class="status {{ statusColors[value] }}" aria-hidden="true"></span> {{ label }}</a></li>{% endfor %}
             </ul>
         </div>
         {% endif %}
-        <button type="button" class="btn secondary menubtn" data-booking-actions-trigger data-icon="settings" title="{{ 'Actions'|t('app') }}" aria-label="{{ 'Actions'|t('app') }}"></button>
+        <button type="button" class="btn menubtn" data-booking-actions-trigger data-icon="settings" title="{{ 'Actions'|t('app') }}" aria-label="{{ 'Actions'|t('app') }}"></button>
         <div class="menu">
             <ul>
                 <li><a{{ trashed ? '' : ' class="error"' }} data-booking-bulk-action="{{ trashed ? 'restore' : 'delete' }}">{{ trashed ? 'Restore'|t('app') : 'Move to Trash'|t('calendar') }}</a></li>
@@ -87,6 +87,7 @@
 </div>
 {% js %}
 (() => {
+    {% include 'calendar/bookings/_confirm-booking-decision-js' with {bookingDecision: true} %}
     document.querySelectorAll('.booking-status-control').forEach(control => {
         const spinner = control.querySelector('.spinner');
         $(control).on('change', 'select', async event => {
@@ -102,12 +103,22 @@
             control.setAttribute('aria-busy', 'true');
             spinner.classList.remove('hidden');
             try {
+                const row = control.closest('tr');
+                let statusReason;
+                if (status === 'declined' || status === 'cancelled') {
+                    picker.setValue(previous, true);
+                    const emailCount = Number(row.hasAttribute(`data-requester-${status}-email`));
+                    const customer = row.querySelector('.booking-customer a').textContent.trim();
+                    statusReason = await confirmBookingDecision(picker.$control_input[0], null, emailCount, row.dataset.bookingResource, {status, customer});
+                    if (statusReason === null) return;
+                }
                 const response = await Craft.sendActionRequest('POST', 'calendar/bookings/set-status', {
-                    data: {bookingId: control.dataset.bookingId, bookingStatus: status},
+                    data: {bookingId: control.dataset.bookingId, bookingStatus: status, statusReason},
                 });
                 if (!response.data.success) throw new Error(response.data.message);
                 picker.setValue(response.data.bookingStatus, true);
                 select.dataset.savedStatus = select.value;
+                row.dataset.bookingStatus = select.value;
                 const updated = control.closest('tr').querySelector('[data-booking-updated]');
                 if (updated && response.data.updated) {
                     const time = updated.querySelector('time');

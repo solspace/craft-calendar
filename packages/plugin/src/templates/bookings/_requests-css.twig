@@ -1,4 +1,5 @@
 {% include 'calendar/_components/_index-table-css' %}
+{% include 'calendar/bookings/_request-availability-css' %}
 .booking-request-filters { display:flex; align-items:center; flex-wrap:wrap; gap:10px; width:100%; margin:0; }
 .booking-request-filters > .select.selectize { width:180px; }
 .booking-request-filters .selectize-input .item > .flex,
@@ -12,10 +13,10 @@
 .request-table tbody td { padding-block:16px; vertical-align:middle; }
 .request-customer { color:var(--link-color); font-weight:600; text-align:start; cursor:pointer; }
 .request-secondary { margin-top:4px; font-size:12px; }
-.request-calendar, .request-availability { display:flex; align-items:center; gap:8px; }
+.request-calendar { display:flex; align-items:center; gap:8px; }
 .request-calendar .color-indicator { margin:0; flex-shrink:0; }
 .request-time { line-height:1.5; white-space:nowrap; }
-.request-availability { gap:6px; color:var(--success-color,#27833e); white-space:nowrap; }
+.request-table tr.sel .request-availability:not(.request-warning) { color:#d2fbe2; }
 .request-warning { color:var(--warning-color,#b45309); }
 .request-warning-description {
     margin-top:2px;
@@ -23,8 +24,7 @@
     color:color-mix(in srgb,var(--fg-warning,#b45309) 24%,var(--light-text-color,var(--text-color)));
     line-height:1.35;
 }
-.request-availability [data-icon] { display:inline-flex; align-items:center; justify-content:center; width:16px; flex:0 0 16px; font-size:14px; line-height:1; }
-{% include 'calendar/bookings/_unavailable-row-css' %}.request-actions-column { width:1%; }
+.request-actions-column { width:1%; }
 .request-actions {
     display:flex;
     align-items:center;
@@ -43,39 +43,69 @@
 }
 .request-action-icon { display:flex; flex:0 0 12px; }
 .request-action-icon svg { display:block; width:12px; height:12px; fill:currentColor; }
+.request-row-actions {
+    justify-content:flex-end;
+    gap:6px;
+    min-width:170px;
+}
 .request-empty { text-align:center; padding-block:40px !important; }
-.request-history { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding:12px 14px; background:var(--bg-notice,#f0f9ff); color:var(--fg-notice,#0369a1); border:1px solid var(--border-notice,#bae6fd); border-radius:var(--radius-lg,5px); }
+.request-history {
+    --history-bg:var(--bg-notice,#f0f9ff);
+    --history-fg:var(--fg-notice,#0369a1);
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:16px;
+    padding:12px 14px;
+    background:var(--history-bg);
+    color:var(--history-fg);
+    border:1px solid var(--border-notice,#bae6fd);
+    border-radius:var(--radius-lg,5px);
+}
 .request-history[data-status="confirmed"] {
-    background:var(--bg-success,light-dark(#ecfdf5,#17332a));
-    color:var(--fg-success,light-dark(#08734f,#8cdec1));
-    border-color:var(--border-success,light-dark(#a7e7cf,#366957));
+    --history-bg:light-dark(#ecfdf3,rgb(51 208 116 / 13%));
+    --history-fg:light-dark(#14633e,#8ce5b3);
+    border-color:light-dark(#94d5ad,rgb(51 208 116 / 40%));
 }
 .request-history > [data-icon] { display:inline-flex; align-items:center; justify-content:center; flex:0 0 16px; font-size:16px; line-height:1; }
 .request-history > [data-request-history-message] { flex:1; min-width:160px; line-height:1.5; }
-.request-history > .btn { flex-shrink:0; }
+.request-history > .btn:not(.hidden) {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+    gap:6px;
+    height:28px;
+    min-height:28px;
+    padding:0 10px;
+    background:var(--history-fg);
+    color:var(--pane-bg,light-dark(#fff,#161b22));
+    font-size:12px;
+    font-weight:600;
+}
+.request-history > .btn:hover:not(:disabled) {
+    background:color-mix(in srgb,var(--history-fg) 88%,var(--history-bg));
+}
+.request-history > .btn:disabled { opacity:.55; }
 .request-history.hidden { display:none; }
 #request-results[aria-busy="true"] { opacity:.65; pointer-events:none; }
 
-.request-actions .request-action-reschedule {
-    --reschedule-color:light-dark(var(--amber-800,#92400e),var(--fg-warning,#e3b341));
-    --reschedule-bg:light-dark(
-        var(--amber-200,#fde68a),
-        color-mix(in srgb,var(--reschedule-color) 16%,var(--pane-bg,#fff))
-    );
-    background:var(--reschedule-bg);
-    color:var(--reschedule-color);
-    box-shadow:inset 0 0 0 1px var(--border-warning,#d7a94b);
+.btn.booking-positive-btn {
+    color:light-dark(#14633e,#8ce5b3);
+    background:light-dark(#def6e7,rgb(51 208 116 / 13%));
+    box-shadow:inset 0 0 0 1px light-dark(#94d5ad,rgb(51 208 116 / 40%));
 }
-.request-actions .request-action-reschedule:hover {
-    background:color-mix(in srgb,var(--reschedule-bg) 90%,var(--reschedule-color));
+.btn.booking-positive-btn:hover:not(:disabled) {
+    background:light-dark(#ccefdc,rgb(51 208 116 / 22%));
 }
-.request-actions .request-action-confirm {
-    background:light-dark(#a7ddd3,var(--enabled-color,#11a697));
-    color:light-dark(#155c51,#10221e);
-    box-shadow:none;
+.btn.request-action-choose-time {
+    color:light-dark(var(--text-color),#edf2f7);
+    background:light-dark(var(--button-bg),#353e49);
+    box-shadow:inset 0 0 0 1px light-dark(transparent,rgb(255 255 255 / 16%));
 }
-.request-actions .request-action-confirm:hover {
-    background:light-dark(#91d2c6,color-mix(in srgb,var(--enabled-color,#11a697) 86%,#fff));
+.btn.request-action-choose-time:hover:not(:disabled) {
+    background:light-dark(var(--button-bg--hover),#414c59);
 }
 {% include 'calendar/bookings/_decline-button-css' %}
 .request-actions .btn:focus-visible { outline:2px solid var(--focus-ring-color,var(--link-color)); outline-offset:2px; }
@@ -96,7 +126,4 @@
 }
 
 .request-bulk-actions > .btn { height:34px; padding-block:0; }
-.modal.fitted.request-decline-modal { width:440px; max-width:calc(100vw - 40px); }
-.request-decline-modal .body { padding:24px; }
-.request-decline-modal h2 { margin:0 0 12px; }
-.request-decline-modal p { margin:0; }
+{% include 'calendar/bookings/_booking-decision-css' %}

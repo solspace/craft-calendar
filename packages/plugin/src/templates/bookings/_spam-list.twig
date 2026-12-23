@@ -47,16 +47,18 @@
                         <td>{{ row.dateCreated|date('medium') }}</td>
                         <td>{{ row.reason }}</td>
                         <td>
-                            <div class="request-actions">
-                                <button type="button" class="btn" data-spam-review="{{ row.id }}" aria-haspopup="dialog"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('eye') }}</span>{{ 'Review'|t('calendar') }}</button>
+                            <div class="request-actions request-row-actions">
                                 {% if permissions.create %}
-                                    <form method="post" id="booking-spam-restore-{{ row.id }}" data-spam-row-action>
+                                    {% if unavailable %}
+                                        <button type="button" class="btn" data-spam-review="{{ row.id }}" aria-haspopup="dialog"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('calendar') }}</span>{{ 'Choose a time'|t('calendar') }}</button>
+                                    {% endif %}
+                                    <form method="post" id="booking-spam-restore-{{ row.id }}" data-spam-row-action{% if unavailable %} hidden{% endif %}>
                                         {{ csrfInput() }}
                                         {{ actionInput('calendar/bookings/restore-spam') }}
                                         {{ hiddenInput('spamId', row.id) }}
                                         {{ hiddenInput('start') }}
                                         {{ redirectInput(returnUrl) }}
-                                        <button type="submit" class="btn {{ unavailable ? 'request-action-reschedule' : 'request-action-confirm' }}" title="{{ 'Restore to Requests'|t('calendar') }}"{% if unavailable %} data-spam-review="{{ row.id }}" aria-haspopup="dialog"{% endif %}><span class="request-action-icon" aria-hidden="true">{{ iconSvg('rotate-left') }}</span><span data-spam-restore-label>{{ 'Restore'|t('app') }}</span></button>
+                                        <button type="submit" class="btn booking-positive-btn" title="{{ 'Restore to Requests'|t('calendar') }}"><span class="request-action-icon" aria-hidden="true">{{ iconSvg('rotate-left') }}</span><span data-spam-restore-label>{{ 'Restore'|t('app') }}</span></button>
                                     </form>
                                 {% endif %}
                                 {% if permissions.delete %}
@@ -65,7 +67,7 @@
                                         {{ actionInput('calendar/bookings/discard-spam') }}
                                         {{ hiddenInput('spamId', row.id) }}
                                         {{ redirectInput(returnUrl) }}
-                                        <button type="submit" class="btn booking-decline-btn" data-discard-spam><span class="request-action-icon" aria-hidden="true">{{ iconSvg('trash') }}</span> {{ 'Discard'|t('app') }}</button>
+                                        <button type="submit" class="btn booking-decline-btn" data-discard-spam><span class="request-action-icon" aria-hidden="true">{{ iconSvg('trash') }}</span> {{ 'Delete'|t('app') }}</button>
                                     </form>
                                 {% endif %}
                             </div>
@@ -99,8 +101,8 @@
                     <span>{{ 'Bulk restore blocked. Choose new times individually.'|t('calendar') }}</span>
                 </span>
                 <span class="light" data-spam-selection-count role="status"></span>
-                <button type="submit" name="action" value="calendar/bookings/restore-spam" class="btn request-action-confirm" data-spam-bulk-restore disabled><span class="request-action-icon" aria-hidden="true">{{ iconSvg('rotate-left') }}</span> {{ 'Restore selected'|t('calendar') }}</button>
-                <button type="submit" name="action" value="calendar/bookings/discard-spam" class="btn booking-decline-btn" data-discard-spam data-spam-bulk-discard disabled><span class="request-action-icon" aria-hidden="true">{{ iconSvg('trash') }}</span> {{ 'Discard selected'|t('calendar') }}</button>
+                <button type="submit" name="action" value="calendar/bookings/restore-spam" class="btn booking-positive-btn" data-spam-bulk-restore disabled><span class="request-action-icon" aria-hidden="true">{{ iconSvg('rotate-left') }}</span> {{ 'Restore selected'|t('calendar') }}</button>
+                <button type="submit" name="action" value="calendar/bookings/discard-spam" class="btn booking-decline-btn" data-discard-spam data-spam-bulk-discard disabled><span class="request-action-icon" aria-hidden="true">{{ iconSvg('trash') }}</span> {{ 'Delete selected'|t('calendar') }}</button>
             </form>
         </div>
     </div>
