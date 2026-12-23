@@ -83,7 +83,16 @@
                 <p id="demo-prefix-error" data-prefix-error class="error" hidden>{{ "Enter a folder name using letters, numbers, hyphens, underscores, or dots. Start with a letter or number."|t('calendar') }}</p>
                 <div class="pane warning calendar-demo-note" data-existing-templates role="note" {{ not templatesExist ? 'hidden' }}>
                     <svg class="calendar-demo-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
-                    <p><strong>{{ "Folder already exists."|t('calendar') }}</strong> {{ "Installing here may overwrite existing files. Choose a different folder or back up its contents first."|t('calendar') }}</p>
+                    <div>
+                        <p><strong>{{ "Folder already exists."|t('calendar') }}</strong> {{ "You can reinstall an unchanged Calendar demo here. If you’ve customized the demo, choose a different folder."|t('calendar') }}</p>
+                        {{ forms.checkbox({
+                            id: 'demo-confirm-reinstall',
+                            name: 'confirmedPrefix',
+                            value: prefix,
+                            label: "Reinstall the Calendar demo in this folder"|t('calendar'),
+                            disabled: readOnly or not templatesExist,
+                        }) }}
+                    </div>
                 </div>
                 <div class="calendar-demo-check-status" role="status" aria-live="polite" hidden>
                     <span data-destination-status></span>

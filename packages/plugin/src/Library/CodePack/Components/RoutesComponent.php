@@ -2,9 +2,11 @@
 
 namespace Solspace\Calendar\Library\CodePack\Components;
 
-use craft\db\Query;
-use craft\helpers\Json;
+use craft\helpers\ArrayHelper;
+use craft\helpers\StringHelper;
 use craft\services\ProjectConfig;
+use Solspace\Calendar\Library\CodePack\CodePack;
+use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
 
 class RoutesComponent extends AbstractJsonComponent
 {
@@ -13,82 +15,42 @@ class RoutesComponent extends AbstractJsonComponent
      */
     public function install(?string $prefix = null): void
     {
-        $routeService = \Craft::$app->routes;
-
-        $existingRoutes = [];
-        if (version_compare(\Craft::$app->getVersion(), '3.1', '>=')) {
-            /** @var ProjectConfig $config */
-            $config = \Craft::$app->getProjectConfig();
-            $existingRoutes = $config->get('routes');
+        foreach ($this->prepareInstall(CodePack::getValidatedPrefix($prefix ?? ''), false) as $uid => [$urlParts, $template]) {
+            \Craft::$app->getRoutes()->saveRoute($urlParts, $template, null, $uid);
         }
+    }
 
-        $data = $this->getData();
-        $demoFolder = $prefix.'/';
+    /**
+     * @throws CodePackException
+     */
+    public function prepareInstall(string $prefix, bool $reinstall): array
+    {
+        $existingRoutes = \Craft::$app->getProjectConfig()->get(ProjectConfig::PATH_ROUTES) ?? [];
+        $newRoutes = [];
 
-        if (version_compare(\Craft::$app->getVersion(), '3.1', '>=') && $existingRoutes) {
-            $this->deleteExistingCodePackRoutes($data, $existingRoutes);
-            $existingRoutes = $config->get('routes');
-        }
+        foreach ($this->getPreparedRoutes($prefix) as [$uriParts, $template]) {
+            $matchingRoutes = array_filter(
+                $existingRoutes,
+                static fn (array $route) => ($route['uriParts'] ?? null) === $uriParts
+            );
+            if ([] === $matchingRoutes) {
+                $newRoutes[StringHelper::UUID()] = [$uriParts, $template];
 
-        foreach ($data as $route) {
-            if (isset($route->urlParts, $route->template) && \is_array($route->urlParts)) {
-                $urlParts = $route->urlParts;
+                continue;
+            }
 
-                array_walk_recursive($urlParts, static function (&$value) {
-                    $value = stripslashes($value);
-                });
-
-                $urlParts[0] = $demoFolder.$urlParts[0];
-
-                $pattern = '/(\/?)(.*)/';
-                $template = preg_replace($pattern, "$1{$demoFolder}$2", $route->template, 1);
-
-                // Compile the URI parts into a regex pattern
-                $uriPattern = '';
-                $uriParts = array_filter($urlParts);
-                $subpatternNameCounts = [];
-
-                foreach ($uriParts as $part) {
-                    if (\is_string($part)) {
-                        $uriPattern .= preg_quote($part, '/');
-                    } elseif (\is_array($part)) {
-                        // Is the name a valid handle?
-                        if (preg_match('/^[a-zA-Z]\w*$/', $part[0])) {
-                            $subpatternName = $part[0];
-                        } else {
-                            $subpatternName = 'any';
-                        }
-
-                        // Make sure it's unique
-                        if (isset($subpatternNameCounts[$subpatternName])) {
-                            ++$subpatternNameCounts[$subpatternName];
-
-                            // Append the count to the end of the name
-                            $subpatternName .= $subpatternNameCounts[$subpatternName];
-                        } else {
-                            $subpatternNameCounts[$subpatternName] = 1;
-                        }
-
-                        // Add the var as a named subpattern
-                        $uriPattern .= '<'.preg_quote($subpatternName, '/').':'.$part[1].'>';
-                    }
-                }
-
-                if (version_compare(\Craft::$app->getVersion(), '3.1', '>=')) {
-                    $uuid = $this->findExistingRoute($uriParts, $existingRoutes);
-                    $routeService->saveRoute($urlParts, $template, null, $uuid);
-                } else {
-                    $id = (new Query())
-                        ->select('id')
-                        ->from('{{%routes}}')
-                        ->where(['uriParts' => Json::encode($uriParts)])
-                        ->scalar()
-                    ;
-
-                    $routeService->saveRoute($urlParts, $template, null, $id ?: null);
-                }
+            $existingRoute = reset($matchingRoutes);
+            if (
+                !$reinstall
+                || 1 !== \count($matchingRoutes)
+                || ($existingRoute['template'] ?? null) !== $template
+                || isset($existingRoute['siteUid'])
+            ) {
+                throw new CodePackException('A CodePack route already exists.');
             }
         }
+
+        return $newRoutes;
     }
 
     /**
@@ -100,68 +62,24 @@ class RoutesComponent extends AbstractJsonComponent
         $this->fileName = 'routes.json';
     }
 
-    private function findExistingRoute(array $uriParts, ?array $existingRoutes = null): int|string|null
+    private function getPreparedRoutes(string $prefix): iterable
     {
-        if (!$existingRoutes) {
-            return null;
-        }
+        $demoFolder = $prefix.'/';
 
-        foreach ($existingRoutes as $uuid => $route) {
-            if (Json::encode($route['uriParts']) === Json::encode($uriParts)) {
-                return $uuid;
+        foreach ($this->getData() as $route) {
+            if (!isset($route->urlParts, $route->template) || !\is_array($route->urlParts)) {
+                continue;
             }
+
+            $urlParts = $route->urlParts;
+            array_walk_recursive($urlParts, static function (&$value) {
+                $value = stripslashes($value);
+            });
+
+            $urlParts[0] = $demoFolder.$urlParts[0];
+            $template = preg_replace('/(\/?)(.*)/', "$1{$demoFolder}$2", $route->template, 1);
+
+            yield [ArrayHelper::filterEmptyStringsFromArray($urlParts), $template];
         }
-
-        return null;
-    }
-
-    private function deleteExistingCodePackRoutes(array $codePackRoutes, array $existingRoutes): void
-    {
-        $routeService = \Craft::$app->routes;
-        $codePackRoutes[] = (object) [
-            'urlParts' => ['resources\/event_data\/', ['number', '\\\d+']],
-            'template' => '/resources/event_data',
-        ];
-
-        foreach ($existingRoutes as $uuid => $existingRoute) {
-            foreach ($codePackRoutes as $codePackRoute) {
-                if ($this->isCodePackRoute($existingRoute, $codePackRoute)) {
-                    $routeService->deleteRouteByUid($uuid);
-
-                    break;
-                }
-            }
-        }
-    }
-
-    private function isCodePackRoute(array $existingRoute, object $codePackRoute): bool
-    {
-        if (
-            !isset($existingRoute['uriParts'], $existingRoute['template'], $codePackRoute->urlParts, $codePackRoute->template)
-            || !\is_array($existingRoute['uriParts'])
-            || !\is_array($codePackRoute->urlParts)
-        ) {
-            return false;
-        }
-
-        $codePackUriParts = $codePackRoute->urlParts;
-        array_walk_recursive($codePackUriParts, static function (&$value) {
-            $value = stripslashes($value);
-        });
-
-        $existingUriParts = $existingRoute['uriParts'];
-        $existingFirstPart = array_shift($existingUriParts);
-        $codePackFirstPart = array_shift($codePackUriParts);
-
-        if (!\is_string($existingFirstPart) || !\is_string($codePackFirstPart)) {
-            return false;
-        }
-
-        $existingTemplate = (string) $existingRoute['template'];
-        $codePackTemplate = (string) $codePackRoute->template;
-
-        return str_ends_with($existingFirstPart, $codePackFirstPart)
-            && Json::encode($existingUriParts) === Json::encode($codePackUriParts)
-            && str_ends_with($existingTemplate, $codePackTemplate);
     }
 }

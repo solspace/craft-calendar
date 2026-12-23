@@ -43,10 +43,12 @@
       "Enter a folder name using letters, numbers, hyphens, underscores, or dots. Start with a letter or number."
     );
     const warning = root.querySelector("[data-existing-templates]");
+    const confirmReinstall = form.querySelector("#demo-confirm-reinstall");
     const checkStatus = root.querySelector(".calendar-demo-check-status");
     const checkMessage = root.querySelector("[data-destination-status]");
     const retryCheck = root.querySelector("[data-retry-destination]");
     let checkedPrefix = form.dataset.checkedPrefix || prefix.value;
+    let destinationExists = !warning.hidden;
     let checking = false;
     let checkFailed = false;
     let checkTimer;
@@ -67,8 +69,13 @@
       }
       if (prefixError) prefixError.hidden = prefix.validity.valid;
       prefix.setAttribute("aria-invalid", String(!prefix.validity.valid));
+      const needsConfirmation = destinationExists && value === checkedPrefix;
+      warning.hidden = !needsConfirmation;
+      confirmReinstall.disabled = readOnly || busy || !needsConfirmation;
+      confirmReinstall.value = value;
       submit.disabled =
-        readOnly || busy || checking || checkFailed || !prefix.validity.valid;
+        readOnly || busy || checking || checkFailed || !prefix.validity.valid ||
+        (needsConfirmation && !confirmReinstall.checked);
 
       submit.classList.toggle("disabled", submit.disabled);
     }
@@ -78,7 +85,8 @@
       checkController?.abort();
       const revision = ++checkRevision;
       const value = prefix.value;
-      warning.hidden = true;
+      destinationExists = false;
+      confirmReinstall.checked = false;
       checkFailed = false;
       checking = !readOnly && prefix.validity.valid;
       checkStatus.hidden = !checking;
@@ -111,7 +119,7 @@
           }
           if (revision !== checkRevision) return;
           checkedPrefix = value;
-          warning.hidden = !payload.templatesExist;
+          destinationExists = payload.templatesExist;
           checkStatus.hidden = true;
         } catch {
           if (revision !== checkRevision) return;
@@ -131,17 +139,15 @@
       }, delay);
     }
 
-    prefix.addEventListener("input", () => {
-      updatePrefix();
-      scheduleDestinationCheck();
-    });
+    prefix.addEventListener("input", () => scheduleDestinationCheck());
+    confirmReinstall.addEventListener("change", updatePrefix);
     retryCheck.addEventListener("click", () => scheduleDestinationCheck(0));
     updatePrefix();
     if (prefix.value !== checkedPrefix) scheduleDestinationCheck(0);
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (busy || readOnly || checking || checkFailed || !form.reportValidity())
+      if (submit.disabled || !form.reportValidity())
         return;
       if (prefix.value !== checkedPrefix) {
         scheduleDestinationCheck(0);
@@ -170,6 +176,9 @@
         });
         const payload = await response.json();
         if (!response.ok || !payload.success || !payload.html) {
+          if (typeof payload.templatesExist === "boolean") {
+            destinationExists = payload.templatesExist;
+          }
           throw new Error(
             payload.message ||
               Craft.t(
@@ -191,6 +200,7 @@
         }
         setup.hidden = false;
         error.hidden = false;
+        confirmReinstall.checked = false;
       } finally {
         busy = false;
         progress.hidden = true;

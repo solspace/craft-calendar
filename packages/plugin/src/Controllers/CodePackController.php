@@ -5,10 +5,9 @@ namespace Solspace\Calendar\Controllers;
 use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\CodePack\CodePack;
-use Solspace\Calendar\Library\CodePack\Exceptions\FileObject\FileObjectException;
+use Solspace\Calendar\Library\CodePack\Exceptions\CodePackException;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Resources\Bundles\CodePackBundle;
-use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
@@ -16,9 +15,6 @@ use yii\web\Response;
 class CodePackController extends BaseController
 {
     public const FLASH_VAR_KEY = 'codepack_prefix';
-
-    private const DEFAULT_PREFIX = 'calendar-demo';
-    private const INVALID_PREFIX = 'Enter a folder name using letters, numbers, hyphens, underscores, or dots. Start with a letter or number.';
 
     /**
      * @throws ForbiddenHttpException
@@ -52,7 +48,7 @@ class CodePackController extends BaseController
             );
         }
 
-        return $this->renderInstaller($codePack, self::DEFAULT_PREFIX);
+        return $this->renderInstaller($codePack, CodePack::DEFAULT_INSTALL_PREFIX);
     }
 
     public function actionInstall(): Response
@@ -64,13 +60,15 @@ class CodePackController extends BaseController
 
         $prefix = $this->getPostedPrefix();
         $codePack = $this->getCodePack();
+        $allowReinstall = $this->request->getBodyParam('confirmedPrefix') === $prefix;
 
         try {
-            $codePack->install($prefix);
-        } catch (FileObjectException|IOExceptionInterface $exception) {
-            $message = strip_tags(str_replace('<br>', ' ', $exception->getMessage()));
+            $codePack->install($prefix, $allowReinstall);
+        } catch (CodePackException $exception) {
+            $message = Calendar::t($exception->getMessage());
+            $templatesExist = $codePack->hasInstallDestination($prefix);
             if ($this->request->getAcceptsJson()) {
-                return $this->asJson(['success' => false, 'message' => $message]);
+                return $this->asJson(['success' => false, 'message' => $message, 'templatesExist' => $templatesExist]);
             }
 
             return $this->renderInstaller($codePack, $prefix, $message);
@@ -96,7 +94,7 @@ class CodePackController extends BaseController
         $this->requirePostRequest();
 
         return $this->asJson([
-            'templatesExist' => $this->destinationExists($this->getCodePack(), $this->getPostedPrefix()),
+            'templatesExist' => $this->getCodePack()->hasInstallDestination($this->getPostedPrefix()),
         ]);
     }
 
@@ -107,7 +105,7 @@ class CodePackController extends BaseController
             'codePack' => $codePack,
             'prefix' => $prefix,
             'readOnly' => !\Craft::$app->getConfig()->getGeneral()->allowAdminChanges,
-            'templatesExist' => $this->destinationExists($codePack, $prefix),
+            'templatesExist' => $codePack->hasInstallDestination($prefix),
         ];
         if (null !== $error) {
             $context['exceptionMessage'] = $error;
@@ -119,24 +117,12 @@ class CodePackController extends BaseController
     private function getPostedPrefix(): string
     {
         $prefix = $this->request->getBodyParam('prefix');
-        if (!\is_string($prefix) || !preg_match('/^[\pL\pN][\pL\pN._-]*$/uD', $prefix)) {
-            throw new BadRequestHttpException(Calendar::t(self::INVALID_PREFIX));
+
+        try {
+            return CodePack::getValidatedPrefix(\is_string($prefix) ? $prefix : '');
+        } catch (CodePackException $exception) {
+            throw new BadRequestHttpException(Calendar::t($exception->getMessage()));
         }
-
-        return $prefix;
-    }
-
-    private function destinationExists(CodePack $codePack, string $prefix): bool
-    {
-        foreach ([$codePack->getTemplates(), $codePack->getAssets()] as $component) {
-            $path = $component->getInstallDirectoryPath().'/'.$prefix;
-            clearstatcache(true, $path);
-            if (file_exists($path) || is_link($path)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function getCrumbs(): array
