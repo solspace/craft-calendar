@@ -124,6 +124,9 @@
             errors: settings.getErrors('bookingRetentionDays'),
         }) }}
 
+        {% if currentUser.admin %}
+            {% include 'calendar/settings/_booking-retention-preview' %}
+        {% endif %}
     </form>
 
 {% endblock %}

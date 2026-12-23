@@ -149,12 +149,30 @@ final class BookingData
 
     public static function preview(\DateTimeImmutable $cutoff): iterable
     {
-        return self::expired($cutoff)
-            ->select(['b.id', 'b.calendarId', 'calendarHandle' => 'c.handle', 'b.bookingStatus', 'b.endDate', 'e.dateUpdated', 'e.dateDeleted'])
-            ->leftJoin(['c' => CalendarRecord::TABLE], '[[c.id]] = [[b.calendarId]]')
-            ->orderBy(['b.id' => \SORT_ASC])
-            ->each()
-        ;
+        return self::previewQuery($cutoff)->each();
+    }
+
+    public static function previewPage(\DateTimeImmutable $cutoff, int $offset, int $limit): array
+    {
+        return self::previewQuery($cutoff)->offset($offset)->limit($limit)->all();
+    }
+
+    public static function previewCount(\DateTimeImmutable $cutoff): int
+    {
+        return (int) self::expired($cutoff)->count();
+    }
+
+    public static function previewCutoff(mixed $value): ?\DateTimeImmutable
+    {
+        if (!\is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
+            return null;
+        }
+
+        $cutoff = \DateTimeImmutable::createFromFormat('!Y-m-d', $value, new \DateTimeZone('UTC'));
+
+        return $cutoff && $cutoff->format('Y-m-d') === $value && $cutoff <= new \DateTimeImmutable()
+            ? $cutoff
+            : null;
     }
 
     /** @return array{erased: int, skipped: int} */
@@ -180,6 +198,15 @@ final class BookingData
         }
 
         return compact('erased', 'skipped');
+    }
+
+    private static function previewQuery(\DateTimeImmutable $cutoff): Query
+    {
+        return self::expired($cutoff)
+            ->select(['b.id', 'b.calendarId', 'calendarHandle' => 'c.handle', 'b.bookingStatus', 'b.endDate', 'e.dateUpdated', 'e.dateDeleted'])
+            ->leftJoin(['c' => CalendarRecord::TABLE], '[[c.id]] = [[b.calendarId]]')
+            ->orderBy(['b.id' => \SORT_ASC])
+        ;
     }
 
     private static function expired(\DateTimeImmutable $cutoff): Query

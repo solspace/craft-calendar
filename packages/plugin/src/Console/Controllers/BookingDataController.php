@@ -28,9 +28,8 @@ class BookingDataController extends Controller
             return ExitCode::UNAVAILABLE;
         }
 
-        $cutoff = \DateTimeImmutable::createFromFormat('!Y-m-d', $this->cutoff, new \DateTimeZone('UTC'));
-        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-        if (!$cutoff || $cutoff->format('Y-m-d') !== $this->cutoff || $cutoff > $now) {
+        $cutoff = BookingData::previewCutoff($this->cutoff);
+        if (!$cutoff) {
             $this->stderr("Pass a valid cutoff date in YYYY-MM-DD format, no later than today (UTC).\n");
 
             return ExitCode::USAGE;

@@ -1,0 +1,89 @@
+{% import '_includes/forms' as forms %}
+
+<section id="booking-retention-preview" aria-labelledby="booking-retention-preview-heading" data-url="{{ cpUrl('calendar/settings/bookings') }}">
+    <h3 id="booking-retention-preview-heading">{{ 'Retention Preview'|t('calendar') }}</h3>
+    <div class="flex flex-wrap">
+        <div>
+            <label class="visually-hidden" for="retention-preview-cutoff">{{ 'Cutoff Date'|t('calendar') }}</label>
+            {{ forms.text({
+                id: 'retention-preview-cutoff',
+                type: 'date',
+                max: 'now'|date('Y-m-d', 'UTC'),
+                describedBy: 'retention-preview-help',
+            }) }}
+        </div>
+        <button type="button" class="btn" data-preview>{{ 'Preview Bookings'|t('calendar') }}</button>
+    </div>
+    <p id="retention-preview-help" class="light">{{ 'Uses midnight UTC at the start of the selected date. The preview leaves bookings and settings unchanged.'|t('calendar') }}</p>
+    <p class="error" role="alert" data-preview-error hidden>{{ 'The retention preview couldn’t load. Try again.'|t('calendar') }}</p>
+    <div data-preview-results></div>
+</section>
+
+{% js %}
+    (() => {
+        const preview = document.getElementById('booking-retention-preview');
+        const cutoff = preview.querySelector('#retention-preview-cutoff');
+        const button = preview.querySelector('[data-preview]');
+        const results = preview.querySelector('[data-preview-results]');
+        const error = preview.querySelector('[data-preview-error]');
+
+        async function loadPreview(page) {
+            if (button.disabled) {
+                return;
+            }
+            cutoff.setCustomValidity(cutoff.value ? '' : Craft.t('calendar', 'Choose a valid cutoff date no later than today (UTC).'));
+            if (!cutoff.reportValidity()) {
+                return;
+            }
+
+            button.disabled = true;
+            cutoff.disabled = true;
+            results.setAttribute('aria-busy', 'true');
+            error.hidden = true;
+            try {
+                const form = new URLSearchParams({
+                    action: 'calendar/settings/preview-booking-retention',
+                    cutoff: cutoff.value,
+                    page,
+                    [Craft.csrfTokenName]: Craft.csrfTokenValue,
+                });
+                const response = await fetch(preview.dataset.url, {
+                    method: 'POST',
+                    headers: {Accept: 'application/json'},
+                    body: form,
+                });
+                if (!response.ok) {
+                    throw new Error();
+                }
+                const data = await response.json();
+                results.innerHTML = data.html;
+                results.querySelector('[data-preview-summary]').focus();
+            } catch {
+                error.hidden = false;
+            } finally {
+                results.removeAttribute('aria-busy');
+                cutoff.disabled = false;
+                button.disabled = false;
+            }
+        }
+
+        cutoff.addEventListener('input', () => {
+            cutoff.setCustomValidity('');
+            results.replaceChildren();
+            error.hidden = true;
+        });
+        cutoff.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                loadPreview(1);
+            }
+        });
+        button.addEventListener('click', () => loadPreview(1));
+        results.addEventListener('click', (event) => {
+            const page = event.target.closest('[data-preview-page]');
+            if (page) {
+                loadPreview(page.dataset.previewPage);
+            }
+        });
+    })();
+{% endjs %}

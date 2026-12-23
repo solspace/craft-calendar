@@ -5,6 +5,7 @@ namespace Solspace\Calendar\Controllers;
 use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
+use Solspace\Calendar\Library\Scheduling\BookingData;
 use Solspace\Calendar\Library\Scheduling\TimeInput;
 use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Models\SettingsModel;
@@ -120,6 +121,38 @@ class SettingsController extends BaseController
         Calendar::getInstance()->requirePro();
 
         return $this->provideTemplate('bookings', ['label' => 'Booking Settings']);
+    }
+
+    public function actionPreviewBookingRetention(): Response
+    {
+        $this->requireCpRequest();
+        $this->requirePostRequest();
+        $this->requireAdmin();
+        Calendar::getInstance()->requirePro();
+
+        $cutoff = BookingData::previewCutoff($this->request->getBodyParam('cutoff'));
+        if (!$cutoff) {
+            throw new BadRequestHttpException(Calendar::t('Choose a valid cutoff date no later than today (UTC).'));
+        }
+
+        $pageSize = 25;
+        $total = BookingData::previewCount($cutoff);
+        $page = (int) filter_var($this->request->getBodyParam('page'), \FILTER_VALIDATE_INT);
+        $page = min(max(1, $page), max(1, (int) ceil($total / $pageSize)));
+        $offset = ($page - 1) * $pageSize;
+        $rows = BookingData::previewPage($cutoff, $offset, $pageSize);
+
+        \Craft::$app->getResponse()->setNoCacheHeaders();
+
+        return $this->asJson([
+            'html' => $this->getView()->renderTemplate('calendar/settings/_booking-retention-results', [
+                'rows' => $rows,
+                'cutoff' => $cutoff->format('Y-m-d'),
+                'total' => $total,
+                'offset' => $offset,
+                'page' => $page,
+            ]),
+        ]);
     }
 
     /**

@@ -42,7 +42,9 @@ Grant **Create Bookings**, **Update Bookings**, **Delete Bookings**, or **Restor
 
 Booking retention is disabled until an administrator sets a retention period in **Calendar → Settings → Bookings → Settings**. A booking is eligible once its end time and last update both predate the cutoff. The policy covers bookings in Trash and permanently deletes eligible records and their Activity. Spam follows the separate 30-day quarantine policy.
 
-List all eligible bookings using a one-time cutoff, even while retention is disabled. Calendar compares the booking end and last update to midnight UTC at the start of the supplied date. The preview leaves bookings and settings untouched.
+Administrators can open **Retention Preview** under **Calendar → Settings → Bookings → Settings** and choose a one-time cutoff, even while retention is disabled. Calendar compares the booking end and last update to midnight UTC at the start of the supplied date. The preview leaves bookings and settings untouched.
+
+To list eligible bookings from the console:
 
 ```sh
 php craft calendar/booking-data/preview --cutoff=2026-11-23
@@ -63,6 +65,10 @@ Review downloads before sharing them. Calendar's erasure applies to Craft's book
 ## Development
 
 Install the JavaScript dependencies with pnpm 11 or newer using `pnpm install --frozen-lockfile`. Use `pnpm build` for production assets, `pnpm lint` for JavaScript checks, and `pnpm --filter @cal/app test --run` for the application tests. `pnpm audit` checks the workspace dependencies for known vulnerabilities.
+
+## Calendar diagnostics
+
+Run `php craft calendar/doctor` for a read-only report of pending Calendar migrations, failed jobs in Craft's built-in database queue, the retention setting, and invalid booking rules. The command exits with a nonzero status when a check finds a problem. Queue counts describe the database state, and worker health should be checked separately.
 
 ## Resaving events
 

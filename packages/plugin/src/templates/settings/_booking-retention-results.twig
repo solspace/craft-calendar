@@ -1,0 +1,46 @@
+<p tabindex="-1" data-preview-summary>
+    {% if total %}
+        {{ 'Showing {first}–{last} of {total} eligible bookings through {cutoff} (UTC).'|t('calendar', {
+            first: offset + 1,
+            last: offset + rows|length,
+            total,
+            cutoff,
+        }) }}
+    {% else %}
+        {{ 'No bookings were eligible through {cutoff} (UTC).'|t('calendar', {cutoff}) }}
+    {% endif %}
+</p>
+{% if rows %}
+    <div class="tableview">
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th scope="col">{{ 'ID'|t('app') }}</th>
+                    <th scope="col">{{ 'Calendar'|t('calendar') }}</th>
+                    <th scope="col">{{ 'Status'|t('calendar') }}</th>
+                    <th scope="col">{{ 'Booking End (UTC)'|t('calendar') }}</th>
+                    <th scope="col">{{ 'Last Updated (UTC)'|t('calendar') }}</th>
+                    <th scope="col">{{ 'In Trash'|t('calendar') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for booking in rows %}
+                    <tr>
+                        <td>{{ booking.id }}</td>
+                        <td>{{ booking.calendarHandle ?? '#' ~ booking.calendarId }}</td>
+                        <td>{{ booking.bookingStatus|capitalize|t('calendar') }}</td>
+                        <td>{{ booking.endDate }}</td>
+                        <td>{{ booking.dateUpdated }}</td>
+                        <td>{{ (booking.dateDeleted is not null ? 'Yes' : 'No')|t('calendar') }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if page > 1 or offset + rows|length < total %}
+        <div class="buttons">
+            <button type="button" class="btn" data-preview-page="{{ page - 1 }}" {{ page == 1 ? 'disabled' }}>{{ 'Previous'|t('calendar') }}</button>
+            <button type="button" class="btn" data-preview-page="{{ page + 1 }}" {{ offset + rows|length >= total ? 'disabled' }}>{{ 'Next'|t('calendar') }}</button>
+        </div>
+    {% endif %}
+{% endif %}

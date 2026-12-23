@@ -266,6 +266,9 @@ class BookingStorageTest extends TestCase
         self::assertSame($old, $preview[0]['endDate']);
         self::assertSame($old, $preview[0]['dateUpdated']);
         self::assertSame($old, $preview[0]['dateDeleted']);
+        self::assertSame(1, BookingData::previewCount($cutoff));
+        self::assertSame($preview, BookingData::previewPage($cutoff, 0, 1));
+        self::assertSame([], BookingData::previewPage($cutoff, 1, 1));
         self::assertSame([1], BookingData::expiredIds(30, $now));
 
         $this->db->createCommand()->update('calendar_bookings', ['endDate' => $recent], ['id' => 1])->execute();
@@ -275,6 +278,14 @@ class BookingStorageTest extends TestCase
         self::assertSame(0, (new SettingsModel())->getBookingRetentionDays());
         self::assertSame(30, (new SettingsModel(['bookingRetentionDays' => '0030']))->getBookingRetentionDays());
         self::assertSame(0, (new SettingsModel(['bookingRetentionDays' => '1e3']))->getBookingRetentionDays());
+    }
+
+    public function testRetentionPreviewAcceptsOnlyValidUtcCutoffDates(): void
+    {
+        self::assertSame('2020-02-29T00:00:00+00:00', BookingData::previewCutoff('2020-02-29')?->format(\DATE_ATOM));
+        self::assertNull(BookingData::previewCutoff('2021-02-29'));
+        self::assertNull(BookingData::previewCutoff('2099-01-01'));
+        self::assertNull(BookingData::previewCutoff(['2020-01-01']));
     }
 
     public function testPublicRequestsCannotSaveOrNotifyWithoutCaptchaVerification(): void
