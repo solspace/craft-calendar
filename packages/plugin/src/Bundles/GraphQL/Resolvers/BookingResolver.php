@@ -58,6 +58,9 @@ final class BookingResolver
         $resource = BookingPermissions::resource($args['calendar'], $args['siteId']);
         $date = self::day($args['date'], new \DateTimeZone($resource->getSchedulingSettings()->timezone));
 
+        // Availability reads booking rows directly, outside Craft's element query cache tracking.
+        \Craft::$app->getElements()->collectCacheTags(Booking::find()->getCacheTags());
+
         return Calendar::getInstance()->bookings->availableSlots($resource, $date->format('Y-m-d'), public: false);
     }
 
@@ -200,7 +203,7 @@ final class BookingResolver
             'timezone' => $zone->getName(),
             'trashed' => $trashed,
         ];
-        if (BookingPermissions::details($resource)) {
+        if (BookingPermissions::details($resource, $booking->customerSiteId)) {
             $result += ['customerName' => $booking->customerName, 'customerEmail' => $booking->customerEmail, 'notes' => $booking->notes];
         }
 

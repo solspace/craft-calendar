@@ -2,6 +2,8 @@
 
 namespace Solspace\Calendar\Bundles\GraphQL;
 
+use craft\controllers\GraphqlController;
+use craft\events\ExecuteGqlQueryEvent;
 use craft\events\RegisterGqlMutationsEvent;
 use craft\events\RegisterGqlQueriesEvent;
 use craft\events\RegisterGqlSchemaComponentsEvent;
@@ -151,6 +153,19 @@ class GraphQLBundle implements BundleInterface
                 $event->queries[$calendarInstance->name] = $queryPermissions;
                 $event->mutations[$calendarInstance->name] = $mutationPermissions;
             }
+        );
+
+        Event::on(
+            Gql::class,
+            Gql::EVENT_BEFORE_EXECUTE_GQL_QUERY,
+            static function (ExecuteGqlQueryEvent $event): void {
+                if (\Craft::$app->controller instanceof GraphqlController
+                    && preg_match('/\b(?:booking|bookings|bookingAvailability|createBooking|updateBooking|trashBooking|restoreBooking)\b/', $event->query)
+                ) {
+                    // Set the policy before execution so it also applies to Craft cache hits.
+                    \Craft::$app->getResponse()->getHeaders()->set('Cache-Control', 'private, no-store');
+                }
+            },
         );
 
         Event::on(

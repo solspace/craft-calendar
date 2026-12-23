@@ -274,6 +274,8 @@ class BookingStorageTest extends TestCase
             return $response;
         });
         $controller->actionRequest();
+        self::assertSame('private, no-store', \Craft::$app->getResponse()->getHeaders()->get('Cache-Control'));
+        self::assertSame('no-referrer', \Craft::$app->getResponse()->getHeaders()->get('Referrer-Policy'));
         self::assertSame(2, (int) $this->db->createCommand('SELECT COUNT(*) FROM calendar_bookings')->queryScalar());
         self::assertSame([], $this->queue->jobs);
     }
@@ -712,6 +714,7 @@ class BookingStorageTest extends TestCase
             public string $timeZone = 'UTC';
             public array $loadedModules = [];
             public ?Request $request = null;
+            private ?Response $response = null;
             public ?Elements $elements = null;
             public array $notificationTemplates = [];
 
@@ -720,6 +723,11 @@ class BookingStorageTest extends TestCase
             public function getDb()
             {
                 return $this->db;
+            }
+
+            public function getResponse(): Response
+            {
+                return $this->response ??= (new \ReflectionClass(Response::class))->newInstanceWithoutConstructor();
             }
 
             public function getQueue()

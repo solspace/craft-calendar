@@ -7,6 +7,7 @@ use craft\models\Site;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\SchedulingSettings;
+use yii\web\Response;
 
 final class BookingManagement
 {
@@ -21,6 +22,15 @@ final class BookingManagement
             'cancel' => $open && $settings->allowCustomerCancellation && $seconds >= $settings->cancellationNotice * 3600,
             'reschedule' => $open && $settings->active && $settings->allowCustomerRescheduling && $seconds >= $settings->reschedulingNotice * 3600,
         ];
+    }
+
+    public static function protectResponse(Response $response): void
+    {
+        $response->getHeaders()
+            ->set('Cache-Control', 'private, no-store')
+            ->set('Referrer-Policy', 'no-referrer')
+            ->set('X-Robots-Tag', 'noindex, nofollow')
+        ;
     }
 
     public static function urlForBooking(Booking $booking, CalendarModel $calendar): ?string

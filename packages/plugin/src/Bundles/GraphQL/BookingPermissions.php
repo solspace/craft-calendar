@@ -74,9 +74,18 @@ final class BookingPermissions
         return $resource;
     }
 
-    public static function details(CalendarModel $resource): bool
+    public static function details(CalendarModel $resource, ?int $customerSiteId): bool
     {
-        return self::allows($resource, 'details');
+        if (!self::privateSchema() || !self::allows($resource, 'details')) {
+            return false;
+        }
+
+        $allowedSites = array_column(Gql::getAllowedSites(), 'id');
+
+        // Older bookings have no recorded customer site.
+        return $customerSiteId === null
+            ? !array_diff(array_keys($resource->getSiteSettings()), $allowedSites)
+            : \in_array($customerSiteId, $allowedSites, true);
     }
 
     private static function privateSchema(): bool

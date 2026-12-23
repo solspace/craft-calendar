@@ -729,6 +729,7 @@ class BookingsController extends BaseController
     {
         $this->requireSiteRequest();
         $this->requirePostRequest();
+        BookingManagement::protectResponse(\Craft::$app->getResponse());
         $request = \Craft::$app->request;
         $calendar = $this->publicCalendar((int) $request->getRequiredBodyParam('calendarId'));
         $settings = $calendar->getSchedulingSettings();
@@ -798,6 +799,7 @@ class BookingsController extends BaseController
     public function actionManage(): Response
     {
         $this->requireSiteRequest();
+        BookingManagement::protectResponse(\Craft::$app->getResponse());
         $request = \Craft::$app->getRequest();
         $service = Calendar::getInstance()->bookings;
         if (!$request->getIsPost()) {
@@ -867,7 +869,7 @@ class BookingsController extends BaseController
         if (!\is_string($date) || !Availability::validDate($date)) {
             throw new BadRequestHttpException();
         }
-        \Craft::$app->getResponse()->getHeaders()->set('Cache-Control', 'no-store');
+        BookingManagement::protectResponse(\Craft::$app->getResponse());
         $service = Calendar::getInstance()->bookings;
         $booking = $service->customerBooking($request->getQueryParam('bookingKey'));
 

@@ -32,7 +32,7 @@ Event times use local wall time with a separate timezone. For all-day writes, us
 
 ## Booking GraphQL API
 
-On Calendar Pro, grant **View Bookings** to a private Craft GraphQL schema to use `booking`, `bookings`, and `bookingAvailability`. Each takes a booking calendar handle and `siteId`. To include names, email addresses, and notes, also grant **View Booking Customer Details**. Public schemas cannot access booking operations.
+On Calendar Pro, grant **View Bookings** to a private Craft GraphQL schema to use `booking`, `bookings`, and `bookingAvailability`. Each takes a booking calendar handle and `siteId`. To include names, email addresses, and notes, also grant **View Booking Customer Details** and give the schema access to the booking’s customer site. For older bookings without a recorded customer site, the schema needs access to every site sharing the resource. Public schemas cannot access booking operations.
 
 Grant **Create Bookings**, **Update Bookings**, **Delete Bookings**, or **Restore Bookings** to enable `createBooking`, `updateBooking`, `trashBooking`, or `restoreBooking`, respectively. A schema needs access to every site sharing a resource to change its bookings. Use ISO 8601 timestamps with seconds and a timezone offset for writes. For availability and date-range filters, use local dates in `YYYY-MM-DD` format.
 

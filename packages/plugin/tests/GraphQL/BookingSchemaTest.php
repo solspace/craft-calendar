@@ -79,7 +79,7 @@ class BookingSchemaTest extends TestCase
             $gql->schema = new GqlSchema(['scope' => $read]);
             self::assertSame(['booking', 'bookings', 'bookingAvailability'], array_column(BookingSchema::queries(), 'name'));
             self::assertSame([], BookingSchema::mutations());
-            self::assertFalse(BookingPermissions::details($resource));
+            self::assertFalse(BookingPermissions::details($resource, 1));
 
             $write = [...$read, 'Bookings.room-uid:save', 'BookingDetails.room-uid:read'];
             $gql->schema = new GqlSchema(['scope' => $write, 'isPublic' => true]);
@@ -87,7 +87,7 @@ class BookingSchemaTest extends TestCase
             self::assertSame([], BookingSchema::mutations());
 
             $gql->schema = new GqlSchema(['scope' => $write]);
-            self::assertTrue(BookingPermissions::details($resource));
+            self::assertTrue(BookingPermissions::details($resource, 1));
 
             try {
                 BookingPermissions::resource('room', 1, 'save');
@@ -97,6 +97,7 @@ class BookingSchemaTest extends TestCase
             }
 
             $gql->schema = new GqlSchema(['scope' => [...$write, 'sites.secondary:read']]);
+            self::assertTrue(BookingPermissions::details($resource, null));
             self::assertSame(['updateBooking'], array_column(BookingSchema::mutations(), 'name'));
             self::assertSame($resource, BookingPermissions::resource('room', 1, 'save'));
 

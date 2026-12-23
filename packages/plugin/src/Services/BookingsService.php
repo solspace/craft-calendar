@@ -324,8 +324,7 @@ class BookingsService extends Component
 
     public function renderCustomerManagement(mixed $token, array $options = []): string
     {
-        $response = \Craft::$app->getResponse();
-        $response->getHeaders()->set('Cache-Control', 'no-store')->set('Referrer-Policy', 'no-referrer')->set('X-Robots-Tag', 'noindex, nofollow');
+        BookingManagement::protectResponse(\Craft::$app->getResponse());
         $view = \Craft::$app->getView();
         $viewOptions = [
             'showHeading' => (bool) ($options['showHeading'] ?? true),
