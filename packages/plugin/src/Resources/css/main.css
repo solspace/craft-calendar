@@ -13,6 +13,30 @@
   box-shadow: inset 0 0 1px rgba(0, 0, 0, 0.6);
 }
 
+.booking-subnav li > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.booking-subnav-icon {
+  display: grid;
+  flex: 0 0 16px;
+  place-items: center;
+}
+
+.booking-subnav-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.booking-subnav li > a > .badge {
+  flex: none;
+  margin-inline: 0;
+}
+
 .calendar-choice-dropdown {
   /* Craft overrides --light-text-color on selected rows. Resolve it on the menu. */
   --calendar-dropdown-icon-color: var(--light-text-color, var(--text-color));

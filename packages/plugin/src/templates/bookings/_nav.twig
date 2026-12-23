@@ -1,13 +1,28 @@
-<nav aria-label="{{ craft.calendar.bookingLabel }}">
-    {% set pendingRequestCount = bookingRequestCount ?? craft.calendar.bookingRequestCount|default(0) %}
-    {% set spamCount = craft.calendar.bookingSpamCount ?? 0 %}
+{% set pendingRequestCount = bookingRequestCount ?? craft.calendar.bookingRequestCount|default(0) %}
+{% set spamCount = craft.calendar.bookingSpamCount ?? 0 %}
+{% set items = [
+    {view: 'requests', path: 'calendar/bookings/requests', label: 'Requests'|t('calendar'), icon: 'inbox'},
+    {view: 'list', path: 'calendar/bookings', label: craft.calendar.bookingLabel, icon: 'table-list'},
+    {view: 'schedule', path: 'calendar/bookings/schedule', label: 'Schedule'|t('calendar'), icon: 'calendar-days'},
+    {view: 'spam', path: 'calendar/bookings/spam', label: 'Spam'|t('calendar'), icon: 'shield-exclamation'},
+] %}
+{% if currentUser.can is defined and currentUser.can('calendar-bookingData') %}
+    {% set items = items|merge([{view: 'privacy', path: 'calendar/bookings/privacy', label: 'Customer Data'|t('calendar'), icon: 'address-card'}]) %}
+{% endif %}
+<nav class="booking-subnav" aria-label="{{ craft.calendar.bookingLabel }}">
     <ul>
-        <li><a href="{{ cpUrl('calendar/bookings/requests') }}"{% if bookingView == 'requests' %} class="sel" aria-current="page"{% endif %}>{{ 'Requests'|t('calendar') }} <span class="badge{{ not pendingRequestCount ? ' hidden' }}" data-booking-request-count{% if not pendingRequestCount %} hidden{% endif %}>{{ pendingRequestCount }}</span></a></li>
-        <li><a href="{{ cpUrl('calendar/bookings') }}"{% if bookingView == 'list' %} class="sel" aria-current="page"{% endif %}>{{ craft.calendar.bookingLabel }}</a></li>
-        <li><a href="{{ cpUrl('calendar/bookings/schedule') }}"{% if bookingView == 'schedule' %} class="sel" aria-current="page"{% endif %}>{{ 'Schedule'|t('calendar') }}</a></li>
-        <li><a href="{{ cpUrl('calendar/bookings/spam') }}"{% if bookingView == 'spam' %} class="sel" aria-current="page"{% endif %}>{{ 'Spam'|t('calendar') }}{% if spamCount %} <span class="badge">{{ spamCount }}</span>{% endif %}</a></li>
-        {% if currentUser.can is defined and currentUser.can('calendar-bookingData') %}
-            <li><a href="{{ cpUrl('calendar/bookings/privacy') }}"{% if bookingView == 'privacy' %} class="sel" aria-current="page"{% endif %}>{{ 'Privacy'|t('calendar') }}</a></li>
-        {% endif %}
+        {% for item in items %}
+            <li>
+                <a href="{{ cpUrl(item.path) }}"{% if bookingView == item.view %} class="sel" aria-current="page"{% endif %}>
+                    <span class="booking-subnav-icon" aria-hidden="true">{{ iconSvg(item.icon) }}</span>
+                    <span>{{ item.label }}</span>
+                    {% if item.view == 'requests' %}
+                        <span class="badge{{ not pendingRequestCount ? ' hidden' }}" data-booking-request-count{% if not pendingRequestCount %} hidden{% endif %}>{{ pendingRequestCount }}</span>
+                    {% elseif item.view == 'spam' and spamCount %}
+                        <span class="badge">{{ spamCount }}</span>
+                    {% endif %}
+                </a>
+            </li>
+        {% endfor %}
     </ul>
 </nav>

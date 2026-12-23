@@ -213,7 +213,6 @@ class SchedulingTemplateTest extends TestCase
                     self::assertStringContainsString('top:384px;--slot-height:24px;height:24px;', $output);
                     self::assertStringContainsString('class="booking-hour-label">00:00</div>', $output);
                     self::assertStringContainsString('class="booking-hour-label">23:00</div>', $output);
-                    self::assertStringContainsString('class="sel" aria-current="page">Schedule', $output);
                     self::assertStringNotContainsString('start=2026-10-12T07', $output);
                     self::assertStringContainsString('data-booking-history="undo" disabled', $output);
                     self::assertStringContainsString('data-booking-history="redo" disabled', $output);
@@ -221,6 +220,7 @@ class SchedulingTemplateTest extends TestCase
                     $dom = new \DOMDocument();
                     @$dom->loadHTML($output);
                     $xpath = new \DOMXPath($dom);
+                    self::assertSame(1, $xpath->query('//nav[@class="booking-subnav"]//a[@aria-current="page"][span[normalize-space()="Schedule"]]')->length);
                     self::assertSame($scheduleLayout === 'combined' ? 1 : \count($calendarIds), $xpath->query('//*[contains(concat(" ", @class, " "), " booking-day-body ")]')->length);
                     self::assertStringContainsString('<option value="'.$scheduleLayout.'" selected>', $output);
                     self::assertSame(\count($calendarIds), $xpath->query('//input[@data-calendar-choice][@checked]')->length);
@@ -295,6 +295,7 @@ class SchedulingTemplateTest extends TestCase
         $twig = new Environment(new ArrayLoader(['nav' => file_get_contents(__DIR__.'/../../../src/templates/bookings/_nav.twig')]), ['strict_variables' => true]);
         $twig->addFilter(new TwigFilter('t', static fn ($message, $category, $params = []) => strtr($message, array_combine(array_map(static fn ($key) => '{'.$key.'}', array_keys($params)), $params))));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path) => $path));
+        $twig->addFunction(new TwigFunction('iconSvg', static fn ($icon) => '<svg data-icon="'.$icon.'"></svg>', ['is_safe' => ['html']]));
         $output = $twig->render('nav', ['bookingView' => 'schedule', 'craft' => ['calendar' => ['bookingLabel' => 'Appointments']]]);
         self::assertStringContainsString('<nav', $output);
         self::assertStringContainsString('href="calendar/bookings/schedule" class="sel" aria-current="page"', $output);
