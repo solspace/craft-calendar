@@ -7,11 +7,20 @@ use craft\gql\base\Resolver;
 use GraphQL\Type\Definition\ResolveInfo;
 use Solspace\Calendar\Bundles\GraphQL\GqlPermissions;
 use Solspace\Calendar\Calendar;
+use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\OccurrenceContent;
+use Solspace\Calendar\Models\OccurrenceModel;
 
 class CalendarResolver extends Resolver
 {
+    public static function resolveParent(Event|OccurrenceModel $source): ?CalendarModel
+    {
+        $calendar = $source instanceof Event ? $source->getCalendar() : $source->calendar;
+
+        return self::isCalendarAllowed($calendar) ? $calendar : null;
+    }
+
     public static function resolve(mixed $source, array $arguments, mixed $context, ResolveInfo $resolveInfo): array
     {
         // If this field is being resolved on an element or an occurrence's content, use the actual field value.

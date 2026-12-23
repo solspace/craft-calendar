@@ -90,7 +90,10 @@ final class BookingResolver
         $resource = BookingPermissions::resource($args['calendar'], $args['siteId'], 'save');
         $target = isset($args['targetCalendar']) ? BookingPermissions::resource($args['targetCalendar'], $args['siteId'], 'save') : $resource;
 
-        return self::modify($args['id'], $resource, false, static function (Booking $booking) use ($args, $target): array {
+        return self::modify($args['id'], $resource, false, static function (Booking $booking) use ($args, $resource, $target): array {
+            if ($resource->id !== $target->id && !BookingPermissions::details($resource, $booking->customerSiteId)) {
+                throw new UserError('Moving a booking requires customer-detail access to its original resource.');
+            }
             $previous = $booking->getRecordData();
             $booking->calendarId = $target->id;
             $booking->bookingStatus = self::status($args['status'] ?? $booking->bookingStatus);

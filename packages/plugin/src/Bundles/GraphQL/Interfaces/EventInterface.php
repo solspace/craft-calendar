@@ -4,6 +4,7 @@ namespace Solspace\Calendar\Bundles\GraphQL\Interfaces;
 
 use craft\gql\types\DateTime;
 use GraphQL\Type\Definition\Type;
+use Solspace\Calendar\Bundles\GraphQL\Resolvers\CalendarResolver;
 use Solspace\Calendar\Bundles\GraphQL\Types\EventType;
 use Solspace\Calendar\Bundles\GraphQL\Types\Generators\EventGenerator;
 use Solspace\Calendar\Calendar;
@@ -78,11 +79,13 @@ class EventInterface extends AbstractInterface
                         'name' => 'calendarId',
                         'type' => Type::int(),
                         'description' => "The event's Calendar ID",
+                        'resolve' => static fn ($event) => CalendarResolver::resolveParent($event)?->id,
                     ],
                     'calendar' => [
                         'name' => 'calendar',
                         'type' => CalendarInterface::getType(),
                         'description' => "The event's Calendar",
+                        'resolve' => CalendarResolver::resolveParent(...),
                     ],
                     'seriesId' => [
                         'name' => 'seriesId',

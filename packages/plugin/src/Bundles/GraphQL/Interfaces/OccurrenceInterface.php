@@ -4,6 +4,7 @@ namespace Solspace\Calendar\Bundles\GraphQL\Interfaces;
 
 use craft\gql\types\DateTime;
 use GraphQL\Type\Definition\Type;
+use Solspace\Calendar\Bundles\GraphQL\Resolvers\CalendarResolver;
 use Solspace\Calendar\Bundles\GraphQL\Types\Generators\OccurrenceGenerator;
 use Solspace\Calendar\Bundles\GraphQL\Types\OccurrenceType;
 
@@ -119,6 +120,7 @@ class OccurrenceInterface extends AbstractInterface
                         'name' => 'calendar',
                         'type' => CalendarInterface::getType(),
                         'description' => 'The parent calendar',
+                        'resolve' => CalendarResolver::resolveParent(...),
                     ],
                 ]
             ),

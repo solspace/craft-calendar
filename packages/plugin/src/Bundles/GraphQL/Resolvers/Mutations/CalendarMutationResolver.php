@@ -27,10 +27,10 @@ class CalendarMutationResolver extends MutationResolver
         }
 
         if (!$isNew && !GqlPermissions::canSaveAllCalendars() && !GqlPermissions::canSaveCalendar($calendar->uid)) {
-            throw new UserError('Unable to save Calendar calendars.');
+            throw new UserError('Calendar not found.');
         }
         if (!$isNew && !GqlPermissions::canWriteEventSites($calendar)) {
-            throw new UserError('The schema must have access to every site configured for this calendar.');
+            throw new UserError('Calendar not found.');
         }
 
         foreach (['titleFormat', 'titleTranslationMethod', 'titleTranslationKeyFormat', 'hasTitleField'] as $attribute) {

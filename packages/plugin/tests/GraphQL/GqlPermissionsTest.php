@@ -10,6 +10,7 @@ use Solspace\Calendar\Bundles\GraphQL\Resolvers\CalendarResolver;
 use Solspace\Calendar\FieldTypes\EventFieldType;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\CalendarSiteSettingsModel;
+use Solspace\Calendar\Models\OccurrenceModel;
 
 /**
  * @internal
@@ -63,6 +64,14 @@ class GqlPermissionsTest extends TestCase
             self::assertFalse(CalendarResolver::applyCalendarPermissions([]));
             self::assertSame(['example'], GqlPermissions::allowedEventCalendarUids());
             self::assertSame(['calendarUid' => ['example']], $field->getEagerLoadingGqlConditions());
+            $occurrence = new OccurrenceModel();
+            $occurrence->calendar = new CalendarModel(['uid' => 'example']);
+            self::assertNull(CalendarResolver::resolveParent($occurrence));
+
+            $gql->schema = new GqlSchema(['scope' => ['Events.example:read', 'Calendars.other:read']]);
+            self::assertNull(CalendarResolver::resolveParent($occurrence));
+            $gql->schema = new GqlSchema(['scope' => ['Events.example:read', 'Calendars.example:read']]);
+            self::assertSame($occurrence->calendar, CalendarResolver::resolveParent($occurrence));
 
             $gql->schema = new GqlSchema(['scope' => []]);
             self::assertNull($field->getEagerLoadingGqlConditions());

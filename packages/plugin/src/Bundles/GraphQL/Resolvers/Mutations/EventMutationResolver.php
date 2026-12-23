@@ -24,7 +24,6 @@ class EventMutationResolver extends ElementMutationResolver
         $calendar = $this->resolveMutationCalendar($arguments);
         $event = $this->resolveEvent($arguments, $calendar);
         $isNew = !$event->id;
-        $this->requireWriteSites($calendar, $event);
 
         $isDraftMutation = (bool) $this->getResolutionData('draftMutation');
         $isDraft = $isDraftMutation || !empty($arguments['draftId']);
@@ -39,9 +38,10 @@ class EventMutationResolver extends ElementMutationResolver
 
         if (!$isNew) {
             $currentCalendar = $event->getCalendar();
-            $this->requireWriteSites($currentCalendar, $event);
-            if (!GqlPermissions::canSaveAllEvents() && !GqlPermissions::canSaveEventsInCalendar($currentCalendar->uid)) {
-                throw new UserError('Unable to save Calendar events.');
+            if (!GqlPermissions::canWriteEventSites($currentCalendar, $event)
+                || !GqlPermissions::canWriteEventSites($calendar, $event)
+                || (!GqlPermissions::canSaveAllEvents() && !GqlPermissions::canSaveEventsInCalendar($currentCalendar->uid))) {
+                throw new UserError(!empty($arguments['draftId']) ? 'Event draft not found.' : 'Event not found.');
             }
 
             if ((int) $event->calendarId !== (int) $calendar->id) {
@@ -63,6 +63,8 @@ class EventMutationResolver extends ElementMutationResolver
                 }
                 $event->calendarId = $calendar->id;
             }
+        } else {
+            $this->requireWriteSites($calendar, $event);
         }
 
         if ($isDraft) {
@@ -114,15 +116,23 @@ class EventMutationResolver extends ElementMutationResolver
         }
 
         $calendar = $draft->getCalendar();
-        $canonical = $draft->getCanonical();
-        $sourceCalendar = $canonical instanceof Event ? $canonical->getCalendar() : $calendar;
-        $this->requireWriteSites($calendar, $draft);
-        $this->requireWriteSites($sourceCalendar, $draft);
-
-        if (!GqlPermissions::canSaveAllEvents()
-            && (!GqlPermissions::canSaveEventsInCalendar($calendar->uid) || !GqlPermissions::canSaveEventsInCalendar($sourceCalendar->uid))
+        // A transferred draft may live on a site where its canonical event is not enabled.
+        $canonical = $draft->getCanonical(true);
+        if (!$canonical instanceof Event || ($draft->getIsDerivative() && $canonical === $draft)) {
+            throw new UserError('Event draft not found.');
+        }
+        $sourceCalendar = $canonical->getCalendar();
+        if (!GqlPermissions::canWriteEventSites($calendar, $draft)
+            || !GqlPermissions::canWriteEventSites($sourceCalendar, $canonical)
+            || (!GqlPermissions::canSaveAllEvents()
+                && (!GqlPermissions::canSaveEventsInCalendar($calendar->uid) || !GqlPermissions::canSaveEventsInCalendar($sourceCalendar->uid)))
         ) {
-            throw new UserError('Unable to publish Calendar event drafts.');
+            throw new UserError('Event draft not found.');
+        }
+
+        if (($draft->getIsUnpublishedDraft() || $calendar->id !== $sourceCalendar->id)
+            && !GqlPermissions::canCreateAllEvents() && !GqlPermissions::canCreateEventsInCalendar($calendar->uid)) {
+            throw new UserError('Unable to publish a new event in this calendar.');
         }
 
         $event = \Craft::$app->getDrafts()->applyDraft($draft);
