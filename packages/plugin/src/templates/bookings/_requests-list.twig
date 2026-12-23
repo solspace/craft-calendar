@@ -37,6 +37,9 @@
 <td>
     <span class="request-availability{{ unavailable ? ' request-warning' }}">
         <span data-icon="{{ unavailable ? 'alert' : 'check' }}" aria-hidden="true"></span>{{ (timePassed ? 'Time has passed' : (unavailable ? 'Needs attention' : 'Available'))|t('calendar') }}
+        {% if not unavailable and secondsUntilStart >= 0 and secondsUntilStart < 86400 %}
+            <span class="request-review-soon">{{ 'Review soon'|t('calendar') }}</span>
+        {% endif %}
     </span>
     {% if unavailable and not timePassed %}<div class="request-secondary request-warning-description">{{ 'The requested time is no longer available.'|t('calendar') }}</div>{% endif %}
     <div class="request-secondary request-warning-description" data-request-bulk-issue hidden></div>

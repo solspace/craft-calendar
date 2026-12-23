@@ -704,6 +704,7 @@ return [
     'Discard' => 'Verwerfen',
     'Changes to this booking review will be lost.' => 'Änderungen an dieser Buchungsprüfung gehen verloren.',
     'Unsaved changes will be lost.' => 'Nicht gespeicherte Änderungen gehen verloren.',
+    'Review soon' => 'Zeitnah prüfen',
     'Edited occurrences that don’t fall on the schedule are kept, but hidden, until you discard them.' => 'Geänderte Termine, die nicht in den Zeitplan fallen, bleiben erhalten, aber verborgen, bis Sie sie verwerfen.',
     'Which occurrences do you want to move?' => 'Welche Termine möchten Sie verschieben?',
     'Which occurrences do you want to change?' => 'Welche Termine möchten Sie ändern?',

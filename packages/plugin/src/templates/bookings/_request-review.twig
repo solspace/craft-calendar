@@ -219,6 +219,8 @@
         summary.classList.toggle('request-warning', unavailable);
         summary.firstElementChild.dataset.icon = unavailable ? 'alert' : 'check';
         summary.querySelector('[data-request-availability-label]').textContent = unavailable ? label : Craft.t('calendar', 'Available');
+        const reviewSoon = summary.querySelector('[data-request-review-soon]');
+        if (reviewSoon) reviewSoon.hidden = unavailable;
         warning.classList.toggle('hidden', !unavailable);
         warning.querySelector('strong').textContent = timePassed ? label : Craft.t('calendar', 'The requested time is no longer available.');
         keepRequested.classList.toggle('hidden', unavailable);

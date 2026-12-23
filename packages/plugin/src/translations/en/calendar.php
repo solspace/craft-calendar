@@ -704,6 +704,7 @@ return [
     'Discard' => 'Discard',
     'Changes to this booking review will be lost.' => 'Changes to this booking review will be lost.',
     'Unsaved changes will be lost.' => 'Unsaved changes will be lost.',
+    'Review soon' => 'Review soon',
     'Edited occurrences that don’t fall on the schedule are kept, but hidden, until you discard them.' => 'Edited occurrences that don’t fall on the schedule are kept, but hidden, until you discard them.',
     'Which occurrences do you want to move?' => 'Which occurrences do you want to move?',
     'Which occurrences do you want to change?' => 'Which occurrences do you want to change?',

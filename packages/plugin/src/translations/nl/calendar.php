@@ -704,6 +704,7 @@ return [
     'Discard' => 'Verwerpen',
     'Changes to this booking review will be lost.' => 'Wijzigingen aan deze boekingsaanvraag gaan verloren.',
     'Unsaved changes will be lost.' => 'Niet-opgeslagen wijzigingen gaan verloren.',
+    'Review soon' => 'Binnenkort beoordelen',
     'Edited occurrences that don’t fall on the schedule are kept, but hidden, until you discard them.' => 'Aangepaste herhalingen die niet in het schema vallen, blijven bewaard maar verborgen tot je ze verwerpt.',
     'Which occurrences do you want to move?' => 'Welke herhalingen wil je verplaatsen?',
     'Which occurrences do you want to change?' => 'Welke herhalingen wil je wijzigen?',

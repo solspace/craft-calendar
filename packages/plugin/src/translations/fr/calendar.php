@@ -704,6 +704,7 @@ return [
     'Discard' => 'Abandonner',
     'Changes to this booking review will be lost.' => 'Les modifications apportées à cette demande seront perdues.',
     'Unsaved changes will be lost.' => 'Les modifications non enregistrées seront perdues.',
+    'Review soon' => 'À traiter bientôt',
     'Edited occurrences that don’t fall on the schedule are kept, but hidden, until you discard them.' => 'Les occurrences modifiées qui ne tombent plus dans le calendrier sont conservées, mais masquées, jusqu’à ce que vous les abandonniez.',
     'Which occurrences do you want to move?' => 'Quelles occurrences voulez-vous déplacer ?',
     'Which occurrences do you want to change?' => 'Quelles occurrences voulez-vous modifier ?',
