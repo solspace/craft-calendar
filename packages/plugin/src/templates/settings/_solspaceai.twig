@@ -55,14 +55,11 @@
                         <button type="button" class="btn caution" data-solspaceai-action="disable">
                             {{ "Disable"|t('calendar') }}
                         </button>
-                        {% if connected %}
-                            <button type="button" class="btn" data-solspaceai-action="reconnect">
-                                {{ "Reconnect"|t('calendar') }}
+                        {% if not connected %}
+                            <button type="button" class="btn submit" data-solspaceai-action="authorize">
+                                {{ "Authorize"|t('calendar') }}
                             </button>
                         {% endif %}
-                        <button type="button" class="btn submit" data-solspaceai-action="authorize">
-                            {{ "Authorize"|t('calendar') }}
-                        </button>
                     {% else %}
                         <button type="button" class="btn submit" data-solspaceai-action="enable">
                             {{ "Enable"|t('calendar') }}
@@ -74,11 +71,7 @@
             {% if connected %}
                 <div id="solspaceai-root" class="solspaceai-dash">
                     <div id="solspaceai-loading" class="solspaceai-loading">
-                        <div class="solspaceai-skel">
-                            <div class="solspaceai-skel-card"></div>
-                            <div class="solspaceai-skel-card"></div>
-                            <div class="solspaceai-skel-card"></div>
-                        </div>
+                        <div class="solspaceai-skel-card"></div>
                         <div class="solspaceai-skel-chart"></div>
                     </div>
 
@@ -87,7 +80,7 @@
                     </div>
 
                     <div id="solspaceai-main" class="solspaceai-hidden">
-                        <div class="solspaceai-cards-grid" id="solspaceai-cards"></div>
+                        <div id="solspaceai-cards"></div>
 
                         <div class="solspaceai-section solspaceai-hidden" id="solspaceai-chart-section">
                             <h2>{{ "Recent AI Usage"|t('calendar') }}</h2>
@@ -98,12 +91,7 @@
                         <div class="solspaceai-section solspaceai-hidden" id="solspaceai-logs-section">
                             <h2>{{ "Request Log"|t('calendar') }}</h2>
                             <p class="solspaceai-section-desc">{{ "A list of recent AI requests and their credit usage."|t('calendar') }}</p>
-                            <div id="solspaceai-logs"></div>
-                        </div>
-
-                        <div id="solspaceai-empty" class="solspaceai-empty solspaceai-hidden">
-                            <h3>{{ "No usage data yet"|t('calendar') }}</h3>
-                            <p>{{ "Usage will appear here once you start using SolspaceAI."|t('calendar') }}</p>
+                            <div id="solspaceai-logs" class="solspaceai-table-scroll"></div>
                         </div>
                     </div>
                 </div>
@@ -154,11 +142,18 @@
                     }) }}
 
                     {% if enabled %}
-                        <div class="solspaceai-settings-actions solspaceai-hidden" id="solspaceai-update-actions">
-                            <p class="solspaceai-update-hint" id="solspaceai-update-hint"></p>
-                            <button type="button" class="btn submit" data-solspaceai-action="update" id="solspaceai-btn-update">
-                                {{ "Update"|t('calendar') }}
-                            </button>
+                        <div class="solspaceai-settings-actions">
+                            {% if connected %}
+                                <button type="button" class="btn" data-solspaceai-action="reconnect">
+                                    {{ "Reconnect"|t('calendar') }}
+                                </button>
+                            {% endif %}
+                            <div class="solspaceai-update-actions solspaceai-hidden" id="solspaceai-update-actions">
+                                <p class="solspaceai-update-hint" id="solspaceai-update-hint"></p>
+                                <button type="button" class="btn submit" data-solspaceai-action="update" id="solspaceai-btn-update">
+                                    {{ "Update"|t('calendar') }}
+                                </button>
+                            </div>
                         </div>
                     {% else %}
                         <div class="solspaceai-setup-steps">

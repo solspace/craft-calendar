@@ -160,12 +160,15 @@ function renderChart(metrics) {
 
   destroyUsageChart();
 
-  if (!metrics?.length) {
-    sec.classList.add("solspaceai-hidden");
+  sec.classList.remove("solspaceai-hidden");
+  el.classList.toggle("solspaceai-chart-empty", !metrics.length);
+  if (!metrics.length) {
+    el.textContent = T("No usage data yet");
     return;
   }
 
-  sec.classList.remove("solspaceai-hidden");
+  const labelColor = () => getComputedStyle(el).color;
+  const gridColor = () => getComputedStyle(el).borderTopColor;
 
   const hasDuration = metrics.some(
     (m) => typeof m.duration_seconds === "number" && m.duration_seconds > 0,
@@ -205,6 +208,8 @@ function renderChart(metrics) {
   }
 
   const canvas = document.createElement("canvas");
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", T("Daily credits and total AI time for the last 30 days."));
   el.appendChild(canvas);
 
   usageChartInstance = new Chart(canvas.getContext("2d"), {
@@ -222,7 +227,7 @@ function renderChart(metrics) {
           display: true,
           position: "top",
           align: "end",
-          labels: { boxWidth: 8, usePointStyle: true },
+          labels: { boxWidth: 8, usePointStyle: true, color: labelColor },
         },
         tooltip: {
           callbacks: {
@@ -244,7 +249,14 @@ function renderChart(metrics) {
       scales: {
         x: {
           grid: { display: false },
-          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10 },
+          border: { display: false },
+          ticks: {
+            color: labelColor,
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 10,
+            padding: 8,
+          },
         },
         y: {
           type: "linear",
@@ -252,9 +264,11 @@ function renderChart(metrics) {
           beginAtZero: true,
           title: { display: false },
           ticks: {
+            color: labelColor,
             callback: (value) => (typeof value === "number" ? value.toLocaleString() : value),
           },
-          grid: { color: "rgba(0,0,0,0.06)" },
+          border: { display: false, dash: [3, 3] },
+          grid: { color: gridColor, drawTicks: false },
         },
         y1: {
           type: "linear",
@@ -263,6 +277,7 @@ function renderChart(metrics) {
           beginAtZero: true,
           grid: { drawOnChartArea: false },
           ticks: {
+            color: labelColor,
             callback: (value) => (typeof value === "number" ? `${value}s` : value),
           },
         },
@@ -273,32 +288,45 @@ function renderChart(metrics) {
 
 function renderCards(d, plans) {
   const latest = latestPurchaseDate(d.payment_history);
-  let sinceHtml = "";
-  if (d.credit_status === "Active" && latest) {
-    sinceHtml = `<div class="solspaceai-status-meta">${esc(T("Since"))} ${esc(fmtDateShort(latest))}</div>`;
-  }
-  let html = "";
-  if (d.credits_remaining != null || d.credits_total != null) {
-    html += `<div class="solspaceai-card solspaceai-credit-card">
-            <div class="solspaceai-card-value">${esc(fmtNum(d.credits_remaining != null ? d.credits_remaining : "—"))}</div>
-            <div class="solspaceai-card-label">${esc(T("Credits remaining"))}</div>
-        </div>`;
-  }
-  html += `<div class="solspaceai-card">
-        <div class="solspaceai-status-row" data-status="${esc(d.credit_status ?? "")}">
-            <span class="solspaceai-status-dot" aria-hidden="true"></span>
-            <span class="solspaceai-status-value">${esc(translateCreditStatus(d.credit_status))}</span>
+  const remaining = Number(d.credits_remaining ?? NaN);
+  const total = Number(d.credits_total ?? NaN);
+  const hasMeter =
+    Number.isFinite(remaining) &&
+    Number.isFinite(total) &&
+    total > 0 &&
+    remaining >= 0 &&
+    remaining <= total;
+  const since =
+    d.credit_status === "Active" && latest
+      ? `<div class="solspaceai-status-meta">${esc(T("Since"))} ${esc(fmtDateShort(latest))}</div>`
+      : "";
+  const meter = hasMeter
+    ? `<meter class="solspaceai-credit-meter" aria-label="${esc(T("Credits remaining"))}" min="0" max="${total}" value="${remaining}" optimum="${total}"></meter>`
+    : "";
+  const html = `<section class="solspaceai-credit-summary" aria-label="${esc(T("Credits remaining"))}">
+        <div class="solspaceai-credit-main">
+            <div>
+                <div class="solspaceai-card-label">${esc(T("Credits remaining"))}</div>
+                <div class="solspaceai-card-value">${esc(fmtNum(d.credits_remaining))}${hasMeter ? ` <small>/ ${esc(fmtNum(total))}</small>` : ""}</div>
+            </div>
+            <div class="solspaceai-card-actions">
+                <div>
+                    <div class="solspaceai-status-row" data-status="${esc(d.credit_status ?? "")}">
+                        <span class="solspaceai-status-dot" aria-hidden="true"></span>
+                        <span>${esc(translateCreditStatus(d.credit_status))}</span>
+                    </div>
+                    ${since}
+                </div>
+                <button type="button" class="btn submit" id="solspaceai-btn-add-credits" data-icon="plus">${esc(T("Add credits"))}</button>
+            </div>
         </div>
-        ${sinceHtml}
-        <div class="solspaceai-card-actions">
-            <button type="button" class="btn submit" id="solspaceai-btn-add-credits">${esc(T("Add credits"))}</button>
-        </div>
-    </div>`;
+        ${meter}
+    </section>`;
   const wrap = document.getElementById("solspaceai-cards");
   if (wrap) wrap.innerHTML = html;
   const btn = document.getElementById("solspaceai-btn-add-credits");
   if (btn) {
-    btn.addEventListener("click", () => openPlansModal(d, plans || {}));
+    btn.addEventListener("click", () => openPlansModal(d, plans || {}, btn));
   }
 }
 
@@ -307,19 +335,17 @@ function renderLogs(d) {
   const sec = document.getElementById("solspaceai-logs-section");
   const el = document.getElementById("solspaceai-logs");
   if (!sec || !el) return;
-  if (!rows.length) {
-    sec.classList.add("solspaceai-hidden");
-    el.innerHTML = "";
-    return;
-  }
   sec.classList.remove("solspaceai-hidden");
   let html = `<table class="solspaceai-metrics-table"><thead><tr>
-        <th>${esc(T("Date & Time"))}</th>
-        <th>${esc(T("Status"))}</th>
-        <th>${esc(T("Credits"))}</th>
-        <th>${esc(T("Duration"))}</th>
-        <th>${esc(T("Request ID"))}</th>
+        <th scope="col">${esc(T("Date & Time"))}</th>
+        <th scope="col">${esc(T("Status"))}</th>
+        <th scope="col">${esc(T("Credits"))}</th>
+        <th scope="col">${esc(T("Duration"))}</th>
+        <th scope="col">${esc(T("Request ID"))}</th>
     </tr></thead><tbody>`;
+  if (!rows.length) {
+    html += `<tr><td class="solspaceai-table-empty" colspan="5">${esc(Ta("No results found"))}</td></tr>`;
+  }
   rows.forEach((r) => {
     const dt = r.requested_at
       ? fmtDate(r.requested_at)
@@ -355,7 +381,7 @@ function formatPaymentRow(entry, displayCurrency) {
   return `<tr><td>${esc(fmtDateShort(entry.paid_at))}</td><td>${esc(amt)}</td><td>${esc(cred)}</td></tr>`;
 }
 
-function openPlansModal(usage, plans) {
+function openPlansModal(usage, plans, trigger) {
   const $ = window.jQuery;
   if (!$) {
     Craft.cp.displayError(T("Could not open purchase dialog."));
@@ -375,13 +401,19 @@ function openPlansModal(usage, plans) {
       const desc = `${b.description || ""}`.trim() || T("Credit package for SolspaceAI usage.");
       const price = formatBundlePrice(b.price, b.currency || currency);
       const creds = b.credits != null ? fmtNum(b.credits) : "—";
-      plansHtml += `<div class="solspaceai-plan-card" data-bundle-key="${esc(b.key)}">
-                <span class="solspaceai-plan-name">${esc(name)}</span>
+      const suggested = b.suggested === true;
+      plansHtml += `<section class="solspaceai-plan-card"${suggested ? " data-suggested" : ""}>
+                <div class="solspaceai-plan-header">
+                    <h3>${esc(name)}</h3>
+                ${suggested ? `<span class="solspaceai-plan-badge">${esc(T("Most Popular"))}</span>` : ""}
+                </div>
                 <p class="solspaceai-plan-desc">${esc(desc)}</p>
-                <div class="solspaceai-plan-price">${esc(price)}</div>
-                <div class="solspaceai-plan-credits"><strong>${esc(creds)}</strong> ${esc(T("credits"))}</div>
-                <button type="button" class="solspaceai-plan-buy" data-bundle-key="${esc(b.key)}">${esc(T("Buy now"))}</button>
-            </div>`;
+                <div class="solspaceai-plan-meta">
+                    <div class="solspaceai-plan-price">${esc(price)}</div>
+                    <div class="solspaceai-plan-credits"><strong>${esc(creds)}</strong> ${esc(T("credits"))}</div>
+                </div>
+                <button type="button" class="btn solspaceai-plan-buy${suggested ? " submit" : ""}" data-bundle-key="${esc(b.key)}">${esc(T("Buy now"))}</button>
+            </section>`;
     });
     plansHtml += "</div>";
   }
@@ -389,17 +421,17 @@ function openPlansModal(usage, plans) {
   if (!recent.length) {
     payRows = `<p class="solspaceai-muted">${esc(T("No purchases yet."))}</p>`;
   } else {
-    payRows = `<table class="solspaceai-metrics-table"><thead><tr>
-            <th>${esc(T("Date"))}</th><th>${esc(T("Amount"))}</th><th>${esc(T("Credits"))}</th>
+    payRows = `<div class="solspaceai-table-scroll"><table class="solspaceai-metrics-table"><thead><tr>
+            <th scope="col">${esc(T("Date"))}</th><th scope="col">${esc(T("Amount"))}</th><th scope="col">${esc(T("Credits"))}</th>
         </tr></thead><tbody>`;
     recent.forEach((entry) => {
       payRows += formatPaymentRow(entry, currency);
     });
-    payRows += "</tbody></table>";
+    payRows += "</tbody></table></div>";
   }
-  const modalHtml = `<div class="modal fitted solspaceai-plans-modal">
+  const modalHtml = `<div class="modal fitted solspaceai-plans-modal" aria-labelledby="solspaceai-plans-title">
         <div class="header">
-            <h2 style="margin:0;font-size:18px;font-weight:600;">${esc(T("Purchase SolspaceAI Credits"))}</h2>
+            <h2 id="solspaceai-plans-title">${esc(T("Purchase SolspaceAI Credits"))}</h2>
         </div>
         <div class="body">
             <div class="solspaceai-plans-body">
@@ -429,6 +461,7 @@ function openPlansModal(usage, plans) {
   const $modalHost = $("#modals");
   ($modalHost.length ? $modalHost : $("body")).append($modal);
   const modal = new Garnish.Modal($modal, {
+    triggerElement: trigger,
     closeOnEsc: true,
     hideOnEsc: true,
     hideOnShadeClick: true,
@@ -470,14 +503,6 @@ function openPlansModal(usage, plans) {
   });
 }
 
-function updateEmptyState(usage) {
-  const dm = Array.isArray(usage.daily_metrics) ? usage.daily_metrics.length : 0;
-  const rl = Array.isArray(usage.request_logs) ? usage.request_logs.length : 0;
-  const empty = document.getElementById("solspaceai-empty");
-  if (!empty) return;
-  show(empty, dm === 0 && rl === 0);
-}
-
 function loadDashboard() {
   Promise.all([
     Craft.sendActionRequest("GET", "calendar/solspace-ai/usage"),
@@ -500,7 +525,6 @@ function loadDashboard() {
       renderCards(u, plans || {});
       renderChart(Array.isArray(u.daily_metrics) ? u.daily_metrics : []);
       renderLogs(u);
-      updateEmptyState(u);
     })
     .catch(() => {
       show(document.getElementById("solspaceai-loading"), false);
@@ -651,6 +675,10 @@ function initSolspaceAiDashboard() {
   const root = document.getElementById("solspaceai-root");
   if (!root || root.dataset.solspaceaiInit === "1") return;
   root.dataset.solspaceaiInit = "1";
+  new MutationObserver(() => usageChartInstance?.update("none")).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-dark-mode"],
+  });
   loadDashboard();
 }
 
