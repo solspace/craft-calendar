@@ -1,0 +1,7 @@
+{% extends 'demo/tailwind/layouts/_layout' %}
+{% set pageTitle = 'Manage booking'|t('calendar') %}
+{% set page = 'bookings' %}
+
+{% block headerCss %}{{ head() }}{% endblock %}
+{% block content %}{% include 'demo/_manage-booking' %}{% endblock %}
+{% block footerJs %}{{ endBody() }}{% endblock %}

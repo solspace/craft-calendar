@@ -1,0 +1,17 @@
+{% set requestedFramework = craft.app.request.getQueryParam('framework') %}
+{% set bookingKey = craft.app.request.getQueryParam('bookingKey') %}
+{% set frameworkPreference = '%prefix%-management-framework' %}
+
+{# Restore the chosen theme before rendering the form, which reads the result of the last change. #}
+{% if bookingKey and not requestedFramework and craft.app.session.get(frameworkPreference) == 'bootstrap' %}
+    {% header 'Cache-Control: no-store' %}
+    {% header 'Referrer-Policy: no-referrer' %}
+    {% redirect url('%prefix%/manage-booking', {bookingKey: bookingKey, framework: 'bootstrap'}) %}
+{% endif %}
+
+{% set demoFramework = requestedFramework == 'bootstrap' ? 'bootstrap' : 'tailwind' %}
+{% if bookingKey and requestedFramework in ['bootstrap', 'tailwind'] %}
+    {% do craft.app.session.set(frameworkPreference, demoFramework) %}
+{% endif %}
+
+{% include '%prefix%/' ~ demoFramework ~ '/manage-booking' %}

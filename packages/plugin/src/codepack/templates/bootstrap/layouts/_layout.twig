@@ -69,10 +69,10 @@
                 </li>
                 <li class="nav-item mt-2 mt-xl-0 ms-xl-2 d-flex flex-wrap flex-xl-nowrap gap-2 align-items-center">
                     <a class="btn btn-primary btn-sm text-nowrap{{ page == 'edit' and segment4 == 'new' ? ' active' }}" href="{{ siteUrl }}demo/edit/event/new"{% if page == 'edit' and segment4 == 'new' %} aria-current="page"{% endif %}>
-                        <span class="fas fa-plus" aria-hidden="true"></span> Create Event
+                        <span class="far fa-calendar-plus me-1" aria-hidden="true"></span> Create Event
                     </a>
                     <a class="btn btn-success btn-sm text-nowrap{{ page == 'bookings' ? ' active' }}" href="{{ siteUrl }}demo/bookings"{% if page == 'bookings' %} aria-current="page"{% endif %}>
-                        <span class="far fa-calendar-check" aria-hidden="true"></span> {{ 'Book a Time'|t('calendar') }}
+                        <span class="far fa-calendar-check me-1" aria-hidden="true"></span> {{ 'Book a Time'|t('calendar') }}
                     </a>
                 </li>
             </ul>
