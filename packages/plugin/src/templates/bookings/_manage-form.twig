@@ -93,7 +93,7 @@
     {% endif %}
 </article>
 {% js at endBody %}
-    document.querySelectorAll('[data-management-chooser]').forEach(chooser => {
+    document.querySelectorAll('[data-management-chooser][hidden]').forEach(chooser => {
         const forms = chooser.closest('.calendar-manage').querySelectorAll('[data-management-action]');
         const update = () => {
             const action = chooser.querySelector('input:checked').value;
@@ -104,7 +104,9 @@
         chooser.hidden = false;
     });
 
-    document.querySelectorAll('[data-management-reschedule]').forEach(form => {
+    // Embedded pages can emit the registered script more than once.
+    document.querySelectorAll('[data-management-reschedule]:not([data-management-ready])').forEach(form => {
+        form.setAttribute('data-management-ready', '');
         {% include 'calendar/bookings/_time-slots-js' %}
         const date = form.querySelector('input[type="date"]');
         const options = form.querySelector('.booking-times-options');
