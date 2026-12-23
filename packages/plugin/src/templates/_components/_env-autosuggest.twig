@@ -1,0 +1,67 @@
+{% set envHelp = 'Type $ to choose an environment variable.'|t('calendar') %}
+<div class="calendar-env-control">
+    {% include '_includes/forms/autosuggest' with {suggestEnvVars: true} %}
+    <craft-tooltip class="calendar-env-help" text="{{ envHelp }}">
+        <button type="button" class="calendar-env-badge" aria-label="{{ 'Environment variable support'|t('calendar') }}" aria-description="{{ envHelp }}">.ENV</button>
+    </craft-tooltip>
+</div>
+
+{% css %}
+    .calendar-env-control {
+        position: relative;
+        min-inline-size: 0;
+        max-inline-size: min(100%, max(50%, 30rem));
+    }
+    .calendar-env-control input.text {
+        padding-inline-end: 3.25rem;
+    }
+    .calendar-env-help {
+        position: absolute;
+        inset-inline-end: 8px;
+        inset-block-start: 50%;
+        transform: translateY(-50%);
+        display: flex;
+    }
+    .calendar-env-badge {
+        display: inline-flex;
+        align-items: center;
+        block-size: 18px;
+        padding-inline: 4px;
+        border: 0;
+        border-radius: var(--radius-sm);
+        background: var(--button-bg);
+        color: var(--light-text-color);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+        cursor: help;
+    }
+    .calendar-env-badge:hover {
+        color: var(--text-color);
+    }
+    .calendar-env-badge:focus-visible {
+        outline: 2px solid var(--focus-ring-color, var(--link-color));
+        outline-offset: 2px;
+    }
+    :root[data-dark-mode="dark"] .calendar-env-badge {
+        background: var(--dm-control-selected-bg, #4b5563);
+        color: var(--dm-control-selected-text, #f0f3f6);
+    }
+    :root[data-dark-mode="dark"] .calendar-env-badge:hover {
+        color: var(--white);
+    }
+    :root[data-dark-mode="dark"] .calendar-env-control .autosuggest__results-container:has(.autosuggest__results-item) {
+        background: var(--dm-overlay, #1c2128);
+        border: 1px solid var(--dm-border, #3d444d);
+        box-shadow: 0 6px 16px rgb(0 0 0 / 24%);
+    }
+    :root[data-dark-mode="dark"] .calendar-env-control .autosuggest__results-item {
+        color: var(--dm-text, #c9d1d9);
+    }
+    :root[data-dark-mode="dark"] .calendar-env-control :is(.autosuggest__results-before, .autosuggest__results-item > .light) {
+        color: var(--dm-muted, #8b949e);
+    }
+    :root[data-dark-mode="dark"] .calendar-env-control .autosuggest__results-item:is(:hover, .autosuggest__results-item--highlighted) > .light {
+        color: var(--dm-control-selected-text, #f0f3f6);
+    }
+{% endcss %}

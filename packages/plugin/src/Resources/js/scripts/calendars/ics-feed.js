@@ -2,17 +2,28 @@
 (() => {
   const t = (message) => Craft.t("calendar", message);
   const pending = new WeakSet();
+  const editorSwitch = '[data-ics-action="toggle"]';
+
+  function setSwitchState(trigger, enabled) {
+    const lightswitch = $(trigger).data("lightswitch");
+    if (enabled) {
+      lightswitch.turnOn(true);
+    } else {
+      lightswitch.turnOff(true);
+    }
+  }
 
   function showFeedLink(trigger) {
     const titleId = `calendar-ics-link-${Craft.randomString(10)}`;
     const $container = $("<div>", {
       class: "modal fitted calendar-ics-link-modal",
       "aria-labelledby": titleId,
-    }).appendTo(Garnish.$bod);
-    const $body = $("<div>", { class: "body" }).appendTo($container);
+    }).hide();
+    const $layout = $("<div>", { class: "calendar-ics-link-layout" }).appendTo($container);
+    const $body = $("<div>", { class: "body" }).appendTo($layout);
     $("<h2>", { id: titleId, text: t("ICS feed link") }).appendTo($body);
     const $input = $("<textarea>", {
-      class: "text fullwidth",
+      class: "text fullwidth prevent-autofocus",
       rows: 2,
       readonly: true,
       spellcheck: false,
@@ -23,7 +34,7 @@
     const $status = $("<div>", { class: "light", role: "status" }).appendTo(
       $body
     );
-    const $footer = $("<div>", { class: "footer" }).appendTo($container);
+    const $footer = $("<div>", { class: "footer" }).appendTo($layout);
     const $buttons = $("<div>", { class: "buttons right" }).appendTo($footer);
     const $close = $("<button>", {
       type: "button",
@@ -40,9 +51,8 @@
       $input[0].focus();
       $input[0].select();
     };
-    const modal = new Garnish.Modal($container, {
+    const modal = new Garnish.Modal($container.appendTo(Garnish.$bod), {
       triggerElement: trigger,
-      onFadeIn: selectLink,
       onFadeOut: () => {
         modal.destroy();
         $container.remove();
@@ -102,7 +112,7 @@
       }
 
       const copyButton = editor.querySelector("[data-ics-copy]");
-      trigger.setAttribute("aria-checked", String(enable));
+      setSwitchState(trigger, enable);
       copyButton.dataset.icsCopy = enable ? data.feedUrl : "";
       copyButton.hidden = !enable;
       Craft.cp.displayNotice(
@@ -120,13 +130,19 @@
     }
   }
 
+  $(document).on("change", editorSwitch, function () {
+    // Only show the new state once the confirmed server update succeeds.
+    setSwitchState(this, this.getAttribute("aria-checked") === "false");
+    void updateFeed(this);
+  });
+
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest("[data-ics-action], [data-ics-copy]");
     if (!trigger) return;
 
     if (trigger.hasAttribute("data-ics-copy")) {
       if (trigger.dataset.icsCopy) showFeedLink(trigger);
-    } else {
+    } else if (!trigger.matches(editorSwitch) || event.detail === 0) {
       void updateFeed(trigger);
     }
   });

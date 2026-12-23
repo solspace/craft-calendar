@@ -1,3 +1,9 @@
+:is(.select:not(.selectize), .select.selectize > .selectize-control.single)::after,
+#content :is(.menu-toggle, .menubtn):not(.action-btn, .submit)::after {
+  border-color: light-dark(rgb(0 0 0 / 60%), rgb(255 255 255 / 74%));
+  opacity: 1;
+}
+
 .color-indicator {
   display: inline-block;
   width: 10px;

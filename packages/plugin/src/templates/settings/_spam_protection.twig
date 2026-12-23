@@ -73,52 +73,47 @@
                 } only %}
             </div>
             <div id="calendar-captcha-keys"{{ captchaProvider == 'none' ? ' hidden' }}>
-                {{ forms.autosuggestField({
+                {{ forms.field({
                     label: 'Site Key'|t('calendar'),
                     instructions: 'The public site key for the selected provider. Environment variables are supported.'|t('calendar'),
                     id: 'calendar-captcha-site-key',
                     name: 'settings[captchaSiteKey]',
                     value: settings.captchaSiteKey ?? settings.bookingCaptchaSiteKey,
-                    suggestEnvVars: true,
                     errors: settings.getErrors('captchaSiteKey'),
-                }) }}
+                }, 'template:calendar/_components/_env-autosuggest') }}
                 <div id="calendar-captcha-secret"{{ settings.getUsesEnterpriseRecaptcha() ? ' hidden' }}>
-                    {{ forms.autosuggestField({
+                    {{ forms.field({
                         label: 'Secret Key'|t('calendar'),
                         instructions: 'The private secret key for the selected provider. Use an environment variable to keep the secret out of project config.'|t('calendar'),
                         id: 'calendar-captcha-secret-key',
                         name: 'settings[captchaSecretKey]',
                         value: settings.captchaSecretKey ?? settings.bookingCaptchaSecretKey,
-                        suggestEnvVars: true,
                         errors: settings.getErrors('captchaSecretKey'),
-                    }) }}
+                    }, 'template:calendar/_components/_env-autosuggest') }}
                 </div>
                 <div id="calendar-recaptcha-cloud"{{ not settings.getUsesEnterpriseRecaptcha() ? ' hidden' }}>
-                    {{ forms.autosuggestField({
+                    {{ forms.field({
                         label: 'Google Cloud Project ID'|t('calendar'),
                         name: 'settings[recaptchaProjectId]',
                         value: settings.recaptchaProjectId,
-                        suggestEnvVars: true,
                         errors: settings.getErrors('recaptchaProjectId'),
-                    }) }}
-                    {{ forms.autosuggestField({
+                    }, 'template:calendar/_components/_env-autosuggest') }}
+                    {{ forms.field({
                         label: 'Google Cloud API Key'|t('calendar'),
                         instructions: 'Use an environment variable to keep the API key out of project config.'|t('calendar'),
                         name: 'settings[recaptchaApiKey]',
                         value: settings.recaptchaApiKey,
-                        suggestEnvVars: true,
                         errors: settings.getErrors('recaptchaApiKey'),
-                    }) }}
+                    }, 'template:calendar/_components/_env-autosuggest') }}
                 </div>
                 <div id="calendar-recaptcha-hosts"{{ not settings.getUsesRecaptcha() ? ' hidden' }}>
-                    {{ forms.autosuggestField({
+                    {{ forms.field({
                         label: 'Allowed Hostnames'|t('calendar'),
                         instructions: 'Optional. Enter a comma-separated list of hostnames to verify on the server.'|t('calendar'),
                         name: 'settings[recaptchaAllowedHostnames]',
                         value: settings.recaptchaAllowedHostnames,
-                        suggestEnvVars: true,
                         errors: settings.getErrors('recaptchaAllowedHostnames'),
-                    }) }}
+                    }, 'template:calendar/_components/_env-autosuggest') }}
                 </div>
             </div>
             <div id="calendar-captcha-score"{{ captchaProvider != 'recaptcha-v3' ? ' hidden' }}>
@@ -161,15 +156,14 @@
                         errors: settings.getErrors('captchaQuarantineBookings'),
                     }) }}
                     <div class="calendar-booking-captcha-error">
-                        {{ forms.autosuggestField({
+                        {{ forms.field({
                             label: 'Error Message'|t('calendar'),
                             instructions: 'The message visitors see when booking spam protection asks them to try again.'|t('calendar'),
                             name: 'settings[bookingCaptchaErrorMessage]',
                             value: settings.bookingCaptchaErrorMessage,
                             placeholder: 'Please complete the spam protection check and try again.'|t('calendar'),
-                            suggestEnvVars: true,
                             errors: settings.getErrors('bookingCaptchaErrorMessage'),
-                        }) }}
+                        }, 'template:calendar/_components/_env-autosuggest') }}
                     </div>
                 </div>
             </section>

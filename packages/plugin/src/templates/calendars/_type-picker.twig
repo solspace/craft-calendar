@@ -1,36 +1,53 @@
 {% import '_includes/forms' as forms %}
 
 {% set enabledFeatures = craft.calendar.enabledCpFeatures ?? ['events', 'bookings'] %}
-{% set typeOptions = calendar.typeOptions()|filter((label, type) =>
+{% set allTypes = calendar.typeOptions() %}
+{% set typeDescriptions = {
+    events: 'Publish events, recurring dates, and public calendars.'|t('calendar'),
+    booking: 'Set availability and accept bookings for a room, person, or other resource.'|t('calendar'),
+} %}
+{% set typeOptions = allTypes|filter((label, type) =>
     (type == 'events' or craft.calendar.pro) and (type == 'booking' ? 'bookings' : type) in enabledFeatures
 ) %}
 
 {% if typeOptions|length <= 1 or calendarTypeLocked %}
     <input type="hidden" name="type" value="{{ calendar.type }}">
 {% endif %}
-{% if typeOptions|length > 1 %}
+{% if calendarTypeLocked or typeOptions|length > 1 %}
     {% set input %}
-        <div class="calendar-choice-cards">
-            {% for value, label in typeOptions %}
-                {% set choiceId = 'calendar-type-' ~ value %}
-                <label class="calendar-choice-card" data-choice-type="{{ value }}">
-                    <input type="radio" name="type" value="{{ value }}"{{ calendar.type == value ? ' checked' }}{{ calendarTypeLocked ? ' disabled' }}
-                           aria-labelledby="{{ choiceId }}-title" aria-describedby="{{ choiceId }}-help">
-                    <span class="choice-heading">
-                        <span class="choice-icon" aria-hidden="true">{{ iconSvg(value == 'events' ? 'calendar' : 'clock') }}</span>
-                        <span id="{{ choiceId }}-title">{{ label }}</span>
-                    </span>
-                    <span id="{{ choiceId }}-help" class="choice-instructions">
-                        {{ (value == 'events' ? 'Publish events, recurring dates, and public calendars.' : 'Set availability and accept bookings for a room, person, or other resource.')|t('calendar') }}
-                    </span>
-                </label>
-            {% endfor %}
-        </div>
+        {% if calendarTypeLocked %}
+            <div class="calendar-type-locked" data-choice-type="{{ calendar.type }}">
+                <div class="calendar-type-locked-value">
+                    <span class="cp-icon choice-icon" aria-hidden="true">{{ iconSvg(calendar.type == 'events' ? 'calendar' : 'clock') }}</span>
+                    <span>{{ allTypes[calendar.type] }}</span>
+                </div>
+                <p class="calendar-type-locked-description">{{ typeDescriptions[calendar.type] }}</p>
+            </div>
+            <p class="light calendar-type-locked-help">
+                <span class="cp-icon calendar-type-lock" aria-hidden="true">{{ iconSvg('lock') }}</span>
+                <span>{{ 'Locked because this calendar has events or bookings, including items in Trash.'|t('calendar') }}</span>
+            </p>
+        {% else %}
+            <div class="calendar-choice-cards">
+                {% for value, label in typeOptions %}
+                    {% set choiceId = 'calendar-type-' ~ value %}
+                    <label class="calendar-choice-card" data-choice-type="{{ value }}">
+                        <input type="radio" name="type" value="{{ value }}"{{ calendar.type == value ? ' checked' }}
+                               aria-labelledby="{{ choiceId }}-title" aria-describedby="{{ choiceId }}-help">
+                        <span class="choice-heading">
+                            <span class="choice-icon" aria-hidden="true">{{ iconSvg(value == 'events' ? 'calendar' : 'clock') }}</span>
+                            <span id="{{ choiceId }}-title">{{ label }}</span>
+                        </span>
+                        <span id="{{ choiceId }}-help" class="choice-instructions">
+                            {{ typeDescriptions[value] }}
+                        </span>
+                    </label>
+                {% endfor %}
+            </div>
+        {% endif %}
     {% endset %}
     {% set typeInfo = null %}
-    {% if calendarTypeLocked %}
-        {% set typeInfo = 'The calendar type is locked because events or bookings exist, including items in Trash. Create a new calendar to use a different type.'|t('calendar') %}
-    {% elseif calendar.id %}
+    {% if calendar.id and not calendarTypeLocked %}
         {% set typeInfo = 'You can change the type while this calendar is empty. Review any templates or integrations that use it before switching.'|t('calendar') %}
     {% endif %}
 
@@ -39,7 +56,7 @@
         label: 'Calendar Type'|t('calendar'),
         fieldset: true,
         first: true,
-        fieldClass: calendarTypeLocked ? 'calendar-type-picker is-locked' : 'calendar-type-picker',
+        fieldClass: calendarTypeLocked ? 'calendar-type-picker calendar-edit-compact-field' : 'calendar-type-picker',
         tip: typeInfo,
         errors: calendar.getErrors('type'),
     }, input) }}

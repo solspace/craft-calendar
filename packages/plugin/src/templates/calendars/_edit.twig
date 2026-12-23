@@ -46,6 +46,7 @@
 
     {{ forms.textField({
         first: true,
+        fieldClass: 'calendar-edit-compact-field',
         label: "Calendar Name"|t('calendar'),
         instructions: "Enter the display name for this calendar."|t('calendar'),
         id: 'name',
@@ -57,6 +58,7 @@
     }) }}
 
     {{ forms.textField({
+        fieldClass: 'calendar-edit-compact-field',
         label: "Handle"|t('calendar'),
         instructions: "Enter a unique handle to identify this calendar in templates and queries."|t('calendar'),
         id: 'handle',
@@ -70,6 +72,7 @@
     }) }}
 
     {{ forms.textareaField({
+        fieldClass: 'calendar-edit-compact-field',
         label: "Description"|t('calendar'),
         instructions: "Add a short description of this calendar. Optional."|t('calendar'),
         id: 'description',
@@ -192,6 +195,7 @@
     <div {% if not calendar.hasTitleField %}class="titleLabel-container hidden"{% else %}class="titleLabel-container"{% endif %}>
         {% if canConfigureTemplates and craft.app.getIsMultiSite() %}
             {{ forms.selectField({
+                fieldClass: 'calendar-edit-compact-field',
                 label: 'Title Translation Method'|t('app'),
                 instructions: "Choose how event titles are shared or translated across sites."|t('calendar'),
                 id: 'translation-method',
@@ -210,6 +214,7 @@
 
             <div id="translation-method-custom" {% if calendar.titleTranslationMethod != 'custom' %}class="hidden"{% endif %}>
                 {{ forms.textField({
+                    fieldClass: 'calendar-edit-compact-field',
                     label: 'Title Translation Key Format'|t('app'),
                     instructions: "Use a template to group sites that share the same event title. Sites with the same key share a title; for example, {ex} groups sites by the first two characters of their handles."|t('calendar', { ex: '<code>{site.handle[:2]}</code>' }),
                     id: 'translation-key-format',
@@ -224,6 +229,7 @@
         {% endif %}
 
         {{ forms.textField({
+            fieldClass: 'calendar-edit-compact-field',
             label: "Title Field Label"|t('app'),
             instructions: "Set the label shown above the event title field."|t('calendar'),
             id: 'titleLabel',
@@ -237,6 +243,7 @@
     {% if canConfigureTemplates %}
     <div {% if calendar.hasTitleField %}class="titleFormat-container hidden"{% else %}class="titleFormat-container"{% endif %}>
         {{ forms.textField({
+            fieldClass: 'calendar-edit-compact-field',
             label: "Automatic Title Format"|t('calendar'),
             instructions: "Use event properties to generate titles automatically, such as {ex}."|t('calendar', { ex: '<code>{myCustomField}</code>' }),
             id: 'titleFormat',
@@ -264,6 +271,7 @@
     {% endif %}
 
     {{ forms.selectField({
+        fieldClass: 'calendar-edit-compact-field',
         label: "ICS Export Timezone"|t('calendar'),
         instructions: "Choose the timezone used for event dates in ICS exports. Floating preserves the event’s local time without assigning a timezone."|t('calendar'),
         name: 'icsTimezone',
@@ -279,6 +287,7 @@
     {% endfor %}
 
     {{ forms.selectField({
+        fieldClass: 'calendar-edit-compact-field',
         label: "Description Field"|t('calendar'),
         instructions: "Choose the event’s description field. It is used in ICS exports and, for Plain Text fields, the New Event popup. Select None to disable both."|t('calendar'),
         id: 'descriptionFieldHandle',
@@ -289,6 +298,7 @@
     }) }}
 
     {{ forms.selectField({
+        fieldClass: 'calendar-edit-compact-field',
         label: "Location Field"|t('calendar'),
         instructions: "Choose the event’s location field. It is used in ICS exports and, for Plain Text fields, the New Event popup. Select None to disable both."|t('calendar'),
         id: 'locationFieldHandle',
@@ -367,20 +377,50 @@
 {% css %}
     {% include 'calendar/calendars/_scheduling-css' %}
     {% include 'calendar/_components/_choice-cards-css' %}
+    .calendar-edit-compact-field > .input,
+    .calendar-booking-fields-notice { max-inline-size: min(100%, max(50%, 30rem)); }
+    .calendar-booking-fields-notice { box-sizing: border-box; }
+    .calendar-edit-compact-field > .input :is(.select, select) { max-inline-size: 100%; }
     #sites tbody :is(th:nth-child(2), td:last-child) { padding-block: 0; vertical-align: middle; }
     #sites tbody :is(th:nth-child(2), td:last-child) .lightswitch { display: block; margin: 0 auto; }
     .modal.fitted.calendar-add-layout-tab { width: 420px; max-width: calc(100vw - 32px); }
     .calendar-add-layout-tab label { display: block; margin-bottom: 6px; font-weight: 600; }
     .calendar-type-picker .choice-instructions { margin-block-start: 0; }
     .calendar-type-picker #calendar-type-tip { margin-block-start: 12px; }
-    .calendar-type-picker .calendar-choice-card[data-choice-type="events"] .choice-icon { color: var(--calendar-events-type-color); }
-    .calendar-type-picker .calendar-choice-card[data-choice-type="booking"] .choice-icon { color: var(--calendar-scheduling-type-color); }
-    .calendar-type-picker.is-locked .calendar-choice-card:has(input:checked) { opacity: 1; }
-    .calendar-type-picker.is-locked .calendar-choice-card input[type="radio"]:disabled {
-        appearance: auto;
-        accent-color: auto;
-        background: none;
-        border: 0;
+    .calendar-type-picker [data-choice-type="events"] { --type-accent: var(--calendar-events-type-color); }
+    .calendar-type-picker [data-choice-type="booking"] { --type-accent: var(--calendar-scheduling-type-color); }
+    .calendar-type-picker [data-choice-type] .choice-icon { color: var(--type-accent); }
+    .calendar-type-locked {
+        --type-icon-size: 20px;
+        --type-icon-gap: 8px;
+        position: relative;
+        box-sizing: border-box;
+        padding: 12px 14px;
+        border: 1px solid color-mix(in srgb, var(--type-accent) 26%, var(--pane-bg));
+        border-radius: var(--medium-border-radius, 6px);
+        background: color-mix(in srgb, var(--type-accent) 10%, var(--pane-bg));
     }
+    .calendar-type-locked-value {
+        display: flex;
+        align-items: center;
+        gap: var(--type-icon-gap);
+        min-block-size: 26px;
+        font-weight: 600;
+        font-size: 20px;
+        line-height: 26px;
+        color: var(--type-accent);
+    }
+    .calendar-type-locked-value .choice-icon { --icon-size: var(--type-icon-size); flex: none; }
+    .calendar-type-locked-value .choice-icon svg path { fill: currentColor; }
+    .calendar-type-locked-description { margin: 4px 0 0; margin-inline-start: calc(var(--type-icon-size) + var(--type-icon-gap)); }
+    .calendar-type-locked-help {
+        display: flex;
+        align-items: flex-start;
+        gap: 5px;
+        margin: 6px 0 0;
+        color: var(--light-text-color);
+        font-size: 12px;
+    }
+    .calendar-type-lock { --icon-size: 12px; flex: 0 0 12px; block-size: 1lh; }
     [data-calendar-type][hidden] { display: none; }
 {% endcss %}

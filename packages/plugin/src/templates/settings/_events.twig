@@ -93,6 +93,37 @@
     .calendar-setting-with-unit {
         display: inline-flex;
         max-inline-size: 100%;
+        border: 1px solid color-mix(in srgb, var(--light-text-color) 32%, transparent);
+        border-radius: var(--radius-lg);
+    }
+
+    .calendar-setting-with-unit .btngroup > .btn {
+        margin-inline-end: 0;
+    }
+
+    .calendar-setting-with-unit .btngroup > .btn[aria-pressed="false"] + .btn[aria-pressed="false"]::before {
+        content: '';
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        border-inline-start: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+        pointer-events: none;
+    }
+
+    .calendar-setting-with-unit .btngroup > .btn[aria-pressed="true"]::after {
+        content: '';
+        position: absolute;
+        inset-block: -1px;
+        inset-inline: 0;
+        border-radius: inherit;
+        background-color: inherit;
+        pointer-events: none;
+        z-index: -1;
+    }
+
+    .calendar-setting-with-unit .btngroup > .btn:first-child {
+        border-start-start-radius: calc(var(--radius-lg) - 1px);
+        border-end-start-radius: calc(var(--radius-lg) - 1px);
     }
 
     .calendar-setting-with-unit .btngroup > .btn:last-child {
@@ -105,10 +136,7 @@
         flex: none;
         align-items: center;
         padding-inline: 8px;
-        border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
-        border-inline-start-color: transparent;
-        border-start-end-radius: var(--radius-lg);
-        border-end-end-radius: var(--radius-lg);
+        border-inline-start: 1px solid color-mix(in srgb, currentColor 20%, transparent);
         font-size: 0.75rem;
         line-height: 1.25rem;
     }

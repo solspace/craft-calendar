@@ -1,0 +1,23 @@
+:is(.calendar-settings :where(#content) .field.lightswitch-field, .booking-notification-switch) {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    align-content:start;
+    align-items:center;
+    gap:4px 10px;
+}
+:is(.calendar-settings :where(#content) .field.lightswitch-field, .booking-notification-switch) > * {
+    grid-column:2;
+}
+:is(.calendar-settings :where(#content) .field.lightswitch-field, .booking-notification-switch) > .input {
+    grid-area:1 / 1;
+    display:flex;
+    min-block-size:0;
+    margin-block-start:0;
+}
+:is(.calendar-settings :where(#content) .field.lightswitch-field, .booking-notification-switch) > .heading {
+    grid-row:1;
+    margin:0;
+}
+:is(.calendar-settings :where(#content) .field.lightswitch-field, .booking-notification-switch) > .instructions {
+    margin:0;
+}
