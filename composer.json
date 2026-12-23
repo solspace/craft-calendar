@@ -11,7 +11,7 @@
   ],
   "require": {
     "php": "^8.2",
-    "craftcms/cms": "^5.12.7",
+    "craftcms/cms": "^5.12",
     "rlanvin/php-rrule": "^2.0",
     "symfony/property-access": "^6.4|^7.0",
     "symfony/finder": "^6.4|^7.0",
