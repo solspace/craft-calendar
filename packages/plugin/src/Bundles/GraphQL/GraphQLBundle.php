@@ -51,6 +51,7 @@ class GraphQLBundle implements BundleInterface
                     $event->queries,
                     CalendarQuery::getQueries(),
                     SolspaceCalendarQuery::getQueries(),
+                    BookingSchema::queries(),
                 );
             }
         );
@@ -63,6 +64,7 @@ class GraphQLBundle implements BundleInterface
                     $event->mutations,
                     CalendarMutation::getMutations(),
                     EventMutation::getMutations(),
+                    BookingSchema::mutations(),
                 );
             }
         );
@@ -99,8 +101,20 @@ class GraphQLBundle implements BundleInterface
                     ],
                 ];
 
+                if ($calendarInstance->isPro()) {
+                    [$bookingQueries, $bookingMutations] = BookingPermissions::components();
+                    $queryPermissions += $bookingQueries;
+                    $mutationPermissions += $bookingMutations;
+                }
+
                 $calendars = $calendarInstance->calendars->getAllCalendars();
                 foreach ($calendars as $calendar) {
+                    if ($calendarInstance->isPro() && $calendar->getIsScheduling()) {
+                        [$bookingQueries, $bookingMutations] = BookingPermissions::components($calendar);
+                        $queryPermissions += $bookingQueries;
+                        $mutationPermissions += $bookingMutations;
+                    }
+
                     $uid = $calendar->uid;
                     $queryPermissions["{$calendarCategory}.{$uid}:read"] = [
                         'label' => Calendar::t(

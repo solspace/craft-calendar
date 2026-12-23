@@ -66,10 +66,10 @@ final class BookingActivity
         }
     }
 
-    public static function forBooking(int $bookingId): array
+    public static function forBooking(int $bookingId, ?int $limit = null, int $offset = 0): array
     {
         $rows = (new Query())->select(['type', 'data', 'dateCreated'])->from(self::TABLE)
-            ->where(['bookingId' => $bookingId])->orderBy(['id' => \SORT_DESC])->all()
+            ->where(['bookingId' => $bookingId])->orderBy(['id' => \SORT_DESC])->limit($limit)->offset($offset)->all()
         ;
         foreach ($rows as &$row) {
             $row['data'] = Json::decode($row['data']);

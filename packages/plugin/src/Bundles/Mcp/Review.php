@@ -2,10 +2,9 @@
 
 namespace Solspace\Calendar\Bundles\Mcp;
 
-use craft\db\Query;
-use craft\db\Table;
 use craft\helpers\Json;
 use Mcp\Exception\ToolCallException;
+use Solspace\Calendar\Library\Scheduling\BookingSelection;
 
 final class Review
 {
@@ -50,15 +49,6 @@ final class Review
     /** Match the row-lock order used by native element saves and booking history. */
     public static function lockElement(int $id, callable $operation): array
     {
-        $db = \Craft::$app->getDb();
-
-        return $db->transaction(static function () use ($db, $id, $operation): array {
-            if (\in_array($db->getDriverName(), ['mysql', 'pgsql'], true)) {
-                $command = (new Query())->select(['id'])->from(Table::ELEMENTS)->where(['id' => $id])->createCommand($db);
-                $db->createCommand($command->getSql().' FOR UPDATE', $command->params)->queryScalar();
-            }
-
-            return $operation();
-        });
+        return BookingSelection::locked([$id], $operation);
     }
 }

@@ -1074,6 +1074,8 @@ return [
     'View Bookings' => 'Skatīt rezervācijas',
     'View All Bookings' => 'Skatīt visas rezervācijas',
     'Create Bookings' => 'Izveidot rezervācijas',
+    'View Booking Customer Details' => 'Skatīt rezervāciju klientu datus',
+    'Update Bookings' => 'Atjaunināt rezervācijas',
     'Edit Booking Details' => 'Rediģēt rezervāciju informāciju',
     'Reschedule Bookings' => 'Pārcelt rezervācijas',
     'Change Booking Status' => 'Mainīt rezervāciju statusu',

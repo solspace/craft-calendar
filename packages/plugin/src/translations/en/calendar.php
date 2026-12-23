@@ -1328,6 +1328,8 @@ return [
     'View Bookings' => 'View Bookings',
     'View All Bookings' => 'View All Bookings',
     'Create Bookings' => 'Create Bookings',
+    'View Booking Customer Details' => 'View Booking Customer Details',
+    'Update Bookings' => 'Update Bookings',
     'Edit Booking Details' => 'Edit Booking Details',
     'Reschedule Bookings' => 'Reschedule Bookings',
     'Change Booking Status' => 'Change Booking Status',

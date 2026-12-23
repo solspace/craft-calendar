@@ -25,6 +25,8 @@ final class McpRegistration implements BundleInterface
                 $event->types[] = CalendarTools::class;
                 $event->types[] = EventTools::class;
                 $event->types[] = BookingTools::class;
+                $event->types[] = BookingLifecycleTools::class;
+                $event->types[] = BookingSpamTools::class;
             },
         );
 

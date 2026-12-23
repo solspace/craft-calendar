@@ -54,6 +54,12 @@ class CapabilityRegistrationTest extends TestCase
             'calendar.bookings.field-schema',
             'calendar.bookings.create',
             'calendar.bookings.change',
+            'calendar.bookings.activity',
+            'calendar.bookings.trash',
+            'calendar.bookings.restore',
+            'calendar.bookings.set-status',
+            'calendar.bookings.spam',
+            'calendar.bookings.review-spam',
         ], array_keys($tools));
 
         $writes = [
@@ -66,6 +72,10 @@ class CapabilityRegistrationTest extends TestCase
             'calendar.events.edit-following',
             'calendar.bookings.create',
             'calendar.bookings.change',
+            'calendar.bookings.trash',
+            'calendar.bookings.restore',
+            'calendar.bookings.set-status',
+            'calendar.bookings.review-spam',
         ];
         foreach ($tools as $name => $reference) {
             $method = new \ReflectionMethod(...$reference->handler);

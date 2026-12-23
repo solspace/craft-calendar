@@ -1113,6 +1113,8 @@ return [
     'View Bookings' => 'Buchungen anzeigen',
     'View All Bookings' => 'Alle Buchungen anzeigen',
     'Create Bookings' => 'Buchungen erstellen',
+    'View Booking Customer Details' => 'Kundendaten von Buchungen anzeigen',
+    'Update Bookings' => 'Buchungen aktualisieren',
     'Edit Booking Details' => 'Buchungsdetails bearbeiten',
     'Reschedule Bookings' => 'Buchungen verschieben',
     'Change Booking Status' => 'Buchungsstatus ändern',

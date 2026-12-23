@@ -1113,6 +1113,8 @@ return [
     'View Bookings' => 'Visualizza prenotazioni',
     'View All Bookings' => 'Visualizza tutte le prenotazioni',
     'Create Bookings' => 'Crea prenotazioni',
+    'View Booking Customer Details' => 'Visualizza i dati dei clienti delle prenotazioni',
+    'Update Bookings' => 'Aggiorna le prenotazioni',
     'Edit Booking Details' => 'Modifica dettagli delle prenotazioni',
     'Reschedule Bookings' => 'Sposta prenotazioni',
     'Change Booking Status' => 'Cambia stato delle prenotazioni',

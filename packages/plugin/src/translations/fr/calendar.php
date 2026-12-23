@@ -1113,6 +1113,8 @@ return [
     'View Bookings' => 'Voir les réservations',
     'View All Bookings' => 'Voir toutes les réservations',
     'Create Bookings' => 'Créer des réservations',
+    'View Booking Customer Details' => 'Voir les coordonnées des clients des réservations',
+    'Update Bookings' => 'Mettre à jour les réservations',
     'Edit Booking Details' => 'Modifier les détails des réservations',
     'Reschedule Bookings' => 'Déplacer les réservations',
     'Change Booking Status' => 'Changer le statut des réservations',

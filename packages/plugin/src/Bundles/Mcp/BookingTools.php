@@ -14,6 +14,7 @@ use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Elements\Db\BookingQuery;
 use Solspace\Calendar\Library\Scheduling\BookingNotifications;
+use Solspace\Calendar\Library\Scheduling\BookingSelection;
 use Solspace\Calendar\Models\BookingNotificationSettings;
 use Solspace\Calendar\Models\CalendarModel;
 
@@ -57,6 +58,7 @@ final class BookingTools
         int $limit = 25,
         #[Schema(minimum: 0)]
         int $offset = 0,
+        bool $trashed = false,
     ): array {
         $user = Access::user();
         $site = Access::site($user, $site);
@@ -71,8 +73,7 @@ final class BookingTools
         $zone = new \DateTimeZone($calendar->getSchedulingSettings()->timezone);
         $start = new \DateTimeImmutable($start->format('Y-m-d'), $zone);
         $end = new \DateTimeImmutable($end->format('Y-m-d'), $zone);
-        $results = self::query()
-            ->calendarId($calendar->id)
+        $results = self::query($calendar->id, $trashed)
             ->bookingStatus($status)
             ->andWhere(['>', 'calendar_bookings.endDate', Db::prepareDateForDb($start)])
             ->andWhere(['<', 'calendar_bookings.startDate', Db::prepareDateForDb($end)])
@@ -83,7 +84,7 @@ final class BookingTools
         ;
         [$bookings, $nextOffset] = Input::page($limit, $offset, $results);
 
-        return ['timezone' => $zone->getName(), 'bookings' => array_map(static fn (Booking $booking) => self::describe($booking, $zone), $bookings), 'nextOffset' => $nextOffset];
+        return ['timezone' => $zone->getName(), 'bookings' => array_map(static fn (Booking $booking) => BookingSelection::describe($booking, $zone), $bookings), 'nextOffset' => $nextOffset];
     }
 
     #[McpTool(name: 'calendar.bookings.field-schema', description: 'Discover the custom fields staff can fill when creating a booking for this resource.', annotations: new ToolAnnotations(readOnlyHint: true))]
@@ -130,6 +131,7 @@ final class BookingTools
         }
         $booking = new Booking([
             'calendarId' => $resource->id,
+            'customerSiteId' => $site->id,
             'startDate' => Input::instant($start),
             'customerName' => trim($customerName),
             'customerEmail' => trim($customerEmail),
@@ -175,7 +177,7 @@ final class BookingTools
         }
 
         return Review::lockElement($bookingId, static function () use ($user, $site, $resource, $target, $bookingId, $status, $start, $end, $confirmationToken): array {
-            $booking = self::query()->calendarId($resource->id)->id($bookingId)->one();
+            $booking = self::query($resource->id)->id($bookingId)->one();
             if (!$booking instanceof Booking) {
                 throw new ToolCallException('Booking is unavailable for this resource.');
             }
@@ -195,6 +197,14 @@ final class BookingTools
         });
     }
 
+    public static function query(int $calendarId, bool $trashed = false): BookingQuery
+    {
+        $query = BookingSelection::query($calendarId, $trashed);
+        $query->forCalendarMcp = true;
+
+        return $query;
+    }
+
     private static function reviewBooking(User $user, int $siteId, CalendarModel $resource, Booking $booking, ?array $previous, ?string $token, array $fields = []): array
     {
         $service = Calendar::getInstance()->bookings;
@@ -212,7 +222,7 @@ final class BookingTools
 
         $settings = $resource->getSchedulingSettings();
         $zone = new \DateTimeZone($settings->timezone);
-        $summary = self::describe($booking, $zone);
+        $summary = BookingSelection::describe($booking, $zone);
         if (!\in_array($booking->bookingStatus, [Booking::DECLINED, Booking::CANCELLED], true)) {
             $slots = $service->availableSlots($resource, $booking->startDate->setTimezone($zone)->format('Y-m-d'), public: false, except: $booking->id, duration: intdiv($duration, 60));
             if (!\in_array($summary['start'], array_column($slots, 'start'), true)) {
@@ -236,16 +246,8 @@ final class BookingTools
                 throw new ToolCallException($booking->getFirstError('startDate') ?: 'The booking could not be saved. Review the current availability and required fields.');
             }
 
-            return ['booking' => self::describe($booking, $zone), 'notifications' => $notice];
+            return ['booking' => BookingSelection::describe($booking, $zone), 'notifications' => $notice];
         });
-    }
-
-    private static function query(): BookingQuery
-    {
-        $query = Booking::find()->status(null);
-        $query->forCalendarMcp = true;
-
-        return $query;
     }
 
     private static function requireAction(CalendarModel $resource, string $action, User $user): void
@@ -253,15 +255,5 @@ final class BookingTools
         if (!Calendar::getInstance()->bookings->can($resource, $action, $user)) {
             throw new ToolCallException('You do not have permission for this booking action.');
         }
-    }
-
-    private static function describe(Booking $booking, \DateTimeZone $zone): array
-    {
-        return [
-            'id' => $booking->id,
-            'status' => $booking->bookingStatus,
-            'start' => $booking->startDate?->setTimezone($zone)->format(\DATE_ATOM),
-            'end' => $booking->endDate?->setTimezone($zone)->format(\DATE_ATOM),
-        ];
     }
 }

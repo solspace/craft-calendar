@@ -1113,6 +1113,8 @@ return [
     'View Bookings' => 'Boekingen bekijken',
     'View All Bookings' => 'Alle boekingen bekijken',
     'Create Bookings' => 'Boekingen aanmaken',
+    'View Booking Customer Details' => 'Klantgegevens van boekingen bekijken',
+    'Update Bookings' => 'Boekingen bijwerken',
     'Edit Booking Details' => 'Boekingsgegevens bewerken',
     'Reschedule Bookings' => 'Boekingen verplaatsen',
     'Change Booking Status' => 'Boekingsstatus wijzigen',

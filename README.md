@@ -22,11 +22,21 @@ Use `calendar.sites.list` and `calendar.calendars.list` to discover the sites, e
 - Create timed or all-day events with `calendar.events.create`. New events start disabled by default. Use `calendar.events.update` to edit titles, custom fields, or the global enabled state, or to reschedule a one-time event.
 - Use `calendar.occurrences.list` for live dates with recurrence and overrides applied. For Calendar Pro, `calendar.events.change-schedule` replaces a repeat rule and previews its impact on edited occurrences. Use `calendar.occurrences.change` to move, cancel, or uncancel one occurrence, or `calendar.events.edit-following` to split a series and edit its later part.
 - On Calendar Pro, use `calendar.bookings.availability` and `calendar.bookings.list` for staff availability and booking metadata. Use `calendar.bookings.create` and `calendar.bookings.change` to make, move, confirm, decline, or cancel a booking. Previews show the audiences whose notification settings match the change. Booking customer data stays out of tool results and Craft’s generic MCP element search.
+- Use `calendar.bookings.activity` for a booking’s timeline and email delivery outcomes. Pass `trashed: true` to list bookings in Trash or read their activity. Use `calendar.bookings.trash`, `calendar.bookings.restore`, and `calendar.bookings.set-status` for up to 50 bookings on one resource. Trash automatically declines requested bookings and cancels confirmed bookings. Set `sendEmail: true` to send configured Trash notifications. Restoring a booking keeps its stored status.
+- Use `calendar.bookings.spam` to list quarantined requests and `calendar.bookings.review-spam` to preview restoring or permanently discarding them.
 - Use `calendar.calendars.create` to create an event calendar or scheduling resource when Project Config changes are allowed. Use `calendar.resources.get-rules` to inspect resource settings and `calendar.resources.change-rules` to replace weekly opening hours or dated exceptions. Administrators can render saved booking emails with sample data using `calendar.bookings.preview-notification`.
 
 For recurring event, booking, and resource-rule changes that offer a preview, first call the tool without a `confirmationToken`. Review the returned changes and repeat the same call with the token to apply them. Tokens expire after ten minutes and can be used once.
 
 Event times use local wall time with a separate timezone. For all-day writes, use the day after the last event day as the end date. Date ranges for listing occurrences and bookings include the last requested day.
+
+## Booking GraphQL API
+
+On Calendar Pro, grant **View Bookings** to a private Craft GraphQL schema to use `booking`, `bookings`, and `bookingAvailability`. Each takes a booking calendar handle and `siteId`. To include names, email addresses, and notes, also grant **View Booking Customer Details**. Public schemas cannot access booking operations.
+
+Grant **Create Bookings**, **Update Bookings**, **Delete Bookings**, or **Restore Bookings** to enable `createBooking`, `updateBooking`, `trashBooking`, or `restoreBooking`, respectively. A schema needs access to every site sharing a resource to change its bookings. Use ISO 8601 timestamps with seconds and a timezone offset for writes. For availability and date-range filters, use local dates in `YYYY-MM-DD` format.
+
+`updateBooking` can change contact details, notes, time, resource, or status. Pass custom field input values as a JSON object in the `fields` string argument. To look up a booking in Trash, pass `trashed: true` to either booking query. Trash emails are opt-in via `sendEmail: true`. Other status changes use the configured booking notification rules.
 
 ## Development
 

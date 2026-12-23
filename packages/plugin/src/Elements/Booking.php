@@ -47,6 +47,9 @@ class Booking extends Element
     public bool $restoringDeclinedRequest = false;
     public bool $customerManaged = false;
 
+    /** Set only after the GraphQL resolver has authorized the requested change. */
+    public bool $savedThroughGraphql = false;
+
     public function __construct($config = [])
     {
         foreach (['startDate', 'endDate', 'statusChangedAt'] as $key) {
@@ -173,14 +176,14 @@ class Booking extends Element
         $request = \Craft::$app->getRequest();
         $isCp = !$request->getIsConsoleRequest() && $request->getIsCpRequest();
         $isStaff = $isCp || BookingPrivacy::isMcpRequest();
-        $user = $isStaff ? \Craft::$app->getUser()->getIdentity() : null;
+        $user = $isStaff || $this->savedThroughGraphql ? \Craft::$app->getUser()->getIdentity() : null;
         if ($isStaff && (!$user || !Calendar::getInstance()->bookings->canSaveChanges($this, $previous ?: null, $user))) {
             throw new ForbiddenHttpException();
         }
         $restoringSpamRequest = $isNew && self::REQUESTED === $this->bookingStatus && $this->restoringSpamRequest;
         Calendar::getInstance()->bookings->assertSaveAllowed($this);
         $source = $user ? 'user' : ($this->customerManaged ? 'customer' : 'system');
-        if (!$previous && !$request->getIsConsoleRequest() && !$isStaff) {
+        if (!$previous && !$request->getIsConsoleRequest() && !$isStaff && !$this->savedThroughGraphql) {
             $source = self::CONFIRMED === $this->bookingStatus ? 'automatic' : 'customer';
         }
         $this->applyStatusChangeMetadata($previous ?: null, $user, $source, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
@@ -334,7 +337,9 @@ class Booking extends Element
 
     private function activityUser(): ?User
     {
-        return \Craft::$app->getRequest()->getIsConsoleRequest() ? null : \Craft::$app->getUser()->getIdentity();
+        return \Craft::$app->getRequest()->getIsConsoleRequest() && !BookingPrivacy::isMcpRequest()
+            ? null
+            : \Craft::$app->getUser()->getIdentity();
     }
 
     private function requireCpBookingAction(string $action): void
