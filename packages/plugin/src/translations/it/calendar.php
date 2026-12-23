@@ -1836,7 +1836,7 @@ return [
     'Booking management URL' => 'URL di gestione della prenotazione',
     'Demo Templates for Calendar' => 'Modelli dimostrativi di Calendar',
     'Calendar Demo' => 'Demo di Calendar',
-    'Home' => 'Home',
+    'Home' => 'Pagina iniziale',
     'Main navigation' => 'Navigazione principale',
     'Toggle navigation' => 'Mostra o nascondi la navigazione',
     'Skip to main content' => 'Vai al contenuto principale',

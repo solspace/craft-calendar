@@ -25,7 +25,9 @@ const translatedLanguages = readdirSync(`${pluginRoot}/translations`).filter(
 const files = (directory: string): string[] =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     if (
-      ["translations", "external", "codepack", "app", "event-builder"].includes(entry.name) &&
+      ["translations", "external", "vendor", "codepack", "app", "event-builder"].includes(
+        entry.name,
+      ) &&
       directory.includes("plugin")
     )
       return [];
@@ -40,6 +42,8 @@ const sharedIdentifiers = [
   "BCC",
   "CC",
   "Google Cloud",
+  "HTML",
+  "Markdown",
   "reCAPTCHA",
   "SolspaceAI",
   "SolspaceAI: {detail}",
@@ -53,6 +57,7 @@ const sharedWords: Record<string, string[]> = {
     "Status: Z–A",
     "Filter",
     "Status",
+    "System",
     "Website",
     "Calendar",
     "Slug",
@@ -133,6 +138,8 @@ const sharedWords: Record<string, string[]> = {
     "Slug",
     "Date",
     "Description",
+    "Documentation",
+    "Maintenance",
     "Routes",
     "Sa",
     "occurrence",
