@@ -81,7 +81,7 @@ function confirmBookingDeletion(bookings, triggerElement, customer = null) {
             type: 'button', class: 'btn', text: Craft.t('app', 'Cancel'),
         }).appendTo($buttons);
         const $confirm = $('<button/>', {
-            type: 'button', class: 'btn caution', text: Craft.t('calendar', 'Move to Trash'),
+            type: 'button', class: 'btn submit', text: Craft.t('calendar', 'Move to Trash'),
         }).appendTo($buttons);
         const modal = new Garnish.Modal($container.appendTo(Garnish.$bod), {
             triggerElement,

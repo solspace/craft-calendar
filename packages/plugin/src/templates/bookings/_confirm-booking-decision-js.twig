@@ -109,7 +109,7 @@ function confirmBookingDecision(triggerElement, count, emailCount, resourceName,
                 : {{ '{count, plural, one{Decline & send email} other{Decline & send emails}}'|json_encode|raw }}, {count: emailCount});
         }
         {% endif %}
-        const $confirm = $('<button/>', {type: 'button', class: cancellation ? 'btn caution' : 'btn caution booking-decline-confirm-btn', text: decisionLabel}).appendTo($buttons);
+        const $confirm = $('<button/>', {type: 'button', class: 'btn submit', text: decisionLabel}).appendTo($buttons);
         const modal = new Garnish.Modal($container.appendTo(Garnish.$bod), {
             triggerElement: () => reason !== null && confirmedFocus ? confirmedFocus : triggerElement,
             onFadeIn: () => $cancel.trigger('focus'),

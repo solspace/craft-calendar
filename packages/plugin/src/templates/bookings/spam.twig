@@ -216,39 +216,34 @@
         });
         updateSelection();
 
+        const pendingDiscards = new WeakSet();
         const confirmedDiscards = new WeakSet();
-        document.addEventListener('submit', event => {
+        document.addEventListener('submit', async event => {
             const button = event.submitter;
             if (!button?.matches('[data-discard-spam]') || confirmedDiscards.has(button)) return;
             event.preventDefault();
-            const titleId = 'discard-spam-' + Craft.randomString(10);
-            const $dialog = $('<div/>', {class: 'modal fitted', 'aria-labelledby': titleId}).appendTo(Garnish.$bod);
-            const $body = $('<div/>', {class: 'body'}).appendTo($dialog);
-            const title = button.hasAttribute('data-spam-bulk-discard')
-                ? {{ 'Delete selected spam requests?'|t('calendar')|json_encode|raw }}
-                : {{ 'Delete spam request?'|t('calendar')|json_encode|raw }};
-            $('<h2/>', {id: titleId, text: title}).appendTo($body);
-            $('<p/>', {text: button.hasAttribute('data-spam-bulk-discard')
-                ? {{ 'This permanently deletes the selected requests.'|t('calendar')|json_encode|raw }}
-                : {{ 'This permanently deletes the request.'|t('calendar')|json_encode|raw }}}).appendTo($body);
-            const $buttons = $('<div/>', {class: 'buttons right'}).appendTo($('<div/>', {class: 'footer'}).appendTo($dialog));
-            const $cancel = $('<button/>', {type: 'button', class: 'btn', text: Craft.t('app', 'Cancel')}).appendTo($buttons);
-            const $confirm = $('<button/>', {type: 'button', class: 'btn booking-decline-btn', text: Craft.t('app', 'Delete')}).appendTo($buttons);
-            const modal = new Garnish.Modal($dialog, {
-                triggerElement: button,
-                onFadeIn: () => $cancel.trigger('focus'),
-                onFadeOut: () => modal.destroy(),
-            });
-            $cancel.on('click', () => modal.hide());
-            $confirm.on('click', () => {
-                $confirm.prop('disabled', true);
+            if (pendingDiscards.has(button)) return;
+
+            const bulk = button.hasAttribute('data-spam-bulk-discard');
+            pendingDiscards.add(button);
+            try {
+                const confirmed = await Craft.Calendar.confirmAction(button, {
+                    title: bulk
+                        ? {{ 'Delete selected spam requests?'|t('calendar')|json_encode|raw }}
+                        : {{ 'Delete spam request?'|t('calendar')|json_encode|raw }},
+                    description: bulk
+                        ? {{ 'This permanently deletes the selected requests.'|t('calendar')|json_encode|raw }}
+                        : {{ 'This permanently deletes the request.'|t('calendar')|json_encode|raw }},
+                    confirmLabel: Craft.t('app', 'Delete'),
+                });
+                if (!confirmed || !button.form) return;
+
                 confirmedDiscards.add(button);
-                try {
-                    button.form.requestSubmit(button);
-                } finally {
-                    confirmedDiscards.delete(button);
-                }
-            });
+                button.form.requestSubmit(button);
+            } finally {
+                confirmedDiscards.delete(button);
+                pendingDiscards.delete(button);
+            }
         });
     })();
 {% endjs %}
