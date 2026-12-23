@@ -13,11 +13,13 @@ use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Controllers\BookingsController;
 use Solspace\Calendar\Elements\Booking;
+use Solspace\Calendar\Jobs\PurgeExpiredBookings;
 use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
 use Solspace\Calendar\Library\Scheduling\BookingData;
 use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
+use Solspace\Calendar\Library\Scheduling\BookingRetention;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Models\SettingsModel;
@@ -25,6 +27,8 @@ use Solspace\Calendar\Services\BookingsService;
 use Solspace\Calendar\Services\CalendarsService;
 use Solspace\Calendar\Services\SettingsService;
 use Solspace\Tests\Unit\Calendar\Support\BookingNotificationView;
+use yii\mutex\FileMutex;
+use yii\mutex\Mutex;
 
 require_once __DIR__.'/../../_support/BookingNotificationView.php';
 
@@ -56,6 +60,7 @@ class BookingStorageTest extends TestCase
         $property->setValue(null, null);
         $this->queue = new class {
             public array $jobs = [];
+            public ?int $lastDelay = null;
 
             public function priority($value): self
             {
@@ -64,6 +69,8 @@ class BookingStorageTest extends TestCase
 
             public function delay($value): self
             {
+                $this->lastDelay = $value;
+
                 return $this;
             }
 
@@ -331,6 +338,70 @@ class BookingStorageTest extends TestCase
             self::assertSame(range($offset + 1, $offset + 25), array_map('intval', array_column($page, 'id')));
         }
         self::assertSame([], BookingData::previewPage($cutoff, 100, 25));
+
+        $this->db->createCommand()->insert('elements', ['id' => 101, 'dateUpdated' => $timestamp])->execute();
+        $this->db->createCommand()->insert('calendar_bookings', ['id' => 101, 'calendarId' => 1, 'endDate' => $timestamp])->execute();
+        self::assertSame(range(1, 100), BookingData::expiredIds(30, $now));
+        self::assertSame([101], BookingData::expiredIds(30, $now, afterId: 100));
+    }
+
+    public function testDailyRetentionRecursOnceAndChecksTheSavedSettingInTheWorker(): void
+    {
+        array_push($this->tables, 'calendar_booking_retention', 'projectconfig');
+        foreach (['calendar_booking_retention', 'projectconfig'] as $table) {
+            $this->db->createCommand('DROP TABLE IF EXISTS '.$table)->execute();
+        }
+        $this->db->createCommand()->createTable('calendar_booking_retention', [
+            'id' => 'integer PRIMARY KEY', 'runAt' => 'bigint NOT NULL',
+            'afterId' => 'integer NOT NULL', 'queuedThrough' => 'bigint NOT NULL',
+        ])->execute();
+        $this->db->createCommand()->createTable('projectconfig', [
+            'path' => 'varchar(255) PRIMARY KEY', 'value' => 'text',
+        ])->execute();
+        $daysPath = ['path' => 'plugins.calendar.settings.bookingRetentionDays'];
+        $this->db->createCommand()->batchInsert('projectconfig', ['path', 'value'], [
+            ['plugins.calendar.edition', '"pro"'],
+            ['plugins.calendar.enabled', 'true'],
+            [$daysPath['path'], '0'],
+        ])->execute();
+        Calendar::getInstance()->setSettings(['bookingRetentionDays' => 30]);
+        BookingRetention::ensureScheduled();
+        self::assertSame([], $this->queue->jobs);
+
+        $this->db->createCommand()->update('projectconfig', ['value' => '"30"'], $daysPath)->execute();
+        $before = time();
+        BookingRetention::ensureScheduled();
+        BookingRetention::ensureScheduled();
+        self::assertCount(1, $this->queue->jobs);
+        $first = $this->queue->jobs[0];
+        self::assertInstanceOf(PurgeExpiredBookings::class, $first);
+        self::assertGreaterThanOrEqual($before + 86400, $first->runAt);
+        self::assertGreaterThan(86390, $this->queue->lastDelay);
+        $first->execute($this->queue);
+        self::assertCount(1, $this->queue->jobs);
+
+        $first->runAt = time() - 1;
+        $this->db->createCommand()->update(BookingRetention::TABLE, ['runAt' => $first->runAt])->execute();
+        BookingRetention::ensureScheduled();
+        self::assertCount(1, $this->queue->jobs);
+        $first->execute($this->queue);
+        $first->execute($this->queue);
+        self::assertCount(2, $this->queue->jobs);
+        $next = $this->queue->jobs[1];
+        self::assertGreaterThan(86390, $this->queue->lastDelay);
+
+        $next->runAt = time() - 1;
+        $this->db->createCommand()->update(BookingRetention::TABLE, ['runAt' => $next->runAt, 'queuedThrough' => time() - 1])->execute();
+        BookingRetention::ensureScheduled();
+        self::assertCount(3, $this->queue->jobs);
+        self::assertSame($next->runAt, $this->queue->jobs[2]->runAt);
+        self::assertSame(0, $this->queue->lastDelay);
+
+        $this->db->createCommand()->update('projectconfig', ['value' => '0'], $daysPath)->execute();
+        $next->execute($this->queue);
+        self::assertCount(3, $this->queue->jobs);
+        self::assertSame(0, (int) $this->db->createCommand('SELECT COUNT(*) FROM calendar_booking_retention')->queryScalar());
+        self::assertSame(30, Calendar::getInstance()->getSettings()->getBookingRetentionDays());
     }
 
     public function testPrivacyLookupGroupsBookingsAndQuarantineWithinTheRequestedCalendars(): void
@@ -850,6 +921,26 @@ class BookingStorageTest extends TestCase
             public function getQueue()
             {
                 return $this->queue;
+            }
+
+            public function getConfig(): object
+            {
+                return new class {
+                    public function getConfigFromFile(string $file): array
+                    {
+                        return [];
+                    }
+                };
+            }
+
+            public function getPlugins(): object
+            {
+                return (object) ['pluginConfigs' => []];
+            }
+
+            public function getMutex(): Mutex
+            {
+                return new FileMutex(['mutexPath' => sys_get_temp_dir().'/calendar-booking-test-locks']);
             }
 
             public function getElements(): Elements

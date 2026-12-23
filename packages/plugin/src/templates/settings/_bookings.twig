@@ -114,7 +114,7 @@
         {% set retentionEnabled = settings.getBookingRetentionDays() > 0 or settings.hasErrors('bookingRetentionDays') %}
         {{ forms.lightswitchField({
             label: 'Enable booking retention'|t('calendar'),
-            instructions: 'Run the booking retention command on a schedule to erase expired records.'|t('calendar'),
+            instructions: 'Craft’s queue runs a daily cleanup to permanently erase expired bookings.'|t('calendar'),
             id: 'booking-retention-enabled',
             on: retentionEnabled,
             containerAttributes: {aria: {controls: 'booking-retention-options'}},

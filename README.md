@@ -42,7 +42,9 @@ Grant **Create Bookings**, **Update Bookings**, **Delete Bookings**, or **Restor
 
 Booking retention is disabled until an administrator sets a retention period in **Calendar → Settings → Bookings → Settings**. A booking is eligible once its end time and last update both predate the cutoff. The policy covers bookings in Trash and permanently deletes eligible records and their Activity. Spam follows the separate 30-day quarantine policy.
 
-Administrators can open **Retention Preview** under **Calendar → Settings → Bookings → Settings** and choose a one-time cutoff, even while retention is disabled. Calendar compares the booking end and last update to midnight UTC at the start of the supplied date. The preview leaves bookings and settings untouched.
+When retention is enabled, Calendar schedules the first cleanup through Craft’s queue for 24 hours later. It processes eligible bookings in batches and schedules the next cleanup after the current run. Jobs run when [Craft’s queue runner](https://craftcms.com/docs/5.x/system/queue) is active.
+
+Administrators can use **Retention Preview** under **Calendar → Settings → Bookings → Settings** to see which bookings are eligible using the retention period entered on that page. The preview leaves bookings and settings untouched.
 
 To list eligible bookings from the console:
 
@@ -56,7 +58,7 @@ Count eligible bookings in the next batch using the saved retention period:
 php craft calendar/booking-data/prune --dryRun=1
 ```
 
-Schedule `php craft calendar/booking-data/prune` to apply the policy. Each invocation processes up to 100 records.
+Run `php craft calendar/booking-data/prune` manually or from an existing cron schedule to apply the same policy. Each invocation processes up to 100 records.
 
 Staff with **Manage Booking Privacy Requests** can use **Bookings → Privacy** to find records by email on a calendar they can view. On multisite installs, staff need access to every site sharing that calendar. Staff can download booking records, custom fields, Activity, and quarantined requests as JSON for review. Erasure additionally requires permission to delete bookings on the calendar. It permanently deletes the reviewed records and releases any reserved times without sending email.
 

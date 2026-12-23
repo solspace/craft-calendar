@@ -164,13 +164,16 @@ final class BookingData
         });
     }
 
-    public static function expiredIds(int $days, \DateTimeImmutable $now): array
+    public static function expiredIds(int $days, \DateTimeImmutable $now, int $afterId = 0): array
     {
         if ($days < 1 || $days > self::MAX_RETENTION_DAYS || !Calendar::getInstance()->isPro()) {
             return [];
         }
 
-        return self::ids(self::expired(self::retentionCutoff($days, $now))->limit(self::BATCH_SIZE), 'b.id');
+        return self::ids(
+            self::expired(self::retentionCutoff($days, $now))->andWhere(['>', 'b.id', $afterId])->limit(self::BATCH_SIZE),
+            'b.id',
+        );
     }
 
     public static function retentionCutoff(int $days, \DateTimeImmutable $now): \DateTimeImmutable
@@ -214,10 +217,19 @@ final class BookingData
     /** @return array{erased: int, skipped: int} */
     public static function purge(int $days, \DateTimeImmutable $now): array
     {
+        ['erased' => $erased, 'skipped' => $skipped] = self::purgeBatch($days, $now);
+
+        return compact('erased', 'skipped');
+    }
+
+    /** @return array{erased: int, skipped: int, nextAfterId: ?int} */
+    public static function purgeBatch(int $days, \DateTimeImmutable $now, int $afterId = 0): array
+    {
+        $ids = self::expiredIds($days, $now, $afterId);
         $erased = $skipped = 0;
-        foreach (self::expiredIds($days, $now) as $id) {
-            $deleted = BookingSelection::locked([$id], static function () use ($id, $days, $now): bool {
-                $cutoff = self::retentionCutoff($days, $now);
+        $cutoff = self::retentionCutoff($days, $now);
+        foreach ($ids as $id) {
+            $deleted = BookingSelection::locked([$id], static function () use ($id, $cutoff): bool {
                 if (!self::expired($cutoff)->andWhere(['b.id' => $id])->exists()) {
                     return false;
                 }
@@ -233,7 +245,9 @@ final class BookingData
             }
         }
 
-        return compact('erased', 'skipped');
+        $nextAfterId = \count($ids) === self::BATCH_SIZE ? end($ids) : null;
+
+        return compact('erased', 'skipped', 'nextAfterId');
     }
 
     private static function previewQuery(\DateTimeImmutable $cutoff): Query

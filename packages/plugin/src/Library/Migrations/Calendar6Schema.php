@@ -67,6 +67,7 @@ abstract class Calendar6Schema extends StreamlinedInstallMigration
             $this->bookingActivityTable(),
             $this->bookingEmailDeliveryTable(),
             $this->bookingMailgunTokensTable(),
+            $this->bookingRetentionTable(),
 
             (new Table('calendar_booking_spam'))
                 ->addField('id', $this->primaryKey())
@@ -245,6 +246,17 @@ abstract class Calendar6Schema extends StreamlinedInstallMigration
                     ForeignKey::CASCADE,
                 ),
         ];
+    }
+
+    protected function bookingRetentionTable(): Table
+    {
+        return (new Table('calendar_booking_retention'))
+            ->setPrimaryKey('id')
+            ->addField('id', $this->integer()->notNull())
+            ->addField('runAt', $this->bigInteger()->notNull())
+            ->addField('afterId', $this->integer()->notNull())
+            ->addField('queuedThrough', $this->bigInteger()->notNull())
+        ;
     }
 
     protected function bookingActivityTable(): Table

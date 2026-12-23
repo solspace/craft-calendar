@@ -27,6 +27,7 @@ use Solspace\Calendar\FieldTypes\CalendarFieldType;
 use Solspace\Calendar\FieldTypes\EventFieldType;
 use Solspace\Calendar\Library\Bundles\BundleInterface;
 use Solspace\Calendar\Library\Helpers\SitesHelper;
+use Solspace\Calendar\Library\Scheduling\BookingRetention;
 use Solspace\Calendar\Library\Scheduling\BookingSpam;
 use Solspace\Calendar\Library\Scheduling\RequestQueue;
 use Solspace\Calendar\Models\CalendarModel;
@@ -181,6 +182,8 @@ class Calendar extends Plugin
         $this->initPermissions();
         $this->initBundles();
 
+        \Craft::$app->onInit($this->scheduleBookingRetention(...));
+
         if ($this->isPro() && $this->settings->getPluginName()) {
             $this->name = $this->settings->getPluginName();
         } else {
@@ -256,6 +259,12 @@ class Calendar extends Plugin
         if (!$this->isPro()) {
             throw new ForbiddenHttpException(self::t('Requires Calendar Pro'));
         }
+    }
+
+    public function afterSaveSettings(): void
+    {
+        parent::afterSaveSettings();
+        $this->scheduleBookingRetention();
     }
 
     public function beforeInstall(): void
@@ -402,6 +411,13 @@ class Calendar extends Plugin
                 'settings' => $this->getSettings(),
             ]
         );
+    }
+
+    private function scheduleBookingRetention(): void
+    {
+        if ($this->isPro() && $this->getSettings()->getBookingRetentionDays() > 0) {
+            BookingRetention::ensureScheduled();
+        }
     }
 
     private function createDefaultCalendarFieldLayout(): FieldLayout
