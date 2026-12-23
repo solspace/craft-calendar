@@ -45,7 +45,7 @@ class BookingHistoryTest extends TestCase
         $this->db = new Connection(['dsn' => 'sqlite::memory:']);
         $this->db->createCommand('CREATE TABLE elements (id INTEGER PRIMARY KEY, dateDeleted TEXT)')->execute();
         $this->db->createCommand('CREATE TABLE calendar_calendars (id INTEGER PRIMARY KEY, type TEXT, scheduling TEXT)')->execute();
-        $this->db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY, calendarId INTEGER, startDate TEXT, endDate TEXT, customerName TEXT, customerEmail TEXT, notes TEXT, bookingStatus TEXT, buffer INTEGER, statusChangedAt TEXT, statusChangedById INTEGER, statusChangedByName TEXT, statusChangeSource TEXT)')->execute();
+        $this->db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY, calendarId INTEGER, startDate TEXT, endDate TEXT, customerName TEXT, customerEmail TEXT, notes TEXT, bookingStatus TEXT, declineReasonLabel TEXT, declineReasonMessage TEXT, declineReasonIcon TEXT, cancellationReasonLabel TEXT, cancellationReasonMessage TEXT, cancellationReasonIcon TEXT, buffer INTEGER, statusChangedAt TEXT, statusChangedById INTEGER, statusChangedByName TEXT, statusChangeSource TEXT)')->execute();
         $settings = (new SchedulingSettings(['timezone' => 'America/Winnipeg']))->toArray();
         $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'booking', 'scheduling' => json_encode($settings)])->execute();
         $this->db->createCommand()->insert('elements', ['id' => 42])->execute();
@@ -169,7 +169,7 @@ class BookingHistoryTest extends TestCase
         foreach ($row as $key => $value) {
             $booking->{$key} = \in_array($key, ['startDate', 'endDate', 'statusChangedAt'], true) && $value ? new \DateTimeImmutable($value, new \DateTimeZone('UTC')) : $value;
         }
-        $booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 1, 'type' => 'booking', 'scheduling' => ['timezone' => 'America/Winnipeg']]));
+        $booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 1, 'name' => 'Studio A', 'type' => 'booking', 'scheduling' => ['timezone' => 'America/Winnipeg']]));
 
         return $booking;
     }
@@ -248,6 +248,20 @@ class BookingHistoryTest extends TestCase
         self::assertNull($this->move('09:00'));
     }
 
+    public function testPendingRequestsCannotBeMovedDirectly(): void
+    {
+        $this->requestSnapshot();
+
+        try {
+            $this->move('10:00');
+            self::fail('A pending request must go through review.');
+        } catch (\RuntimeException $exception) {
+            self::assertStringContainsString('Only confirmed bookings can be moved directly.', $exception->getMessage());
+        }
+        self::assertSame('2026-10-12 14:00:00', $this->row()['startDate']);
+        self::assertSame(Booking::REQUESTED, $this->row()['bookingStatus']);
+    }
+
     public function testFailedMovesRollback(): void
     {
         try {
@@ -289,6 +303,30 @@ class BookingHistoryTest extends TestCase
         self::assertSame('requested', $this->row()['bookingStatus']);
         $this->history->replay($token, 'redo');
         self::assertSame('2026-10-12 15:30:00', $this->row()['endDate']);
+    }
+
+    public function testDeclineReasonIsResolvedOnceAndRestoredByRedo(): void
+    {
+        $token = $this->history->moderate(42, Booking::DECLINED, $this->requestSnapshot(), declineReason: [
+            'label' => '{resource} is closed',
+            'message' => '{resource} will be closed. Please choose another time.',
+            'icon' => 'lock',
+        ]);
+        self::assertSame('Studio A is closed', $this->row()['declineReasonLabel']);
+        self::assertSame('Studio A will be closed. Please choose another time.', $this->row()['declineReasonMessage']);
+        self::assertSame('lock', $this->row()['declineReasonIcon']);
+
+        $this->history->replay($token, 'undo');
+        self::assertSame(Booking::REQUESTED, $this->row()['bookingStatus']);
+        self::assertNull($this->row()['declineReasonLabel']);
+        self::assertNull($this->row()['declineReasonMessage']);
+        self::assertNull($this->row()['declineReasonIcon']);
+
+        $this->history->replay($token, 'redo');
+        self::assertSame(Booking::DECLINED, $this->row()['bookingStatus']);
+        self::assertSame('Studio A is closed', $this->row()['declineReasonLabel']);
+        self::assertSame('Studio A will be closed. Please choose another time.', $this->row()['declineReasonMessage']);
+        self::assertSame('lock', $this->row()['declineReasonIcon']);
     }
 
     public function testSecondModeratorCannotOverwriteTheFirstDecision(): void
@@ -354,11 +392,29 @@ class BookingHistoryTest extends TestCase
         }
         self::assertSame(Booking::CONFIRMED, $this->row(46)['bookingStatus']);
 
-        $declined = $this->history->moderateSelected($selection, Booking::DECLINED);
+        $declined = $this->history->moderateSelected($selection, Booking::DECLINED, ['label' => '{resource} is closed', 'message' => 'Please choose another time.']);
         self::assertSame([43, 44, 45], $declined['completedIds']);
         self::assertSame([46], array_column($declined['skipped'], 'id'));
+        self::assertCount(3, $declined['historyTokens']);
         self::assertSame(Booking::DECLINED, $this->row(43)['bookingStatus']);
         self::assertSame(Booking::CONFIRMED, $this->row(46)['bookingStatus']);
+
+        $this->db->createCommand()->update('calendar_bookings', ['bookingStatus' => Booking::CANCELLED], ['id' => 45])->execute();
+        $undone = $this->history->replaySelectedDeclines($declined['historyTokens'], 'undo');
+        self::assertSame(\array_slice($declined['historyTokens'], 0, 2), $undone['completedTokens']);
+        self::assertCount(1, $undone['skipped']);
+        // The first request can return to the queue even though its original time is occupied.
+        self::assertSame(Booking::REQUESTED, $this->row(43)['bookingStatus']);
+        self::assertNull($this->row(43)['declineReasonLabel']);
+        self::assertSame(Booking::CANCELLED, $this->row(45)['bookingStatus']);
+        self::assertSame(Booking::CONFIRMED, $this->row(46)['bookingStatus']);
+
+        $redone = $this->history->replaySelectedDeclines($undone['completedTokens'], 'redo');
+        self::assertSame($undone['completedTokens'], $redone['completedTokens']);
+        self::assertSame([], $redone['skipped']);
+        self::assertSame(Booking::DECLINED, $this->row(43)['bookingStatus']);
+        self::assertSame('Studio A is closed', $this->row(43)['declineReasonLabel']);
+        self::assertSame(Booking::CANCELLED, $this->row(45)['bookingStatus']);
     }
 
     public function testModerationChecksCurrentPermissions(): void

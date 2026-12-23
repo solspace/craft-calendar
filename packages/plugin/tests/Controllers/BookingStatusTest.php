@@ -80,7 +80,7 @@ class BookingStatusTest extends TestCase
         $this->booking = $this->getMockBuilder(Booking::class)->disableOriginalConstructor()->onlyMethods(['getCalendar'])->getMock();
         $this->booking->id = 12;
         $this->booking->customerName = 'Customer';
-        $this->booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 7, 'type' => CalendarModel::TYPE_BOOKING]));
+        $this->booking->method('getCalendar')->willReturn(new CalendarModel(['id' => 7, 'name' => 'Studio', 'type' => CalendarModel::TYPE_BOOKING]));
         $this->controller = $this->getMockBuilder(BookingsController::class)->disableOriginalConstructor()->onlyMethods(['asJson'])->getMock();
         $this->controller->request = $this->request;
         $this->controller->method('asJson')->willReturnCallback(static function ($data) {
@@ -122,6 +122,30 @@ class BookingStatusTest extends TestCase
         $data = $this->controller->actionSetStatus()->data;
         self::assertSame(['iso' => '2026-10-11T04:30:00+00:00', 'date' => 'Oct 11, 2026', 'time' => '12:30am'], $data['updated']);
         self::assertSame($created, $this->booking->dateCreated);
+    }
+
+    public function testChangingToDeclinedSavesTheSelectedReasonOnTheBooking(): void
+    {
+        $this->booking->bookingStatus = Booking::CONFIRMED;
+        $this->prepare(Booking::DECLINED);
+        $settings = Calendar::getInstance()->getSettings();
+        $settings->bookingDeclineReasons = [[
+            'label' => '{resource} is closed',
+            'message' => 'Please choose another date for {resource}.',
+            'icon' => 'lock',
+        ]];
+        $key = array_key_first($settings->getBookingDeclineReasonOptions());
+        $this->request->method('getBodyParam')->willReturnCallback(static fn ($name, $default = null) => 'statusReason' === $name ? $key : $default);
+
+        $this->service->expects(self::once())->method('save')->willReturnCallback(static function (Booking $booking): bool {
+            self::assertSame(Booking::DECLINED, $booking->bookingStatus);
+            self::assertSame('Studio is closed', $booking->declineReasonLabel);
+            self::assertSame('Please choose another date for Studio.', $booking->declineReasonMessage);
+            self::assertSame('lock', $booking->declineReasonIcon);
+
+            return true;
+        });
+        self::assertTrue($this->controller->actionSetStatus()->data['success']);
     }
 
     public function testUnchangedStatusDoesNotSaveOrSendAnotherNotification(): void

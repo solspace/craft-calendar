@@ -13,6 +13,32 @@ use Solspace\Calendar\Models\SettingsModel;
  */
 class SettingsModelTest extends TestCase
 {
+    public function testDeclineReasonDefaultsCanBeReplacedRemovedAndDisabled(): void
+    {
+        $settings = new SettingsModel();
+        self::assertTrue($settings->bookingDeclineReasonsEnabled);
+        self::assertCount(4, $settings->getBookingDeclineReasonOptions());
+        self::assertSame(['lock', 'calendar-xmark', 'ban', 'clock'], array_column($settings->getBookingDeclineReasonOptions(), 'icon'));
+
+        $custom = ['label' => '{resource} is closed', 'message' => 'Please book another date for {resource}.', 'icon' => 'calendar'];
+        $settings->bookingDeclineReasons = [$custom];
+        self::assertTrue($settings->validate(['bookingDeclineReasons']));
+        $loaded = new SettingsModel($settings->toArray());
+        self::assertSame([$custom], array_values($loaded->getBookingDeclineReasonOptions()));
+
+        $loaded->bookingDeclineReasonsEnabled = false;
+        self::assertSame([], $loaded->getBookingDeclineReasonOptions());
+        self::assertSame([$custom], $loaded->getBookingDeclineReasonRows());
+        $loaded->bookingDeclineReasonsEnabled = true;
+        $loaded->bookingDeclineReasons = [];
+        self::assertSame([], (new SettingsModel($loaded->toArray()))->getBookingDeclineReasonOptions());
+
+        $loaded->bookingDeclineReasons = [['label' => 'Closed', 'message' => '']];
+        self::assertFalse($loaded->validate(['bookingDeclineReasons']));
+        $loaded->bookingDeclineReasons = [array_replace($custom, ['icon' => '/tmp/example.svg'])];
+        self::assertFalse($loaded->validate(['bookingDeclineReasons']));
+    }
+
     public function testLegacyDefaultViewMigratesToTheCalendarOverviewAndKeepsItsLayout(): void
     {
         self::assertSame(

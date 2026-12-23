@@ -1,0 +1,403 @@
+{% set resourceLabels = craft.calendar.bookingResourceLabels %}
+{% extends 'calendar/layouts/_settings' %}
+{% import '_includes/forms' as forms %}
+{% set title = 'Booking Notifications'|t('calendar') %}
+{% set selectedItem = 'booking-notifications' %}
+{% set fullPageForm = true %}
+{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\BookingNotificationEditorBundle') %}
+{% do view.registerTranslations('calendar', ['Could not preview notification.', 'Could not copy the variable.']) %}
+{% set templates = notificationSettings.getTemplates() %}
+{% set rescheduledTemplates = notificationSettings.getTemplates(true) %}
+{% set statusColors = {requested: 'booking-requested', confirmed: 'green', declined: 'red', cancelled: 'disabled', 'confirmed-at-different-time': 'green'} %}
+{% set messageVariables = {
+    'booking.customerName': 'Customer name',
+    'booking.customerEmail': 'Customer email',
+    'calendar.name': 'Calendar name',
+    status: 'Status label',
+    statusHandle: 'Status handle',
+    formattedDate: 'Formatted date',
+    formattedTime: 'Formatted time',
+    timezoneOffset: 'UTC offset',
+    date: 'Date',
+    startTime: 'Start time',
+    endTime: 'End time',
+    timezone: 'Timezone',
+} %}
+{% set rescheduledVariables = {
+    'previous.calendarName': 'Previous calendar name',
+    'previous.formattedDate': 'Previous date',
+    'previous.formattedTime': 'Previous time',
+    'previous.timezoneOffset': 'Previous UTC offset',
+} %}
+{% set tabs = {
+    'notification-admin': {label: 'Admin'|t('app'), url: '#notification-admin'},
+    'notification-requester': {label: 'Requester'|t('calendar'), url: '#notification-requester'},
+} %}
+{% for audience in ['admin', 'requester'] %}
+    {% set hasErrors = notificationSettings.getErrors()|keys|filter(key => key starts with ('templates.' ~ audience ~ '.')) is not empty %}
+    {% set tabId = 'notification-' ~ audience %}
+    {% set tabs = tabs|merge({(tabId): tabs[tabId]|merge({class: hasErrors ? 'error' : ''})}) %}
+{% endfor %}
+{% block actionButton %}<button type="submit" class="btn submit">{{ 'Save'|t('app') }}</button>{% endblock %}
+{% block content %}
+    {{ csrfInput() }}{{ actionInput('calendar/bookings/save-notifications') }}
+    {{ forms.errorList(notificationSettings.getErrors('templates')) }}
+    {% for audience in ['admin', 'requester'] %}
+        {% set audienceVariables = audience == 'admin' ? messageVariables|merge({cpEditUrl: 'Control panel booking URL'}) : messageVariables|merge({manageUrl: 'Booking management URL'}) %}
+        <div id="notification-{{ audience }}" class="booking-notification-tab{{ audience == 'requester' ? ' hidden' }}" data-notification-audience="{{ audience }}">
+            {% set sending = notificationSettings.getSendingSettings(audience) %}
+            <section class="booking-notification-delivery-panel">
+                {{ forms.lightswitchField({
+                    first: true,
+                    fieldClass: 'booking-notification-switch',
+                    label: 'Send Email Notifications'|t('calendar'),
+                    instructions: (audience == 'admin' ? 'Choose when to email the staff recipients configured for each {label}.' : 'Choose when to email the requester’s email address.')|t('calendar', {label: resourceLabels.singular}),
+                    id: 'notification-' ~ audience ~ '-enabled',
+                    name: 'templates[' ~ audience ~ '][enabled]',
+                    on: sending.enabled,
+                    toggle: 'notification-' ~ audience ~ '-triggers',
+                    errors: notificationSettings.getErrors('templates.' ~ audience ~ '.enabled'),
+                }) }}
+                <div id="notification-{{ audience }}-triggers" class="booking-notification-panel-details{{ not sending.enabled ? ' hidden' }}">
+                    {{ forms.checkboxGroupField({
+                        label: 'Send When'|t('calendar'),
+                        id: 'notification-' ~ audience ~ '-events',
+                        name: 'templates[' ~ audience ~ '][events]',
+                        options: notificationSettings.eventOptions(),
+                        values: sending.events,
+                        errors: notificationSettings.getErrors('templates.' ~ audience ~ '.events'),
+                    }) }}
+                    <p class="light">{{ 'Choose no triggers to send no emails. Confirmed includes bookings confirmed immediately on submission. Each audience receives one email per saved change, even when multiple triggers match.'|t('calendar') }}</p>
+                </div>
+            </section>
+            {% set customDelivery = notificationSettings.usesCustomDelivery(audience) %}
+            <section class="booking-notification-delivery-panel" aria-label="{{ 'Delivery Settings'|t('calendar') }}">
+                {{ forms.lightswitchField({
+                    first: true,
+                    fieldClass: 'booking-notification-switch',
+                    label: 'Use Custom Email Settings'|t('calendar'),
+                    instructions: 'Use Craft’s email settings by default. Turn this on to customize the sender, reply-to, CC, or BCC for these notifications.'|t('calendar'),
+                    id: 'notification-' ~ audience ~ '-customDelivery',
+                    name: 'templates[' ~ audience ~ '][customDelivery]',
+                    on: customDelivery,
+                    toggle: 'notification-' ~ audience ~ '-delivery-fields',
+                    errors: notificationSettings.getErrors('templates.' ~ audience ~ '.customDelivery'),
+                }) }}
+                <div id="notification-{{ audience }}-delivery-fields" class="booking-notification-panel-details{{ not customDelivery ? ' hidden' }}">
+                    <p class="light">{{ 'Leave blank to use Craft’s sender and reply-to settings. Use plain text for names and addresses.'|t('calendar') }}</p>
+                    <div class="booking-notification-delivery">
+                        {% for field, label in {fromEmail: 'From Email', fromName: 'From Name', replyTo: 'Reply-To Email'} %}
+                            {{ forms.textField({
+                                label: label|t('calendar'),
+                                id: 'notification-' ~ audience ~ '-' ~ field,
+                                name: 'templates[' ~ audience ~ '][' ~ field ~ ']',
+                                value: templates[audience][field],
+                                inputmode: field == 'fromName' ? 'text' : 'email',
+                                maxlength: 255,
+                                errors: notificationSettings.getErrors('templates.' ~ audience ~ '.' ~ field),
+                            }) }}
+                        {% endfor %}
+                    </div>
+                    <div class="booking-notification-copies">
+                        {% for field, label in {cc: 'CC', bcc: 'BCC'} %}
+                            {{ forms.textareaField({
+                                label: label|t('calendar'),
+                                id: 'notification-' ~ audience ~ '-' ~ field,
+                                name: 'templates[' ~ audience ~ '][' ~ field ~ ']',
+                                value: templates[audience][field],
+                                rows: 2, maxlength: 10000,
+                                errors: notificationSettings.getErrors('templates.' ~ audience ~ '.' ~ field),
+                            }) }}
+                        {% endfor %}
+                    </div>
+                    <p class="booking-notification-copies-help light">{{ 'Separate multiple addresses with commas or new lines. BCC recipients are hidden from other recipients.'|t('calendar') }}</p>
+                </div>
+            </section>
+            <div class="booking-notification-editor">
+                <div class="booking-notification-content">
+                    {% for variant, variantTemplates in {status: templates, rescheduled: rescheduledTemplates} %}
+                        {% set isRescheduled = variant == 'rescheduled' %}
+                        {% set heading = (isRescheduled ? 'Booking Rescheduled Email' : 'Booking Status Email')|t('calendar') %}
+                        {% set sectionId = 'notification-' ~ audience ~ '-' ~ variant %}
+                        {% set subjectField = isRescheduled ? 'rescheduledSubject' : 'subject' %}
+                        {% set bodyField = isRescheduled ? 'rescheduledBody' : 'body' %}
+                        <section class="booking-notification-template" data-notification-template="{{ variant }}" aria-labelledby="{{ sectionId }}-heading" aria-describedby="{{ sectionId }}-intro">
+                            <h3 id="{{ sectionId }}-heading">{{ heading }}</h3>
+                            <p id="{{ sectionId }}-intro" class="light booking-notification-template-intro">
+                                {% if isRescheduled %}
+                                    {{ 'Used when a booking’s time or calendar changes. If you confirm and move a request in the same save, Calendar uses the booking status email.'|t('calendar') }}
+                                {% else %}
+                                    {{ 'This shared template covers {requested}, {confirmed}, {declined}, and {cancelled} notifications, as well as new submissions and bookings restored from Trash.'|t('calendar', statusOptions) }}
+                                {% endif %}
+                            </p>
+                            {{ forms.textField({
+                                label: 'Subject'|t('app'),
+                                id: 'notification-' ~ audience ~ '-' ~ subjectField,
+                                name: 'templates[' ~ audience ~ '][' ~ subjectField ~ ']',
+                                value: variantTemplates[audience].subject,
+                                class: 'code', maxlength: 1000,
+                                errors: notificationSettings.getErrors('templates.' ~ audience ~ '.' ~ subjectField),
+                            }) }}
+                            {% include 'calendar/bookings/_notification-body-editor' with {
+                                template: variantTemplates[audience],
+                                variables: isRescheduled ? audienceVariables|merge(rescheduledVariables) : audienceVariables,
+                            } %}
+                            <div class="flex booking-notification-preview-controls">
+                                <label for="{{ sectionId }}-preview" class="light">{{ 'Preview Status'|t('calendar') }}</label>
+                                {% set offersChangedConfirmation = not isRescheduled and audience == 'requester' %}
+                                {% set previewStatuses = isRescheduled ? statusOptions|filter((label, status) => status in ['requested', 'confirmed']) : statusOptions %}
+                                {% if offersChangedConfirmation %}
+                                    {% set previewStatuses = previewStatuses|merge({'confirmed-at-different-time': 'Confirmed at a different time'|t('calendar')}) %}
+                                {% endif %}
+                                <div class="booking-status-control booking-notification-status{{ offersChangedConfirmation ? ' booking-notification-status-expanded' }}">
+                                    {{ forms.selectize({
+                                        id: sectionId ~ '-preview',
+                                        options: previewStatuses|map((label, value) => {label, value, data: {status: statusColors[value]}}),
+                                        value: isRescheduled ? 'confirmed' : 'requested',
+                                        selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-notification-status-menu', searchField: [], openOnFocus: false, extraPlugins: false},
+                                        inputAttributes: {aria: {label: 'Preview Status'|t('calendar')}},
+                                    }) }}
+                                </div>
+                                <button type="button" class="btn" data-notification-preview>{{ 'Preview'|t('app') }}</button>
+                                <span class="spinner hidden" aria-hidden="true"></span>
+                                <span class="light">{{ 'Preview uses example data and does not send email.'|t('calendar') }}</span>
+                            </div>
+                            <div class="booking-notification-preview" hidden aria-live="polite">
+                                <h4 data-preview-subject></h4>
+                                <iframe sandbox referrerpolicy="no-referrer" title="{{ heading }} · {{ 'Notification preview'|t('calendar') }}"></iframe>
+                            </div>
+                        </section>
+                    {% endfor %}
+                </div>
+                <aside class="booking-notification-reference">
+                    <h3>{{ 'Template Variables'|t('calendar') }}</h3>
+                    <p class="light booking-notification-copy-hint">{{ 'Click a variable to copy it.'|t('calendar') }}</p>
+                    <span class="visually-hidden" role="status" data-variable-copy-status></span>
+                    {{ _self.variableList(audienceVariables|keys) }}
+                    <p class="light">{{ 'statusHandle is requested, confirmed, declined, or cancelled. Times use the booking timezone.'|t('calendar') }}</p>
+                    <section class="booking-notification-reference-group">
+                        <h4>{{ 'Previous Booking Details'|t('calendar') }}</h4>
+                        {{ _self.variableList(rescheduledVariables|keys) }}
+                        <p class="light">{{ 'Available for reschedules and requests confirmed at a different time.'|t('calendar') }}</p>
+                    </section>
+                    <p class="light booking-notification-reference-group">{{ 'These templates apply to all {label}. Blank delivery settings use Craft’s defaults. Emails use Craft’s mailer and queue settings.'|t('calendar', {label: resourceLabels.plural}) }}</p>
+                </aside>
+            </div>
+        </div>
+    {% endfor %}
+{% endblock %}
+{% macro variableList(variables) %}
+    <ul class="booking-notification-variable-list">
+        {% for variable in variables %}
+            {% set expression = '{{ ' ~ variable ~ ' }}' %}
+            <li>
+                <button type="button" class="booking-notification-variable-copy" data-copy-variable="{{ expression }}"
+                    aria-label="{{ 'Copy {variable}'|t('calendar', {variable: expression}) }}"
+                    data-copy-announcement="{{ 'Copied {variable} to the clipboard.'|t('calendar', {variable: expression}) }}">
+                    <code>{{ expression }}</code>
+                    <span class="booking-notification-variable-copied" aria-hidden="true">{{ 'Copied'|t('app') }}</span>
+                </button>
+            </li>
+        {% endfor %}
+    </ul>
+{% endmacro %}
+{% css %}
+    {% include 'calendar/bookings/_status-colors-css' %}
+    .booking-notification-delivery-panel { margin:0 0 20px; padding:16px 20px; border:1px solid var(--hairline-color,#e4e9ef); border-radius:6px; background:var(--gray-050,#f3f6fa); }
+    .booking-notification-delivery-panel > .booking-notification-switch { margin:0; }
+    .booking-notification-panel-details { margin-block-start:16px; }
+    .booking-notification-panel-details > .field:first-child { margin-block-start:0; }
+    .booking-notification-panel-details > p { margin:0 0 12px; font-size:12px; line-height:1.5; }
+    .booking-notification-panel-details > p:last-child { margin-block-end:0; }
+    .booking-notification-delivery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 20px; }
+    .booking-notification-copies { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; margin-top:18px; }
+    .booking-notification-delivery > .field, .booking-notification-copies > .field { margin:0; margin-block:0; margin-inline:0; min-width:0; }
+    .booking-notification-delivery-panel .booking-notification-copies-help { margin:8px 0 0; }
+    .booking-notification-editor { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:24px; align-items:start; }
+    .booking-notification-content { min-width:0; }
+    .booking-notification-template > h3 { margin:0 0 6px; font-size:18px; line-height:1.35; }
+    .booking-notification-template-intro { margin:0 0 16px; line-height:1.55; }
+    .booking-notification-template + .booking-notification-template { margin-block-start:32px; padding-block-start:24px; border-block-start:1px solid var(--border-hairline-medium); }
+    .booking-notification-source { width:100%; line-height:1.55; tab-size:4; }
+    .booking-message-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-block-end:8px; }
+    .booking-message-header > .heading { margin:0; }
+    .booking-message-format { display:flex; }
+    .booking-message-format .btn { display:inline-flex; align-items:center; gap:6px; height:34px; }
+    .btngroup.booking-message-format > .btn[aria-pressed="true"] {
+        background-color:light-dark(var(--gray-500),var(--ui-control-selected-bg,var(--gray-700)));
+        color:var(--white);
+    }
+    .booking-message-icon { display:grid; place-items:center; width:14px; height:14px; }
+    .booking-message-icon svg { display:block; width:14px; height:14px; fill:currentColor; }
+    .booking-message-editor [hidden] { display:none !important; }
+    .booking-message-editor .instructions { margin:0 0 8px; }
+    .booking-message-source-editor, .booking-markdown-editor {
+        box-sizing:border-box;
+        border:var(--input-border);
+        border-radius:var(--input-border-radius);
+        overflow:hidden;
+    }
+    .booking-message-source-editor { height:274px; }
+    .booking-message-source-editor.ace_editor { background:var(--input-bg); color:var(--text-color); }
+    .booking-message-source-editor .ace_gutter { background:var(--button-bg); color:var(--light-text-color); }
+    .booking-message-source-editor .ace_marker-layer .ace_active-line,
+    .booking-message-source-editor .ace_gutter-active-line {
+        background:color-mix(in srgb,var(--text-color) 7%,transparent);
+    }
+    .booking-message-source-editor:focus-within, .booking-markdown-editor:focus-within { box-shadow:var(--focus-ring); }
+    .booking-markdown-toolbar {
+        display:flex;
+        flex-wrap:wrap;
+        gap:2px;
+        padding:4px;
+        border-block-end:1px solid var(--border-hairline-medium);
+        background:var(--button-bg);
+    }
+    .booking-markdown-toolbar .btn { display:grid; place-items:center; width:28px; height:28px; padding:0; background:transparent; }
+    .booking-markdown-toolbar .btn:hover { background:var(--button-bg--hover); }
+    .booking-markdown-editor textarea { border:0; border-radius:0; }
+    .booking-markdown-editor textarea:focus { box-shadow:none; }
+    .booking-message-variable-help { margin-block-start:8px; }
+    .booking-message-variable-picker {
+        position:fixed;
+        z-index:120;
+        width:min(350px,calc(100vw - 16px));
+        max-height:min(230px,45vh);
+        overflow:auto;
+        box-sizing:border-box;
+        padding:4px;
+        border:1px solid var(--border-hairline-medium);
+        border-radius:6px;
+        background:var(--pane-bg,#fff);
+        color:var(--text-color);
+        box-shadow:0 5px 18px rgb(0 0 0 / 22%);
+    }
+    .booking-message-variable-picker [role="option"] {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:8px;
+        padding:6px 8px;
+        border-radius:4px;
+        font-size:12px;
+        cursor:pointer;
+    }
+    .booking-message-variable-picker [role="option"]:hover,
+    .booking-message-variable-picker [aria-selected="true"] { background:var(--button-bg--hover); }
+    .booking-message-variable-picker code { color:var(--light-text-color); overflow-wrap:anywhere; }
+    .booking-notification-reference { align-self:start; padding:16px; border:1px solid var(--hairline-color,#e4e9ef); border-radius:6px; }
+    .booking-notification-reference :is(h3, h4) { margin:0 0 8px; }
+    .booking-notification-variable-list {
+        margin:0;
+        padding:6px 4px;
+        border-radius:4px;
+        background:var(--secondary-pane-bg);
+        list-style:none;
+    }
+    .booking-notification-variable-list li { margin:0; }
+    .booking-notification-variable-list code { display:block; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+    .booking-notification-variable-copy {
+        position:relative;
+        display:block;
+        width:100%;
+        padding:3px 4px;
+        border-radius:4px;
+        color:inherit;
+        text-align:start;
+        cursor:pointer;
+    }
+    .booking-notification-variable-copy:is(:hover, :focus-visible) { background:var(--button-bg--hover); }
+    .booking-notification-variable-copy.is-copied { background:var(--bg-success); }
+    .booking-notification-variable-copy.is-copied code { opacity:0; }
+    .booking-notification-variable-copied {
+        position:absolute;
+        inset:0 4px;
+        display:none;
+        align-items:center;
+        color:var(--fg-success);
+        font-size:12px;
+        font-weight:600;
+    }
+    .booking-notification-variable-copy.is-copied .booking-notification-variable-copied { display:flex; }
+    .booking-notification-reference p { font-size:12px; line-height:1.5; margin:8px 0 0; }
+    .booking-notification-reference .booking-notification-copy-hint { margin:0 0 8px; }
+    .booking-notification-reference .booking-notification-reference-group {
+        margin-block-start:12px;
+        padding-block-start:12px;
+        border-block-start:1px solid var(--hairline-color,#e4e9ef);
+    }
+    .booking-notification-preview-controls { align-items:center; margin-top:20px; }
+    .booking-notification-status > .select.selectize { display:flex; align-items:center; width:142px; }
+    .booking-notification-status-expanded { width:248px; max-width:100%; }
+    .booking-notification-status-expanded > .select.selectize { width:100%; }
+    .booking-notification-status .selectize-control.single > .selectize-input {
+        display:flex;
+        align-items:center;
+        box-sizing:border-box;
+        height:34px;
+        padding-block:6px;
+    }
+    .booking-notification-status .item > .flex, .booking-notification-status-menu .option > .flex { gap:7px; }
+    .booking-notification-status .status, .booking-notification-status-menu .status { width:9px; height:9px; flex:0 0 9px; margin:0; }
+    .booking-notification-preview { margin-top:24px; padding-top:20px; border-top:1px solid var(--hairline-color,#e4e9ef); }
+    .booking-notification-preview iframe { width:100%; height:460px; border:1px solid var(--hairline-color,#e4e9ef); border-radius:6px; background:#fff; }
+    @media (max-width:1100px) { .booking-notification-editor { grid-template-columns:minmax(0,1fr); } }
+    @media (max-width:800px) { .booking-notification-delivery, .booking-notification-copies { grid-template-columns:minmax(0,1fr); } }
+{% endcss %}
+{% js %}
+    document.querySelectorAll('[data-copy-variable]').forEach(button => {
+        let reset;
+        button.addEventListener('click', async () => {
+            const status = button.closest('.booking-notification-reference').querySelector('[data-variable-copy-status]');
+            status.textContent = '';
+            try {
+                await navigator.clipboard.writeText(button.dataset.copyVariable);
+                status.textContent = button.dataset.copyAnnouncement;
+                button.classList.add('is-copied');
+                clearTimeout(reset);
+                reset = setTimeout(() => button.classList.remove('is-copied'), 1500);
+            } catch {
+                Craft.cp.displayError(Craft.t('calendar', 'Could not copy the variable.'));
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-notification-preview]').forEach(button => {
+        button.addEventListener('click', async () => {
+            const tab = button.closest('[data-notification-audience]');
+            const audience = tab.dataset.notificationAudience;
+            const section = button.closest('[data-notification-template]');
+            const template = section.dataset.notificationTemplate;
+            const spinner = button.nextElementSibling;
+            button.disabled = true;
+            spinner.classList.remove('hidden');
+            try {
+                const fields = template === 'rescheduled' ? ['rescheduledSubject', 'rescheduledBody'] : ['subject', 'body'];
+                const templates = {[audience]: {}};
+                [...fields, fields[1] + 'Format', 'fromEmail', 'fromName', 'replyTo', 'cc', 'bcc'].forEach(field => {
+                    templates[audience][field] = document.getElementById(`notification-${audience}-${field}`).value;
+                });
+                templates[audience].customDelivery = document.querySelector(`#notification-${audience}-customDelivery input`).value;
+                const bookingStatus = document.getElementById(`notification-${audience}-${template}-preview`).value;
+                const site = new URLSearchParams(window.location.search).get('site');
+                const response = await Craft.sendActionRequest('POST', 'calendar/bookings/preview-notification', {
+                    params: site ? {site} : {},
+                    data: {audience, bookingStatus, template, templates},
+                });
+                if (!response.data.success) {
+                    const errors = Object.values(response.data.errors || {}).flat();
+                    throw new Error(errors[0] || response.data.message);
+                }
+                const preview = section.querySelector('.booking-notification-preview');
+                preview.querySelector('[data-preview-subject]').textContent = response.data.subject;
+                preview.querySelector('iframe').srcdoc = response.data.html;
+                preview.hidden = false;
+            } catch (error) {
+                Craft.cp.displayError(error.response?.data?.message || error.message || Craft.t('calendar', 'Could not preview notification.'));
+            } finally {
+                button.disabled = false;
+                spinner.classList.add('hidden');
+            }
+        });
+    });
+{% endjs %}

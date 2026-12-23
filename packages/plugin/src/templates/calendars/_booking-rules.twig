@@ -6,18 +6,19 @@
 <h2>{{ 'Booking Rules'|t('calendar') }}</h2>
 <div class="calendar-scheduling-grid" data-booking-rule-fields>
 {% for key, definition in {
-    duration: ['Booking Duration', 'minutes', 'How long each guest booking lasts from its scheduled start.'],
-    increment: ['Start Time Spacing', 'minutes', 'Spacing between start times, measured from each opening time.'],
-    buffer: ['Gap After Bookings', 'minutes', 'The booking and the time reserved after it must fit within opening hours.'],
-    minimumNotice: ['Minimum Notice', 'hours', 'How far ahead guests must book.'],
-    maximumAdvance: ['Advance Booking Window', 'days', 'How far into the future guests can book an available time.']
+    duration: ['Booking Duration', 'minutes', 'How long each guest booking lasts.'],
+    increment: ['Start Time Spacing', 'minutes', 'Time between starts, from opening.'],
+    buffer: ['Gap After Bookings', 'minutes', 'Booking and gap must fit in open hours.'],
+    minimumNotice: ['Minimum Notice', 'hours', 'Minimum lead time to book.'],
+    maximumAdvance: ['Advance Booking Window', 'days', 'Furthest ahead guests can book.']
 } %}
     {% if key == 'buffer' %}
         {{ forms.lightswitchField({
             label: 'Allow Overlapping Bookings'|t('calendar'),
-            instructions: 'Allow bookings at the same time without a capacity limit.'|t('calendar'),
+            instructions: 'Allow unlimited bookings at the same time.'|t('calendar'),
             name: schedulingPrefix~'[allowOverlap]',
             on: scheduling.allowOverlap,
+            fieldClass: 'calendar-booking-switch-field',
             fieldAttributes: {data: {'booking-overlap-field': true}},
         }) }}
     {% endif %}
@@ -29,8 +30,8 @@
     {% set matchesDuration = key == 'increment' and value == 0 %}
     {% set config = {
         label: label,
-        instructions: matchesDuration ? 'Currently matches the booking duration. Enter a positive number for a fixed interval.'|t('calendar') : definition[2]|t('calendar'),
-        fieldClass: 'calendar-scheduling-measurement',
+        instructions: matchesDuration ? 'Uses the booking duration when set to 0.'|t('calendar') : definition[2]|t('calendar'),
+        fieldClass: 'calendar-scheduling-measurement' ~ (key == 'maximumAdvance' ? ' calendar-advance-booking-field' : ''),
         fieldAttributes: {hidden: gapHidden, style: {'--calendar-unit-space': max(38, unit|length * 8 + 24) ~ 'px'}},
         name: schedulingPrefix~'['~key~']',
         type: 'number',
@@ -44,7 +45,11 @@
         errors: scheduling.getErrors(key),
     } %}
     {% if optional %}
-        {{ forms.field(config|merge({id: 'calendar-rule-' ~ key, fieldset: true}), 'template:calendar/calendars/_optional-booking-rule') }}
+        {{ forms.field(config|merge({
+            id: 'calendar-rule-' ~ key,
+            fieldset: true,
+            fieldClass: config.fieldClass ~ ' calendar-optional-rule-field',
+        }), 'template:calendar/calendars/_optional-booking-rule') }}
     {% else %}
         {{ forms.textField(config) }}
     {% endif %}
@@ -56,27 +61,120 @@
 <h2>{{ 'Booking Requests'|t('calendar') }}</h2>
 <div class="calendar-scheduling-grid">
 {% if not (bookingDefaults ?? false) %}
-{{ forms.lightswitchField({label: 'Allow Guest Booking Requests'|t('calendar'), instructions: 'Allow visitors to view available times and submit the guest booking form without signing in.'|t('calendar'), name: schedulingPrefix~'[allowGuests]', on: scheduling.allowGuests}) }}
+{{ forms.lightswitchField({label: 'Allow Guest Booking Requests'|t('calendar'), instructions: 'Allow visitors to view available times and submit the guest booking form without signing in.'|t('calendar'), name: schedulingPrefix~'[allowGuests]', on: scheduling.allowGuests, fieldClass: 'calendar-booking-switch-field'}) }}
 {% endif %}
-{{ forms.lightswitchField({label: 'Require Approval'|t('calendar'), instructions: 'Receive requests for review. Requested times are reserved only after confirmation. Turn this off to confirm available times immediately.'|t('calendar'), name: schedulingPrefix~'[requireApproval]', on: scheduling.requireApproval}) }}
+{{ forms.lightswitchField({label: 'Require Approval'|t('calendar'), instructions: 'Receive requests for review. Requested times are reserved only after confirmation. Turn this off to confirm available times immediately.'|t('calendar'), name: schedulingPrefix~'[requireApproval]', on: scheduling.requireApproval, fieldClass: 'calendar-booking-switch-field'}) }}
 {% set staffNotificationTip %}
     {{ 'Staff emails use the Admin notification template.'|t('calendar') }}
     {% if currentUser and currentUser.admin and craft.app.config.general.allowAdminChanges %}
-        <a href="{{ cpUrl('calendar/bookings/notifications') }}#notification-admin">{{ 'Edit notification template'|t('calendar') }}</a>
+        <a href="{{ cpUrl('calendar/settings/booking-notifications') }}#notification-admin">{{ 'Edit notification template'|t('calendar') }}</a>
     {% endif %}
 {% endset %}
-{{ forms.textField({
-    label: 'Staff Notification Email'|t('calendar'),
-    instructions: 'Optional email address for new booking requests and booking updates. Customers also receive a notification.'|t('calendar'),
+{{ forms.editableTableField({
+    label: 'Staff Notification Emails'|t('calendar'),
+    instructions: 'Add staff who should receive booking notifications. Enter one email address per row.'|t('calendar'),
     name: schedulingPrefix~'[notificationEmail]',
-    type: 'email',
-    value: scheduling.notificationEmail,
+    cols: {address: {type: 'email', heading: 'Email Address'|t('app')}},
+    rows: scheduling.notificationEmails|map(address => {address: address}),
+    allowAdd: true,
+    allowDelete: true,
+    allowReorder: false,
+    addRowLabel: 'Add Email Address'|t('calendar'),
     tip: staffNotificationTip,
     errors: scheduling.getErrors('notificationEmail'),
 }) }}
 </div>
 
+{% if not (bookingDefaults ?? false) %}
+    <hr>
+    <h2>{{ 'Customer Booking Changes'|t('calendar') }}</h2>
+    <div class="calendar-scheduling-grid" data-customer-booking-changes>
+        {% set noticeUnit = 'hours'|t('app') %}
+        {% set noticeLimits = constant('Solspace\\Calendar\\Models\\SchedulingSettings::CUSTOMER_NOTICE_LIMITS') %}
+        {% set customerActions = {
+            cancel: {
+                permission: 'allowCustomerCancellation',
+                label: 'Allow Customer Cancellations',
+                help: 'Lets customers cancel from the Manage booking page.',
+                notice: 'cancellationNotice',
+                noticeLabel: 'Minimum Notice to Cancel',
+                instructions: 'Turn off to let customers cancel until the booking starts.',
+            },
+            reschedule: {
+                permission: 'allowCustomerRescheduling',
+                label: 'Allow Customer Rescheduling',
+                help: 'Lets customers reschedule from the Manage booking page.',
+                notice: 'reschedulingNotice',
+                noticeLabel: 'Minimum Notice to Reschedule',
+                instructions: 'Turn off to let customers reschedule until the booking starts.',
+            },
+        } %}
+        {% for action, definition in customerActions %}
+            {{ forms.lightswitchField({
+                label: definition.label|t('calendar'),
+                instructions: definition.help|t('calendar'),
+                name: schedulingPrefix~'['~definition.permission~']',
+                on: attribute(scheduling, definition.permission),
+                fieldClass: 'calendar-booking-switch-field',
+                fieldAttributes: {data: {'customer-booking-action': action}},
+            }) }}
+        {% endfor %}
+        {% for action, definition in customerActions %}
+            {% set enabled = attribute(scheduling, definition.permission) %}
+            {% set key = definition.notice %}
+            {{ forms.field({
+                id: 'calendar-rule-' ~ key,
+                label: definition.noticeLabel|t('calendar'),
+                instructions: definition.instructions|t('calendar'),
+                fieldset: true,
+                fieldClass: 'calendar-scheduling-measurement calendar-optional-rule-field',
+                fieldAttributes: {
+                    hidden: not enabled,
+                    data: {'customer-booking-setting': action},
+                    style: {'--calendar-unit-space': max(38, noticeUnit|length * 8 + 24) ~ 'px'},
+                },
+                name: schedulingPrefix~'['~key~']',
+                type: 'number',
+                disabled: not enabled,
+                max: noticeLimits[key][1],
+                inputAttributes: {},
+                value: attribute(scheduling, key),
+                suffix: noticeUnit,
+                errors: scheduling.getErrors(key),
+            }, 'template:calendar/calendars/_optional-booking-rule') }}
+        {% endfor %}
+        {% set pathHidden = not (scheduling.allowCustomerCancellation or scheduling.allowCustomerRescheduling) %}
+        {{ forms.textField({
+            label: 'Booking Management Path'|t('calendar'),
+            instructions: 'Use one shared page for cancelling and rescheduling. Enter a site-relative path to a template that calls {method}, or leave it blank to use Calendar’s built-in Manage booking page.'|t('calendar', {method: '<code>craft.calendar.bookingManagement()</code>'}),
+            fieldAttributes: {hidden: pathHidden, data: {'customer-booking-setting': 'path'}},
+            name: schedulingPrefix~'[bookingManagementPath]',
+            type: 'text',
+            value: scheduling.bookingManagementPath,
+            placeholder: 'manage-booking',
+            disabled: pathHidden,
+            errors: scheduling.getErrors('bookingManagementPath'),
+        }) }}
+    </div>
+{% endif %}
+
 {% js %}
+    $('[data-customer-booking-changes]').each(function() {
+        const cancellation = this.querySelector('[data-customer-booking-action="cancel"] .lightswitch');
+        const rescheduling = this.querySelector('[data-customer-booking-action="reschedule"] .lightswitch');
+        const settings = this.querySelectorAll('[data-customer-booking-setting]');
+
+        $([cancellation, rescheduling]).on('change', () => {
+            const canCancel = cancellation.getAttribute('aria-checked') === 'true';
+            const canReschedule = rescheduling.getAttribute('aria-checked') === 'true';
+            const visible = {cancel: canCancel, reschedule: canReschedule, path: canCancel || canReschedule};
+            for (const field of settings) {
+                field.hidden = !visible[field.dataset.customerBookingSetting];
+                field.querySelector('input:is([type="number"], [type="text"])').disabled = field.hidden;
+            }
+        });
+    });
+
     $('.calendar-optional-rule').each(function() {
         const toggle = this.querySelector('.lightswitch');
         const amount = this.querySelector('.calendar-optional-rule-amount');

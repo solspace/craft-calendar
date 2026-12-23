@@ -2,13 +2,73 @@
 
 namespace Solspace\Tests\Unit\Calendar\Library\Scheduling;
 
+use craft\web\Request;
 use PHPUnit\Framework\TestCase;
+use Solspace\Calendar\Calendar;
+use Solspace\Calendar\Controllers\BookingRulesPreviewController;
 use Solspace\Calendar\Library\Scheduling\BookingRulesPreview;
 use Solspace\Calendar\Models\SchedulingSettings;
+use yii\web\Response;
 
 /** @coversNothing */
 class BookingRulesPreviewTest extends TestCase
 {
+    public function testPreviewRendersWithoutCustomerChangeNotices(): void
+    {
+        $previousApp = \Craft::$app;
+        $previousPlugin = Calendar::getInstance();
+        $payload = ['duration' => 60, 'increment' => 3, 'allowOverlap' => 1, 'minimumNotice' => 24, 'maximumAdvance' => 60];
+        $request = $this->createMock(Request::class);
+        $request->method('getBodyParam')->willReturnCallback(static fn ($key, $default = null) => $payload[$key] ?? $default);
+        \Craft::$app = new class($request) {
+            public array $loadedModules = [];
+            public string $language = 'en';
+
+            public function __construct(private Request $request) {}
+
+            public function getRequest(): Request
+            {
+                return $this->request;
+            }
+
+            public function getTimeZone(): string
+            {
+                return 'UTC';
+            }
+
+            public function getI18n(): object
+            {
+                return new class {
+                    public function translate($category, $message, $params, $language): string
+                    {
+                        return $message;
+                    }
+                };
+            }
+        };
+        $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
+        $plugin->edition = Calendar::EDITION_PRO;
+        Calendar::setInstance($plugin);
+
+        try {
+            $controller = $this->getMockBuilder(BookingRulesPreviewController::class)
+                ->disableOriginalConstructor()
+                ->onlyMethods(['requireCpRequest', 'requireLogin', 'requirePostRequest', 'asJson'])
+                ->getMock()
+            ;
+            $response = $this->createMock(Response::class);
+            $controller->expects(self::once())->method('asJson')
+                ->with(self::callback(static fn (array $data) => ($data['overlaps'] ?? false) && !empty($data['example']['bookings'])))
+                ->willReturn($response)
+            ;
+
+            self::assertSame($response, $controller->actionIndex());
+        } finally {
+            Calendar::setInstance($previousPlugin);
+            \Craft::$app = $previousApp;
+        }
+    }
+
     public function testPreviewUsesDurationSpacingGapAndOverlapTogether(): void
     {
         $now = new \DateTimeImmutable('2025-11-30T08:00:00-06:00');

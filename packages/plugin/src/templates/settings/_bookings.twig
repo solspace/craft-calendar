@@ -13,6 +13,7 @@
 
         {{ forms.textField({
             first: true,
+            fieldClass: 'calendar-booking-label-field',
             label: "Bookings Label"|t('calendar'),
             instructions: "Set the label for the Bookings page and control-panel navigation. Leave blank to use Bookings."|t('calendar'),
             placeholder: "Bookings"|t('calendar'),
@@ -24,6 +25,7 @@
         }) }}
 
         {{ forms.textField({
+            fieldClass: 'calendar-booking-label-field',
             label: "Resource Label (Singular)"|t('calendar'),
             instructions: "The name for one booking calendar, such as Massage Therapist or Dining Hall. Leave blank to use Calendar."|t('calendar'),
             placeholder: "Calendar"|t('calendar'),
@@ -35,6 +37,7 @@
         }) }}
 
         {{ forms.textField({
+            fieldClass: 'calendar-booking-label-field',
             label: "Resource Label (Plural)"|t('calendar'),
             instructions: "The name for multiple booking calendars, such as Massage Therapists or Dining Halls. For Staff, use Staff in both fields. Leave blank to use Calendars."|t('calendar'),
             placeholder: "Calendars"|t('calendar'),
@@ -75,6 +78,65 @@
             errors: settings.getErrors('defaultBookingScheduleLayout'),
         } only %}
 
+        {% for preset in [
+            {id: 'booking-decline-reasons', name: 'bookingDeclineReasons', title: 'Decline reasons'|t('calendar'), label: 'Offer decline reasons'|t('calendar'), instructions: 'Let staff optionally choose a reason when declining booking requests.'|t('calendar'), rows: settings.getBookingDeclineReasonRows(), enabled: settings.bookingDeclineReasonsEnabled},
+            {id: 'booking-cancellation-reasons', name: 'bookingCancellationReasons', title: 'Cancellation reasons'|t('calendar'), label: 'Offer cancellation reasons'|t('calendar'), instructions: 'Let staff optionally choose a reason when cancelling bookings.'|t('calendar'), rows: settings.getBookingCancellationReasonRows(), enabled: settings.bookingCancellationReasonsEnabled},
+        ] %}
+            <hr>
+            <h2>{{ preset.title }}</h2>
+            {{ forms.lightswitchField({
+                label: preset.label,
+                instructions: preset.instructions,
+                id: preset.id ~ '-enabled',
+                name: 'settings[' ~ preset.name ~ 'Enabled]',
+                on: preset.enabled,
+            }) }}
+            {{ forms.editableTableField({
+                label: 'Reason presets'|t('calendar'),
+                instructions: 'Use `{resource}` in the label or email message to insert the name of the requested resource.'|t('calendar'),
+                id: preset.id,
+                name: 'settings[' ~ preset.name ~ ']',
+                cols: {
+                    icon: {type: 'icon', heading: 'Icon'|t('app'), thin: true},
+                    label: {type: 'singleline', heading: 'Dropdown label'|t('calendar'), width: '32%'},
+                    message: {type: 'multiline', heading: 'Requester email message'|t('calendar')},
+                },
+                rows: preset.rows,
+                errors: settings.getErrors(preset.name),
+                allowAdd: true,
+                allowDelete: true,
+                allowReorder: true,
+            }) }}
+        {% endfor %}
+
     </form>
 
 {% endblock %}
+
+{% css %}
+    .calendar-booking-label-field > .input {
+        max-inline-size: min(100%, max(50%, 30rem));
+    }
+
+    :is(#booking-decline-reasons, #booking-cancellation-reasons) .icon-picker {
+        position:relative;
+        display:inline-flex;
+        align-items:center;
+        gap:6px;
+    }
+    :is(#booking-decline-reasons, #booking-cancellation-reasons) .icon-picker:has(.icon-picker--icon[title]) .icon-picker--choose-btn {
+        position:absolute;
+        inset-block-start:50%;
+        inset-inline-start:0;
+        transform:translateY(-50%);
+        display:inline-flex !important;
+        width:22px;
+        height:22px;
+        padding:0;
+        background:transparent;
+    }
+    :is(#booking-decline-reasons, #booking-cancellation-reasons) .icon-picker:has(.icon-picker--icon[title]) .icon-picker--choose-btn:hover {
+        background:color-mix(in srgb,var(--text-color) 10%,transparent);
+    }
+    :is(#booking-decline-reasons, #booking-cancellation-reasons) .icon-picker:has(.icon-picker--icon[title]) .icon-picker--choose-btn .label { opacity:0; }
+{% endcss %}

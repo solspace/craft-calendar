@@ -1,0 +1,28 @@
+function renderBookingTimeSlots(container, slots, selectedStart = '') {
+    for (const slot of slots) {
+        const label = document.createElement('label');
+        label.className = 'booking-time-option';
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'start';
+        input.value = slot.start;
+        input.required = true;
+        input.checked = !!selectedStart && new Date(selectedStart).getTime() === new Date(slot.start).getTime();
+        label.append(input, document.createTextNode(slot.label));
+        container.append(label);
+    }
+}
+
+function watchBookingTimeSlotScroll(options) {
+    const list = options.parentElement;
+    const hint = list.nextElementSibling;
+    const update = () => {
+        const overflow = options.scrollHeight - options.clientHeight;
+        hint.hidden = overflow <= 0;
+        list.toggleAttribute('data-more-below', overflow - options.scrollTop > 1);
+    };
+    options.addEventListener('scroll', update, { passive: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe(options);
+
+    return update;
+}

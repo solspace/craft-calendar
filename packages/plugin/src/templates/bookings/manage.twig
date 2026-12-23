@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="{{ currentSite.language }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ 'Manage booking'|t('calendar') }}</title>
+    {{ head() }}
+    <style>
+        body {
+            margin: 0;
+            padding: clamp(12px, 5vw, 48px);
+            background: #f5f5f4;
+            font: 16px/1.5 system-ui, sans-serif;
+        }
+
+        .calendar-manage-page .calendar-manage {
+            padding: clamp(14px, 4vw, 28px);
+            border-color: #dededb;
+            box-shadow: 0 4px 16px rgb(0 0 0 / 4%);
+            color: #242424;
+        }
+
+        .calendar-manage-page h1 {
+            margin-bottom: 20px;
+            font-size: clamp(1.55rem, 4vw, 1.9rem);
+        }
+
+        .calendar-manage-page .calendar-manage-summary {
+            margin: 0 0 16px;
+            padding: 16px;
+            border: 1px solid #dededb;
+            border-radius: 8px;
+            background: #f5f5f4;
+            color: #484847;
+        }
+
+        .calendar-manage-page .calendar-manage-resource {
+            font-size: 1.15rem;
+            color: #242424;
+            overflow-wrap: anywhere;
+        }
+
+        .calendar-manage-page .calendar-manage-status {
+            display: table;
+            margin-top: 8px;
+            padding: 2px 9px;
+            border: 1px solid #d6d6d3;
+            border-radius: 20px;
+            background: #fff;
+            font-size: .85rem;
+        }
+
+        .calendar-manage-page .calendar-manage-status br {
+            display: none;
+        }
+
+        .calendar-manage-page .calendar-manage form {
+            margin-top: 14px;
+            padding: clamp(12px, 3.5vw, 20px);
+            border: 1px solid #dededb;
+            border-radius: 8px;
+        }
+
+        .calendar-manage-page .calendar-manage-cancellation {
+            background: #fafaf9;
+        }
+
+        .calendar-manage-page form h2,
+        .calendar-manage-page form p {
+            margin: 0;
+        }
+
+        .calendar-manage-page form p {
+            color: #515150;
+            font-size: .9rem;
+        }
+
+        .calendar-manage-page .calendar-manage-feedback:empty {
+            display: none;
+        }
+
+        .calendar-manage-page .calendar-manage :is(input[type="date"], select, textarea) {
+            min-height: 44px;
+            padding-inline: 10px;
+            border-color: #adadaa;
+            color: #242424;
+        }
+
+        .calendar-manage-page textarea {
+            resize: vertical;
+        }
+
+        .calendar-manage-page .calendar-manage button {
+            min-height: 44px;
+            background: #343433;
+        }
+
+        .calendar-manage-page .calendar-manage button:hover:not(:disabled) {
+            background: #181818;
+        }
+
+        .calendar-manage-page .calendar-manage button.calendar-manage-cancel {
+            background: #fff;
+            border-color: #adadaa;
+            color: #343433;
+        }
+
+        .calendar-manage-page .calendar-manage button.calendar-manage-cancel:hover {
+            background: #f1eeed;
+        }
+    </style>
+</head>
+<body>
+    {{ beginBody() }}
+    <main class="calendar-manage-page">{{ managementForm }}</main>
+    {{ endBody() }}
+</body>
+</html>

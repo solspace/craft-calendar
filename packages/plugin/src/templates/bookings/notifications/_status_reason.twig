@@ -1,0 +1,4 @@
+<div style="margin:20px auto 0;max-width:600px;padding:14px 16px;border:1px solid {{ cancelled ? '#f2c6bb' : '#f0c6cf' }};border-left:3px solid {{ cancelled ? '#b44937' : '#a3263a' }};border-radius:6px;background-color:{{ cancelled ? '#fff3f0' : '#fff4f5' }};font-family:Arial,sans-serif;color:#273445;">
+    <p style="margin:0 0 5px;color:{{ cancelled ? '#922c23' : '#8d2031' }};font-size:13px;font-weight:bold;">{{ (cancelled ? 'Reason for cancellation' : 'Reason for decline')|t('calendar') }}</p>
+    <p style="margin:0;font-size:15px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere;">{{ reasonMessage }}</p>
+</div>

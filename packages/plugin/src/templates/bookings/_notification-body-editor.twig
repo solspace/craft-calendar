@@ -1,0 +1,61 @@
+{% import '_includes/forms' as forms %}
+{% set format = template.bodyFormat %}
+{% set fieldId = 'notification-' ~ audience ~ '-' ~ bodyField %}
+{% set prefix = 'templates[' ~ audience ~ ']' %}
+{% set errorPrefix = 'templates.' ~ audience ~ '.' %}
+<div class="booking-message-editor field" data-booking-message-editor>
+    {{ hiddenInput(prefix ~ '[' ~ bodyField ~ 'Format]', format, {id: fieldId ~ 'Format'}) }}
+    <div class="booking-message-header">
+        <div class="heading"><span id="{{ fieldId }}-label">{{ 'Email Body'|t('calendar') }}</span></div>
+        <div class="btngroup booking-message-format" role="group" aria-label="{{ 'Message format'|t('calendar') }}">
+            {% for value, option in {html: {label: 'HTML', icon: 'code'}, markdown: {label: 'Markdown', icon: 'markdown'}} %}
+                <button type="button" class="btn{{ format == value ? ' active' }}" data-message-format="{{ value }}" aria-pressed="{{ format == value ? 'true' : 'false' }}">
+                    <span class="booking-message-icon" aria-hidden="true">{{ iconSvg(option.icon) }}</span>
+                    {{ option.label|t('calendar') }}
+                </button>
+            {% endfor %}
+        </div>
+    </div>
+    <div data-message-panel="html"{{ format != 'html' ? ' hidden' }}>
+        <p id="{{ fieldId }}-html-help" class="instructions light">{{ 'Edit the HTML and Twig source. Leave the body blank to restore its default.'|t('calendar') }}</p>
+        <div class="booking-message-source-editor" data-message-ace hidden></div>
+    </div>
+    <textarea id="{{ fieldId }}" name="{{ prefix }}[{{ bodyField }}]" class="text fullwidth code booking-notification-source" rows="12" spellcheck="false" aria-labelledby="{{ fieldId }}-label" aria-describedby="{{ fieldId }}-html-help {{ fieldId }}-variables-help" data-message-source{{ format == 'markdown' ? ' hidden' }}>{{ template.body }}</textarea>
+    <div data-message-panel="markdown"{{ format != 'markdown' ? ' hidden' }}>
+        <p id="{{ fieldId }}-markdown-help" class="instructions light">{{ 'Write in Markdown. Twig is evaluated before Markdown is converted to HTML.'|t('calendar') }}</p>
+        <div class="booking-markdown-editor">
+            <div class="booking-markdown-toolbar" role="group" aria-label="{{ 'Markdown formatting'|t('calendar') }}">
+                {% for command, option in {
+                    bold: {label: 'Bold', icon: 'bold'},
+                    italic: {label: 'Italic', icon: 'italic'},
+                    code: {label: 'Inline code', icon: 'code'},
+                    heading: {label: 'Heading', icon: 'heading'},
+                    quote: {label: 'Quote', icon: 'quote-left'},
+                    bullets: {label: 'Bulleted list', icon: 'list-ul'},
+                    numbers: {label: 'Numbered list', icon: 'list-ol'},
+                    link: {label: 'Link', icon: 'link'},
+                } %}
+                    <button type="button" class="btn" data-markdown-command="{{ command }}" title="{{ option.label|t('calendar') }}" aria-label="{{ option.label|t('calendar') }}">
+                        <span class="booking-message-icon" aria-hidden="true">{{ iconSvg(option.icon) }}</span>
+                    </button>
+                {% endfor %}
+            </div>
+            <textarea class="text fullwidth booking-notification-source" rows="12" aria-labelledby="{{ fieldId }}-label" aria-describedby="{{ fieldId }}-markdown-help {{ fieldId }}-variables-help" data-message-markdown>{{ template.body }}</textarea>
+        </div>
+    </div>
+    <p id="{{ fieldId }}-variables-help" class="notice has-icon booking-message-variable-help">
+        <span class="icon" aria-hidden="true"></span>
+        <span class="visually-hidden">{{ 'Tip:'|t('app') }}</span>
+        <span>{{ 'Type {shortcut} to insert a template variable.'|t('calendar', {shortcut: '<code>{{</code>'})|striptags('<code>')|raw }}</span>
+    </p>
+    <div id="{{ fieldId }}-variables" class="booking-message-variable-picker" role="listbox" aria-label="{{ 'Template Variables'|t('calendar') }}" data-message-variables hidden>
+        {% for expression, label in variables %}
+            <div id="{{ fieldId }}-variable-{{ loop.index }}" role="option" aria-selected="false" data-message-variable="{{ expression }}">
+                <span>{{ label|t('calendar') }}</span>
+                <code>{{ '{{ ' ~ expression ~ ' }}' }}</code>
+            </div>
+        {% endfor %}
+    </div>
+    {{ forms.errorList(notificationSettings.getErrors(errorPrefix ~ bodyField ~ 'Format')) }}
+    {{ forms.errorList(notificationSettings.getErrors(errorPrefix ~ bodyField)) }}
+</div>

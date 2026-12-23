@@ -513,7 +513,7 @@ class DiagnosticsService extends Component
         }
         $rows[] = $booleanRow('Allow Overlapping Bookings', $settings->allowOverlap);
         $rows[] = $booleanRow('Require Approval', $settings->requireApproval);
-        $rows[] = $ruleRow('Staff Notification Email', $settings->notificationEmail ? Calendar::t('Configured') : Calendar::t('Not configured'), 'notificationEmail');
+        $rows[] = $ruleRow('Staff Notification Email', $settings->getNotificationEmails() ? Calendar::t('Configured') : Calendar::t('Not configured'), 'notificationEmail');
         $periods = [];
         $weekdays = [1 => 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
         foreach ($settings->hours as $period) {

@@ -15,13 +15,16 @@ use craft\helpers\Db;
 use craft\helpers\Json;
 use craft\helpers\Queue;
 use craft\helpers\StringHelper;
+use craft\helpers\UrlHelper;
 use craft\models\FieldLayout;
+use craft\web\View;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Jobs\SendBookingNotification;
 use Solspace\Calendar\Library\Helpers\DateFormatHelper;
 use Solspace\Calendar\Library\Scheduling\Availability;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
+use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Library\Scheduling\BookingNotifications;
 use Solspace\Calendar\Models\BookingNotificationSettings;
 use Solspace\Calendar\Models\CalendarModel;
@@ -29,6 +32,7 @@ use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Records\CalendarRecord;
 use yii\db\Expression;
 use yii\web\ForbiddenHttpException;
+use yii\web\NotFoundHttpException;
 
 class BookingsService extends Component
 {
@@ -216,6 +220,146 @@ class BookingsService extends Component
         return $slots;
     }
 
+    public function customerBooking(mixed $token, bool $lock = false): Booking
+    {
+        $credentials = BookingManagement::credentials($token);
+        $siteId = \Craft::$app->getSites()->getCurrentSite()->id;
+        if (!$credentials || $credentials[3] !== $siteId) {
+            throw new NotFoundHttpException();
+        }
+        $id = $credentials[0];
+        if ($lock) {
+            $this->lockManagementRow((new Query())->select('id')->from(Table::ELEMENTS)->where(['id' => $id]));
+        }
+        $booking = Booking::find()->id($id)->status(null)->one();
+        if (!$booking || !BookingManagement::matches($booking, $credentials)) {
+            throw new NotFoundHttpException();
+        }
+        if ($lock) {
+            $this->lockManagementRow((new Query())->select('id')->from(CalendarRecord::TABLE)->where(['id' => $booking->calendarId]));
+            Calendar::getInstance()->calendars->clearCaches();
+        }
+        $calendar = $booking->getCalendar();
+        if (!$calendar?->getIsScheduling() || !$calendar->getSiteSettingsForSite($siteId)) {
+            throw new NotFoundHttpException();
+        }
+
+        return $booking;
+    }
+
+    public function customerSlots(Booking $booking, string $date, ?SchedulingSettings $settings = null): array
+    {
+        $settings ??= $booking->getCalendar()->getSchedulingSettings();
+        if (!BookingManagement::actions($booking, $settings)['reschedule']) {
+            return [];
+        }
+        $zone = new \DateTimeZone($settings->timezone);
+        $duration = $booking->endDate->getTimestamp() - $booking->startDate->getTimestamp();
+        if ($duration < 60 || $duration > 86400 || $duration % 60) {
+            return [];
+        }
+        $rules = $settings->toArray();
+        $rules['duration'] = intdiv($duration, 60);
+        if (!Availability::slots($rules, $date, firstOnly: true)) {
+            return [];
+        }
+        $slots = Availability::slots($rules, $date, $this->busy($booking->calendarId, $booking->id, false, $date, $settings->timezone));
+        foreach ($slots as $key => &$slot) {
+            if ((new \DateTimeImmutable($slot['start']))->getTimestamp() === $booking->startDate->getTimestamp()) {
+                unset($slots[$key]);
+
+                continue;
+            }
+            $slot['label'] = DateFormatHelper::formatTimeRange(new \DateTimeImmutable($slot['start'], $zone), new \DateTimeImmutable($slot['end'], $zone), $settings->timezone);
+        }
+        unset($slot);
+
+        return array_values($slots);
+    }
+
+    public function manageCustomerBooking(mixed $token, string $action, string $snapshot, string $reason, ?\DateTimeImmutable $start): Booking
+    {
+        return \Craft::$app->getDb()->transaction(function () use ($token, $action, $snapshot, $reason, $start): Booking {
+            // Follow the element then calendar lock order used by normal booking saves.
+            $booking = $this->customerBooking($token, lock: true);
+            $record = $this->lockManagementRow((new Query())->select(['type', 'scheduling'])->from(CalendarRecord::TABLE)->where(['id' => $booking->calendarId]));
+            if (!$record || CalendarModel::TYPE_BOOKING !== $record['type']) {
+                throw new NotFoundHttpException();
+            }
+            $settings = new SchedulingSettings(Json::decodeIfJson($record['scheduling']) ?: []);
+            if ($snapshot !== BookingManagement::snapshot($booking) || !(BookingManagement::actions($booking, $settings)[$action] ?? false)) {
+                throw new BookingConflictException(Calendar::t('This booking changed or the deadline passed. Reload the page to see your options.'));
+            }
+            if ('reschedule' === $action) {
+                if (!$start || $start->getTimestamp() === $booking->startDate->getTimestamp()) {
+                    throw new BookingConflictException(Calendar::t('Choose a different time.'));
+                }
+                $date = $start->setTimezone(new \DateTimeZone($settings->timezone))->format('Y-m-d');
+                $available = array_column($this->customerSlots($booking, $date, $settings), 'start');
+                if (!\in_array($start->getTimestamp(), array_map(static fn ($slot) => (new \DateTimeImmutable($slot))->getTimestamp(), $available), true)) {
+                    throw new BookingConflictException(Calendar::t('This time is no longer available. Please choose another time.'));
+                }
+                $duration = $booking->endDate->getTimestamp() - $booking->startDate->getTimestamp();
+                $booking->startDate = $start;
+                $booking->endDate = $start->setTimestamp($start->getTimestamp() + $duration);
+                if ($settings->requireApproval) {
+                    $booking->bookingStatus = Booking::REQUESTED;
+                }
+            } else {
+                $booking->bookingStatus = Booking::CANCELLED;
+            }
+            if ($reason !== '') {
+                $label = 'cancel' === $action ? Calendar::t('Customer cancellation reason') : Calendar::t('Customer rescheduling reason');
+                $booking->notes = trim($booking->notes."\n\n".$label."\n".$reason);
+            }
+            $booking->customerManaged = true;
+            if (!$this->save($booking)) {
+                throw new BookingConflictException(implode(' ', $booking->getErrorSummary(true)) ?: Calendar::t('Could not save booking.'));
+            }
+
+            return $booking;
+        });
+    }
+
+    public function renderCustomerManagement(mixed $token, array $options = []): string
+    {
+        $response = \Craft::$app->getResponse();
+        $response->getHeaders()->set('Cache-Control', 'no-store')->set('Referrer-Policy', 'no-referrer')->set('X-Robots-Tag', 'noindex, nofollow');
+        $view = \Craft::$app->getView();
+        $viewOptions = [
+            'showHeading' => (bool) ($options['showHeading'] ?? true),
+            'showActionChooser' => (bool) ($options['showActionChooser'] ?? false),
+        ];
+
+        try {
+            $booking = $this->customerBooking($token);
+        } catch (NotFoundHttpException) {
+            return $view->renderTemplate('calendar/bookings/_manage-form', ['booking' => null] + $viewOptions, View::TEMPLATE_MODE_CP);
+        }
+        $calendar = $booking->getCalendar();
+        $settings = $calendar->getSchedulingSettings();
+        $now = new \DateTimeImmutable('now', new \DateTimeZone($settings->timezone));
+        $first = max($now->format('Y-m-d'), $settings->availableFrom ?? '');
+        $last = min($now->modify('+'.$settings->maximumAdvance.' days')->format('Y-m-d'), $settings->availableUntil ?? '9999-12-31');
+        $actions = BookingManagement::actions($booking, $settings);
+
+        return $view->renderTemplate('calendar/bookings/_manage-form', [
+            'booking' => $booking,
+            'calendar' => $calendar,
+            'timezone' => $settings->timezone,
+            'actions' => $actions,
+            'rescheduleRequiresApproval' => $settings->requireApproval || Booking::REQUESTED === $booking->bookingStatus,
+            'firstDate' => $first,
+            'lastDate' => $last,
+            'snapshot' => BookingManagement::snapshot($booking),
+            'token' => $token,
+            'notice' => \Craft::$app->getSession()->getFlash('calendar-booking-management-'.$booking->id),
+            'formUrl' => UrlHelper::siteUrl(BookingManagement::actionPath('manage')),
+            'slotsUrl' => UrlHelper::siteUrl(BookingManagement::actionPath('management-slots')),
+            'status' => Booking::statusOptions()[$booking->bookingStatus],
+        ] + $viewOptions, View::TEMPLATE_MODE_CP);
+    }
+
     /** Read-only warnings use the same staff availability rules as the booking editor. */
     public function unavailableRequestIds(array $bookings, array $calendars, bool $batchDates = false): array
     {
@@ -365,6 +509,13 @@ class BookingsService extends Component
         if (!\in_array($booking->bookingStatus, array_keys(Booking::statusOptions()), true)) {
             throw new BookingConflictException(Calendar::t('Choose a valid booking status.'));
         }
+        if ($booking->restoringDeclinedRequest && $booking->id && Booking::REQUESTED === $booking->bookingStatus) {
+            $timing = array_intersect_key($booking->getRecordData(), array_flip(['id', 'calendarId', 'startDate', 'endDate']));
+            if ((new Query())->from(Booking::TABLE)->where($timing + ['bookingStatus' => Booking::DECLINED])->exists()) {
+                // Restoring the original pending request does not reserve its time.
+                return;
+            }
+        }
         $settings = (new SchedulingSettings(Json::decodeIfJson($record['scheduling']) ?: []))->toArray();
         $zone = new \DateTimeZone($settings['timezone']);
         $date = $booking->startDate->setTimezone($zone)->format('Y-m-d');
@@ -418,8 +569,49 @@ class BookingsService extends Component
         return true;
     }
 
-    /** Called from the element lifecycle, including native Craft saves and restores. */
-    public function scheduleNotification(Booking $booking, ?array $previous, bool $restored = false): void
+    public function moveToTrash(Booking $booking, ?array $reason, bool $sendEmail): bool
+    {
+        $db = \Craft::$app->getDb();
+
+        return $db->transaction(function () use ($db, $booking, $reason, $sendEmail): bool {
+            // Take the element lock first, as Craft does when saving or restoring.
+            $active = (new Query())->select('id')->from(Table::ELEMENTS)
+                ->where(['id' => $booking->id, 'dateDeleted' => null])->createCommand()
+            ;
+            $record = (new Query())->from(Booking::TABLE)->where(['id' => $booking->id])->createCommand();
+            if (\in_array($db->getDriverName(), ['mysql', 'pgsql'], true)) {
+                $active = $db->createCommand($active->getSql().' FOR UPDATE', $active->params);
+                $record = $db->createCommand($record->getSql().' FOR UPDATE', $record->params);
+            }
+            $previous = $active->queryScalar() ? $record->queryOne() : false;
+            $expected = array_intersect_key($booking->getRecordData(), array_flip(['bookingStatus', 'calendarId', 'customerEmail', 'customerName', 'startDate', 'endDate']));
+            if (!$previous || array_diff_assoc($expected, $previous)) {
+                throw new BookingConflictException(Calendar::t('This booking has changed. Reload the page before moving it to Trash.'));
+            }
+            if (!\Craft::$app->getElements()->deleteElement($booking, false)) {
+                return false;
+            }
+            if ($booking->hardDelete || Booking::statusAfterTrash($booking->bookingStatus) === $booking->bookingStatus) {
+                return true;
+            }
+
+            $booking->applyTrashStatus($reason, \Craft::$app->getUser()->getIdentity());
+            $statusFields = [
+                'bookingStatus', 'statusChangedAt', 'statusChangedById', 'statusChangedByName', 'statusChangeSource',
+                'declineReasonLabel', 'declineReasonMessage', 'declineReasonIcon',
+                'cancellationReasonLabel', 'cancellationReasonMessage', 'cancellationReasonIcon',
+            ];
+            Db::update(Booking::TABLE, array_intersect_key($booking->getRecordData(), array_flip($statusFields)), ['id' => $booking->id]);
+            if ($sendEmail && '' !== trim($booking->customerEmail)) {
+                $this->scheduleNotification($booking, $previous, trashed: true);
+            }
+
+            return true;
+        });
+    }
+
+    /** Defer booking notifications until the transaction commits. */
+    public function scheduleNotification(Booking $booking, ?array $previous, bool $restored = false, bool $trashed = false): void
     {
         $record = $booking->getRecordData();
         if (!$restored && $previous && !array_diff_assoc(array_intersect_key($record, array_flip(['calendarId', 'startDate', 'endDate', 'bookingStatus'])), $previous)) {
@@ -428,19 +620,27 @@ class BookingsService extends Component
         // A persisted marker distinguishes committed changes from rolled-back savepoints.
         // Multiple changes within one transaction only notify about its final state.
         $previousToken = (new Query())->select('notificationUid')->from(Booking::TABLE)->where(['id' => $booking->id])->scalar();
-        $context = $this->notificationChanges[$previousToken] ?? ['previous' => $previous, 'restored' => $restored];
+        $context = $trashed ? ['previous' => $previous, 'restored' => false] : ($this->notificationChanges[$previousToken] ?? ['previous' => $previous, 'restored' => $restored]);
         $token = StringHelper::randomString(40);
         Db::update(Booking::TABLE, ['notificationUid' => $token], ['id' => $booking->id]);
         $this->notificationChanges[$token] = $context;
         $snapshot = clone $booking;
-        \Craft::$app->getDb()->onAfterTransaction(function () use ($snapshot, $token, $context): void {
+        \Craft::$app->getDb()->onAfterTransaction(function () use ($snapshot, $token, $context, $trashed): void {
             try {
+                $element = (new Query())->select(new Expression('1'))->from(Table::ELEMENTS)->where(['id' => $snapshot->id]);
+                $element->andWhere($trashed ? ['not', ['dateDeleted' => null]] : ['dateDeleted' => null]);
                 $persisted = (new Query())->from(Booking::TABLE)->where(['id' => $snapshot->id, 'notificationUid' => $token])
-                    ->andWhere(['exists', (new Query())->select(new Expression('1'))->from(Table::ELEMENTS)->where(['id' => $snapshot->id, 'dateDeleted' => null])])->exists()
+                    ->andWhere(['exists', $element])->exists()
                 ;
                 if ($persisted) {
-                    $events = BookingNotifications::events($snapshot->getRecordData(), $context['previous'], $context['restored']);
-                    $this->notify($snapshot, $events);
+                    $record = $snapshot->getRecordData();
+                    $previous = $context['previous'];
+                    $events = BookingNotifications::events($record, $previous, $context['restored']);
+                    $rescheduled = ['changed'] === $events && \in_array($snapshot->bookingStatus, [Booking::REQUESTED, Booking::CONFIRMED], true);
+                    $confirmedWithChanges = Booking::REQUESTED === ($previous['bookingStatus'] ?? null)
+                        && \in_array(Booking::CONFIRMED, $events, true)
+                        && BookingNotifications::timingChanged($record, $previous);
+                    $this->notify($snapshot, $events, $rescheduled || $confirmedWithChanges ? $previous : null, requesterOnly: $trashed);
                 }
             } catch (\Throwable $exception) {
                 // A notification failure must not report a committed booking as a failed save.
@@ -478,7 +678,18 @@ class BookingsService extends Component
         return $command->queryAll();
     }
 
-    private function notify(Booking $booking, array $events): void
+    private function lockManagementRow(Query $query): array|false
+    {
+        $db = \Craft::$app->getDb();
+        $command = $query->createCommand($db);
+        if (\in_array($db->getDriverName(), ['mysql', 'pgsql'], true)) {
+            $command = $db->createCommand($command->getSql().' FOR UPDATE', $command->params);
+        }
+
+        return $command->queryOne();
+    }
+
+    private function notify(Booking $booking, array $events, ?array $previous, bool $requesterOnly = false): void
     {
         if (!$events) {
             return;
@@ -487,8 +698,11 @@ class BookingsService extends Component
         $settings = $calendar->getSchedulingSettings();
         $templates = BookingNotificationSettings::fromProjectConfig();
         $recipients = ['requester' => $booking->customerEmail];
-        if ($settings->notificationEmail) {
-            $recipients['admin'] = $settings->notificationEmail;
+        if ($booking->customerManaged && Booking::REQUESTED === $booking->bookingStatus && ['changed'] === $events) {
+            $recipients = [];
+        }
+        if (!$requesterOnly && ($staffEmails = $settings->getNotificationEmails())) {
+            $recipients['admin'] = \count($staffEmails) === 1 ? $staffEmails[0] : $staffEmails;
         }
         foreach ($recipients as $audience => $recipient) {
             if (!$templates->shouldSend($audience, $events)) {
@@ -496,7 +710,7 @@ class BookingsService extends Component
             }
 
             try {
-                $message = BookingNotifications::renderForBooking($booking, $calendar, $audience, $templates);
+                $message = BookingNotifications::renderForBooking($booking, $calendar, $audience, $templates, $previous);
                 Queue::push(new SendBookingNotification(['recipient' => $recipient, 'staffNotesExcluded' => true] + $templates->getDeliverySettings($audience) + $message));
             } catch (\Throwable $exception) {
                 \Craft::error('Could not queue booking notification: '.$exception->getMessage(), __METHOD__);

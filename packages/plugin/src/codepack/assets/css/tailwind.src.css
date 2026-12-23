@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../../templates/tailwind";
 @import "./calendar.css";
+@import "./date-picker.css";
 @custom-variant dark (&:where([data-bs-theme="dark"], [data-bs-theme="dark"] *));
 
 /* The Tailwind pages use native utilities. These small components cover only

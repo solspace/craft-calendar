@@ -5,14 +5,14 @@
     <div>
         {{ 'All bookings share one custom field layout.'|t('calendar') }}
         {% if currentUser and currentUser.admin and craft.app.config.general.allowAdminChanges %}
-            <a href="{{ cpUrl('calendar/bookings/fields') }}">{{ 'Manage booking fields'|t('calendar') }}</a>
+            <a href="{{ cpUrl('calendar/settings/booking-fields') }}">{{ 'Manage booking fields'|t('calendar') }}</a>
         {% endif %}
     </div>
 </div>
 <h2>{{ 'Availability'|t('calendar') }}</h2>
 {{ forms.errorList(calendar.getErrors('scheduling')) }}
 <div class="calendar-scheduling-grid">
-{{ forms.lightswitchField({label: 'Active'|t('calendar'), instructions: 'Turn off to stop new bookings. Existing bookings remain available to manage and cancel.'|t('calendar'), name: 'scheduling[active]', on: scheduling.active}) }}
+{{ forms.lightswitchField({label: 'Active'|t('calendar'), instructions: 'Turn off to stop new bookings. Existing bookings remain available to manage and cancel.'|t('calendar'), name: 'scheduling[active]', on: scheduling.active, fieldClass: 'calendar-booking-switch-field'}) }}
 {{ forms.selectizeField({
     label: 'Booking Timezone'|t('calendar'),
     instructions: 'Opening hours and booking times use this timezone, including daylight saving changes.'|t('calendar'),

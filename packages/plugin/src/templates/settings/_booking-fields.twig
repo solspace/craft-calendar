@@ -1,9 +1,8 @@
 {% set resourceLabels = craft.calendar.bookingResourceLabels %}
 {% import '_includes/forms' as forms %}
-{% extends 'calendar/layouts/_bookings' %}
-{% set title = 'Fields'|t('app') %}
-{% set selectedSubnavItem = 'bookings' %}
-{% set bookingView = 'fields' %}
+{% extends 'calendar/layouts/_settings' %}
+{% set title = 'Booking Fields'|t('calendar') %}
+{% set selectedItem = 'booking-fields' %}
 {% set fullPageForm = true %}
 {% block actionButton %}<button type="submit" class="btn submit">{{ 'Save'|t('app') }}</button>{% endblock %}
 {% block content %}

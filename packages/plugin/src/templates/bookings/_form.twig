@@ -17,7 +17,11 @@
                 <h3 id="{{ formId }}-time-heading"><span class="booking-step-number" aria-hidden="true">1</span>{{ 'Choose a time'|t('calendar') }}</h3>
                 <label class="booking-form-label" for="{{ formId }}-date">{{ 'Choose a date'|t('calendar') }}</label>
                 <input class="{{ inputClass }}" type="date" id="{{ formId }}-date" name="bookingDate" min="{{ minDate }}" max="{{ maxDate }}" value="{{ date }}" required>
-                <fieldset class="booking-times"><legend>{{ 'Available times'|t('calendar') }}</legend><p class="booking-times-message" role="status">{{ 'Loading available times…'|t('calendar') }}</p><div class="booking-times-options"></div></fieldset>
+                <fieldset class="booking-times">
+                    <legend>{{ 'Available times'|t('calendar') }}</legend>
+                    <p class="booking-times-message" role="status">{{ 'Loading available times…'|t('calendar') }}</p>
+                    {% include 'calendar/bookings/_time-slots' %}
+                </fieldset>
                 {% if settings.requireApproval %}<p class="booking-approval-note">{{ 'Your time is reserved only after confirmation.'|t('calendar') }}</p>{% endif %}
             </section>
             <section class="booking-form-details-panel" aria-labelledby="{{ formId }}-details-heading">
@@ -44,7 +48,10 @@
     <div class="booking-form-success" hidden>
         <div class="booking-success-icon" aria-hidden="true">✓</div>
         <h3 tabindex="-1"></h3><p></p>
-        <button class="booking-form-another {{ buttonClass }}" type="button">{{ 'Book another time'|t('calendar') }}</button>
+        <div class="booking-form-success-actions">
+            <a class="booking-form-another {{ buttonClass }}" data-booking-management-link hidden>{{ 'Manage booking'|t('calendar') }}</a>
+            <button class="booking-form-another {{ buttonClass }}" type="button">{{ 'Book another time'|t('calendar') }}</button>
+        </div>
     </div>
     <noscript><p>{{ 'Enable JavaScript to select an available timeslot.'|t('calendar') }}</p></noscript>
 </form>

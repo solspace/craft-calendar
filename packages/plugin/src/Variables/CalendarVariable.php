@@ -160,6 +160,14 @@ class CalendarVariable
         return new Markup($html, 'UTF-8');
     }
 
+    public function bookingManagement(array $options = []): Markup
+    {
+        Calendar::getInstance()->requirePro();
+        $html = Calendar::getInstance()->bookings->renderCustomerManagement(\Craft::$app->getRequest()->getQueryParam('bookingKey'), $options);
+
+        return new Markup($html, 'UTF-8');
+    }
+
     public function bookingCaptcha(): ?array
     {
         return $this->spamProtection('booking');

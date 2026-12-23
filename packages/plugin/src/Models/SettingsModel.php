@@ -4,6 +4,7 @@ namespace Solspace\Calendar\Models;
 
 use craft\base\Model;
 use craft\helpers\App;
+use craft\services\Icons;
 use Solspace\Calendar\Calendar;
 
 class SettingsModel extends Model
@@ -107,6 +108,14 @@ class SettingsModel extends Model
     public string $defaultBookingView = 'bookings';
 
     public string $defaultBookingScheduleLayout = 'combined';
+
+    public bool $bookingDeclineReasonsEnabled = true;
+
+    public ?array $bookingDeclineReasons = null;
+
+    public bool $bookingCancellationReasonsEnabled = true;
+
+    public ?array $bookingCancellationReasons = null;
 
     public bool $showBookingRequestBadge = false;
     public ?string $bookingNavBadge = null;
@@ -463,6 +472,54 @@ class SettingsModel extends Model
         }
     }
 
+    public function getBookingDeclineReasonRows(): array
+    {
+        return $this->bookingDeclineReasons ?? [
+            ['icon' => 'lock', 'label' => Calendar::t('{resource} is closed'), 'message' => Calendar::t('{resource} will be closed at the requested time. Please choose another date.')],
+            ['icon' => 'calendar-xmark', 'label' => Calendar::t('Time no longer available'), 'message' => Calendar::t('The requested time for {resource} is no longer available. Please choose another time.')],
+            ['icon' => 'ban', 'label' => Calendar::t('{resource} is unavailable'), 'message' => Calendar::t('{resource} is unavailable on the requested date. Please try a different date or resource.')],
+            ['icon' => 'clock', 'label' => Calendar::t('Outside booking hours'), 'message' => Calendar::t('The requested time falls outside the booking hours for {resource}. Please choose a time during opening hours.')],
+        ];
+    }
+
+    public function getBookingDeclineReasonOptions(): array
+    {
+        return $this->bookingDeclineReasonsEnabled ? self::reasonOptions($this->getBookingDeclineReasonRows()) : [];
+    }
+
+    public function getBookingCancellationReasonRows(): array
+    {
+        return $this->bookingCancellationReasons ?? [
+            ['icon' => 'lock', 'label' => Calendar::t('{resource} is closed'), 'message' => Calendar::t('Your booking was cancelled because {resource} will be closed at the scheduled time. Please choose another date.')],
+            ['icon' => 'wrench', 'label' => Calendar::t('Maintenance'), 'message' => Calendar::t('Your booking was cancelled because {resource} needs maintenance. Please choose another date.')],
+            ['icon' => 'calendar-xmark', 'label' => Calendar::t('Schedule change'), 'message' => Calendar::t('Your booking was cancelled due to a schedule change for {resource}. Please choose another time.')],
+        ];
+    }
+
+    public function getBookingCancellationReasonOptions(): array
+    {
+        return $this->bookingCancellationReasonsEnabled ? self::reasonOptions($this->getBookingCancellationReasonRows()) : [];
+    }
+
+    public function validateBookingReasons(string $attribute): void
+    {
+        foreach ($this->{$attribute} ?? [] as $row) {
+            if (!\is_array($row)
+                || !\is_string($row['label'] ?? null) || '' === trim($row['label']) || mb_strlen(trim($row['label'])) > 160
+                || !\is_string($row['message'] ?? null) || '' === trim($row['message']) || mb_strlen(trim($row['message'])) > 2000
+            ) {
+                $this->addError($attribute, Calendar::t('Enter a dropdown label of up to 160 characters and an email message of up to 2,000 characters for each reason.'));
+
+                return;
+            }
+            if (!self::isValidReasonIcon($row['icon'] ?? '')) {
+                $this->addError($attribute, Calendar::t('Choose a valid icon for each reason.'));
+
+                return;
+            }
+        }
+    }
+
     protected function defineRules(): array
     {
         return array_merge(parent::defineRules(), [
@@ -474,6 +531,8 @@ class SettingsModel extends Model
             [['showBookingRequestBadge'], 'boolean'],
             [['bookingNavBadge'], 'in', 'range' => ['events-today', 'requests', 'spam', 'both', 'none'], 'skipOnEmpty' => false, 'when' => static fn ($model) => null !== $model->bookingNavBadge],
             [['bookingDefaults'], 'validateBookingDefaults', 'skipOnEmpty' => false],
+            [['bookingDeclineReasonsEnabled', 'bookingCancellationReasonsEnabled'], 'boolean'],
+            [['bookingDeclineReasons', 'bookingCancellationReasons'], 'validateBookingReasons', 'skipOnEmpty' => false],
             [['captchaProvider', 'bookingCaptchaProvider'], 'in', 'range' => ['none', 'turnstile', 'hcaptcha', 'recaptcha', 'recaptcha-v3'], 'skipOnEmpty' => false, 'when' => static fn ($model, $attribute) => null !== $model->{$attribute}],
             [['captchaSiteKey', 'captchaSecretKey', 'bookingCaptchaSiteKey', 'bookingCaptchaSecretKey'], 'string', 'max' => 8192],
             [['captchaProvider', 'bookingCaptchaProvider'], 'validateCaptchaKeys', 'skipOnEmpty' => false],
@@ -486,5 +545,31 @@ class SettingsModel extends Model
             [['enabledCalendarViews'], 'validateEnabledCalendarViews', 'skipOnEmpty' => false],
             [['defaultCalendarView'], 'validateDefaultCalendarView', 'skipOnEmpty' => false],
         ]);
+    }
+
+    private static function reasonOptions(array $rows): array
+    {
+        $options = [];
+        foreach ($rows as $row) {
+            $label = \is_string($row['label'] ?? null) ? trim($row['label']) : '';
+            $message = \is_string($row['message'] ?? null) ? trim($row['message']) : '';
+            if ('' === $label || '' === $message) {
+                continue;
+            }
+            // Match the exact preset the reviewer saw, even if its position changes.
+            $icon = $row['icon'] ?? '';
+            $options[hash('sha256', $label."\0".$message)] = [
+                'label' => $label,
+                'message' => $message,
+                'icon' => self::isValidReasonIcon($icon) ? $icon : '',
+            ];
+        }
+
+        return $options;
+    }
+
+    private static function isValidReasonIcon(mixed $icon): bool
+    {
+        return \is_string($icon) && ('' === $icon || preg_match(self::CP_ICON_PATTERN, $icon) || Icons::parse($icon) !== null);
     }
 }

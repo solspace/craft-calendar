@@ -142,10 +142,10 @@ class BookingLifecycleTest extends TestCase
         self::assertTrue($this->controller->actionRestore()->data['success']);
     }
 
-    public function testDeletionUsesNativeSoftDeletionOnThePrimarySite(): void
+    public function testDeletionUsesTheTrashWorkflowOnThePrimarySite(): void
     {
         $this->prepare(false);
-        $this->elements->expects(self::once())->method('deleteElement')->with($this->booking, false)->willReturn(true);
+        $this->service->expects(self::once())->method('moveToTrash')->with($this->booking, null, false)->willReturn(true);
         $this->elements->expects(self::never())->method('restoreElement');
         $this->service->expects(self::never())->method('save');
         self::assertSame(['success' => true], $this->controller->actionDelete()->data);
@@ -155,7 +155,7 @@ class BookingLifecycleTest extends TestCase
     public function testNativeDeletionVetoReturnsAnError(): void
     {
         $this->prepare(false);
-        $this->elements->method('deleteElement')->willReturn(false);
+        $this->service->method('moveToTrash')->willReturn(false);
         self::assertSame(['success' => false, 'message' => 'Could not delete booking.'], $this->controller->actionDelete()->data);
     }
 
@@ -242,19 +242,35 @@ class BookingLifecycleTest extends TestCase
         $this->controller->actionRestore();
     }
 
-    public function testBulkDeletionSoftDeletesEachUniqueBooking(): void
+    public function testBulkDeletionTrashesEachUniqueBookingWithItsOwnEmailChoice(): void
     {
         $other = $this->additionalBooking(13);
         $this->prepareSelection(['12', 13, 12], false, [$this->booking, $other]);
+        $other->bookingStatus = Booking::CONFIRMED;
+        $this->request->method('getBodyParam')->with('trashOptions')->willReturn([
+            12 => ['status' => Booking::REQUESTED, 'sendEmail' => false],
+            13 => ['status' => Booking::CONFIRMED, 'sendEmail' => true],
+        ]);
         $deleted = [];
-        $this->elements->expects(self::exactly(2))->method('deleteElement')->willReturnCallback(static function (Booking $booking, bool $hardDelete) use (&$deleted) {
-            self::assertFalse($hardDelete);
-            $deleted[] = $booking->id;
+        $this->service->expects(self::exactly(2))->method('moveToTrash')->willReturnCallback(static function (Booking $booking, ?array $reason, bool $sendEmail) use (&$deleted) {
+            self::assertNull($reason);
+            $deleted[$booking->id] = $sendEmail;
 
             return true;
         });
         self::assertSame(['success' => true, 'completedIds' => [12, 13], 'errors' => []], $this->controller->actionDeleteSelected()->data);
-        self::assertSame([12, 13], $deleted);
+        self::assertSame([12 => false, 13 => true], $deleted);
+    }
+
+    public function testStaleTrashConfirmationCannotSendAnEmailForADifferentStatus(): void
+    {
+        $this->prepare(false);
+        $this->request->method('getBodyParam')->with('trashOptions')->willReturn([
+            12 => ['status' => Booking::CONFIRMED, 'sendEmail' => true],
+        ]);
+        $this->service->expects(self::never())->method('moveToTrash');
+
+        self::assertFalse($this->controller->actionDelete()->data['success']);
     }
 
     public function testBulkRestoreKeepsConflictingBookingsInTrashAndContinues(): void
@@ -277,7 +293,7 @@ class BookingLifecycleTest extends TestCase
     public function testBulkDeletionReportsNativeVeto(): void
     {
         $this->prepareSelection([12], false, [$this->booking]);
-        $this->elements->method('deleteElement')->willReturn(false);
+        $this->service->method('moveToTrash')->willReturn(false);
         self::assertSame([
             'success' => false, 'completedIds' => [],
             'errors' => [['bookingId' => 12, 'customer' => 'Customer', 'message' => 'Could not delete booking.']],

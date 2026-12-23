@@ -1,4 +1,5 @@
 @import url("./calendar.css?v=34");
+@import url("./date-picker.css");
 
 /* Bootstrap loads its components and utilities from the CDN. Only demo-specific
    additions belong here; the calendar's own styles live in calendar.css. */

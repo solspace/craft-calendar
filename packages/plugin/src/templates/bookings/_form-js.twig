@@ -17,6 +17,8 @@
     let submitting = false;
     let dateTimer;
     {% include 'calendar/spam-protection/_captcha-js' %}
+    {% include 'calendar/bookings/_time-slots-js' %}
+    const updateScrollHint = watchBookingTimeSlotScroll(options);
 
     function showError(text) {
         message.textContent = text;
@@ -37,6 +39,7 @@
         slotRequest?.abort();
         const request = slotRequest = new AbortController();
         options.replaceChildren();
+        updateScrollHint();
         updateSelection();
         slotMessage.textContent = labels.initial;
         times.removeAttribute('aria-busy');
@@ -53,15 +56,8 @@
             if (current !== latest) return;
             if (!Array.isArray(data.slots)) throw new Error();
             slotMessage.textContent = data.slots.length ? '' : labels.empty;
-            data.slots.forEach(slot => {
-                const label = document.createElement('label');
-                label.className = 'booking-time-option';
-                const input = document.createElement('input');
-                input.type = 'radio'; input.name = 'start'; input.value = slot.start; input.required = true;
-                input.checked = selectedStart && new Date(selectedStart).getTime() === new Date(slot.start).getTime();
-                label.append(input, document.createTextNode(slot.label));
-                options.append(label);
-            });
+            renderBookingTimeSlots(options, data.slots, selectedStart);
+            updateScrollHint();
             selectedStart = '';
             updateSelection();
         } catch (_) {
@@ -83,6 +79,7 @@
         // Clear the old selection immediately; a typed date refreshes after a short pause.
         selectedStart = '';
         options.replaceChildren();
+        updateScrollHint();
         updateSelection();
         ++latest;
         slotRequest?.abort();
@@ -130,6 +127,9 @@
             }
             success.querySelector('h3').textContent = data.confirmed ? labels.confirmed : labels.requested;
             success.querySelector('p').textContent = data.message;
+            const managementLink = success.querySelector('[data-booking-management-link]');
+            managementLink.hidden = !data.manageUrl;
+            if (data.manageUrl) managementLink.href = data.manageUrl;
             inputs.hidden = true;
             success.hidden = false;
             success.querySelector('h3').focus();

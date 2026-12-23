@@ -14,6 +14,8 @@ class BookingNotificationSettings extends Model
     public const AUDIENCES = ['admin', 'requester'];
     public const EVENTS = ['created', 'confirmed', 'declined', 'cancelled', 'requested', 'changed', 'restored'];
     public const DELIVERY_FIELDS = ['fromEmail', 'fromName', 'replyTo', 'cc', 'bcc'];
+    public const FORMAT_HTML = 'html';
+    public const FORMAT_MARKDOWN = 'markdown';
 
     public array $templates = [];
 
@@ -58,15 +60,39 @@ class BookingNotificationSettings extends Model
         return $settings['enabled'] && (bool) array_intersect($settings['events'], $events);
     }
 
-    public function getTemplates(): array
+    public function usesCustomDelivery(string $audience): bool
+    {
+        $template = $this->templates[$audience] ?? [];
+        if (!\is_array($template)) {
+            return false;
+        }
+        if (\array_key_exists('customDelivery', $template)) {
+            return \in_array($template['customDelivery'], [true, 1, '1'], true);
+        }
+
+        // Older project configs implicitly enabled any populated delivery fields.
+        foreach (self::DELIVERY_FIELDS as $field) {
+            if (\is_string($template[$field] ?? null) && '' !== trim($template[$field])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function getTemplates(bool $rescheduled = false): array
     {
         $templates = [];
         foreach (self::AUDIENCES as $audience) {
-            $templates[$audience] = BookingNotifications::defaults($audience);
+            $templates[$audience] = BookingNotifications::defaults($audience, $rescheduled);
             foreach (array_merge(['subject', 'body'], self::DELIVERY_FIELDS) as $field) {
-                $source = $this->templates[$audience][$field] ?? null;
+                $key = $rescheduled && \in_array($field, ['subject', 'body'], true) ? 'rescheduled'.ucfirst($field) : $field;
+                $source = $this->templates[$audience][$key] ?? null;
                 if (\is_string($source) && '' !== trim($source)) {
                     $templates[$audience][$field] = $source;
+                    if ('body' === $field && ($this->templates[$audience][$key.'Format'] ?? null) === self::FORMAT_MARKDOWN) {
+                        $templates[$audience]['bodyFormat'] = self::FORMAT_MARKDOWN;
+                    }
                 }
             }
         }
@@ -84,9 +110,11 @@ class BookingNotificationSettings extends Model
             }
             foreach ($template as $field => $source) {
                 $attribute = 'templates.'.$audience.'.'.$field;
-                if ('enabled' === $field) {
-                    if (!\is_bool($source) && !\in_array($source, [0, 1, '0', '1'], true)) {
-                        $this->addError($attribute, Calendar::t('Choose whether notification emails are enabled.'));
+                if (\in_array($field, ['enabled', 'customDelivery'], true)) {
+                    if (!\in_array($source, [true, false, 0, 1, '0', '1', ''], true)) {
+                        $this->addError($attribute, 'customDelivery' === $field
+                            ? Calendar::t('Choose whether to use custom email settings.')
+                            : Calendar::t('Choose whether notification emails are enabled.'));
                     } else {
                         $this->templates[$audience][$field] = (bool) $source;
                     }
@@ -106,20 +134,29 @@ class BookingNotificationSettings extends Model
 
                     continue;
                 }
-                if (!\in_array($field, array_merge(['subject', 'body'], self::DELIVERY_FIELDS), true) || !\is_string($source)) {
+
+                if (\in_array($field, ['bodyFormat', 'rescheduledBodyFormat'], true)) {
+                    if (!\in_array($source, [self::FORMAT_HTML, self::FORMAT_MARKDOWN], true)) {
+                        $this->addError($attribute, Calendar::t('Choose HTML or Markdown.'));
+                    }
+
+                    continue;
+                }
+                if (!\in_array($field, array_merge(['subject', 'body', 'rescheduledSubject', 'rescheduledBody'], self::DELIVERY_FIELDS), true) || !\is_string($source)) {
                     $this->addError($attribute, Calendar::t('Enter valid notification templates.'));
 
                     continue;
                 }
                 if (\in_array($field, self::DELIVERY_FIELDS, true)) {
-                    $error = $this->deliveryError($field, $source);
+                    $error = $this->usesCustomDelivery($audience) ? $this->deliveryError($field, $source) : null;
                     if (null !== $error) {
                         $this->addError($attribute, $error);
                     }
 
                     continue;
                 }
-                if (mb_strlen($source) > ('subject' === $field ? 1000 : 100000)) {
+                $templateField = \in_array($field, ['subject', 'rescheduledSubject'], true) ? 'subject' : 'body';
+                if (mb_strlen($source) > ('subject' === $templateField ? 1000 : 100000)) {
                     $this->addError($attribute, Calendar::t('The notification template is too long.'));
 
                     continue;
@@ -130,7 +167,7 @@ class BookingNotificationSettings extends Model
 
                 try {
                     // Compile only: saving settings must not execute template code.
-                    BookingNotifications::validateSource($source, $field);
+                    BookingNotifications::validateSource($source, $templateField);
                 } catch (Error $exception) {
                     $this->addError($attribute, Calendar::t('Invalid Twig template: {error}', ['error' => $exception->getRawMessage()]));
                 }
@@ -141,10 +178,11 @@ class BookingNotificationSettings extends Model
     public function getDeliverySettings(string $audience): array
     {
         $template = $this->getTemplates()[$audience];
+        $custom = $this->usesCustomDelivery($audience);
         $settings = [];
         foreach (self::DELIVERY_FIELDS as $field) {
             // Ignore invalid imported headers rather than breaking booking delivery.
-            $value = null === $this->deliveryError($field, $template[$field]) ? trim($template[$field]) : '';
+            $value = $custom && null === $this->deliveryError($field, $template[$field]) ? trim($template[$field]) : '';
             $settings[$field] = \in_array($field, ['cc', 'bcc'], true) ? $this->addresses($value) : ('' === $value ? null : $value);
         }
 

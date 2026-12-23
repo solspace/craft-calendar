@@ -4,6 +4,7 @@ namespace Solspace\Calendar\Models;
 
 use craft\base\Model;
 use Solspace\Calendar\Library\Scheduling\Availability;
+use yii\validators\EmailValidator;
 
 class SchedulingSettings extends Model
 {
@@ -13,6 +14,11 @@ class SchedulingSettings extends Model
         'buffer' => [0, 1440],
         'minimumNotice' => [0, 8760],
         'maximumAdvance' => [1, 730],
+    ];
+
+    public const CUSTOMER_NOTICE_LIMITS = [
+        'cancellationNotice' => [0, 8760],
+        'reschedulingNotice' => [0, 8760],
     ];
 
     public bool $active = true;
@@ -27,7 +33,12 @@ class SchedulingSettings extends Model
     public bool $allowOverlap = false;
     public bool $allowGuests = false;
     public bool $requireApproval = true;
-    public string $notificationEmail = '';
+    public bool $allowCustomerCancellation = false;
+    public bool $allowCustomerRescheduling = false;
+    public int $cancellationNotice = 0;
+    public int $reschedulingNotice = 0;
+    public string $bookingManagementPath = '';
+    public array|string $notificationEmail = '';
     public array $hours = [
         ['day' => 7, 'start' => '08:00', 'end' => '21:00'],
         ['day' => 1, 'start' => '08:00', 'end' => '21:00'],
@@ -42,6 +53,48 @@ class SchedulingSettings extends Model
     public function getEffectiveIncrement(): int
     {
         return Availability::effectiveIncrement($this->increment, $this->duration);
+    }
+
+    public static function normalizeNotificationEmail(mixed $value): array|string
+    {
+        if (\is_string($value)) {
+            return trim($value);
+        }
+
+        $addresses = [];
+        foreach ((array) $value as $row) {
+            $address = \is_array($row) ? ($row['address'] ?? $row) : $row;
+            $address = \is_string($address) ? trim($address) : $address;
+            if ('' !== $address) {
+                $addresses[] = $address;
+            }
+        }
+
+        return $addresses;
+    }
+
+    public function getNotificationEmails(): array
+    {
+        $addresses = [];
+        foreach ((array) self::normalizeNotificationEmail($this->notificationEmail) as $address) {
+            if (\is_string($address) && '' !== $address) {
+                $addresses[strtolower($address)] ??= $address;
+            }
+        }
+
+        return array_values($addresses);
+    }
+
+    public function validateNotificationEmail(string $attribute): void
+    {
+        $validator = new EmailValidator();
+        foreach ((array) self::normalizeNotificationEmail($this->notificationEmail) as $address) {
+            if ('' !== $address && (!\is_string($address) || !$validator->validate($address))) {
+                $this->addError($attribute, \Craft::t('calendar', 'Enter one valid email address per row.'));
+
+                return;
+            }
+        }
     }
 
     /** Show Sunday first, preserving split-period order and the saved configuration. */
@@ -69,15 +122,22 @@ class SchedulingSettings extends Model
 
     protected function defineRules(): array
     {
+        $limits = self::BOOKING_RULE_LIMITS + self::CUSTOMER_NOTICE_LIMITS;
+
         return [
             [['timezone'], 'required'],
             [['timezone'], 'in', 'range' => \DateTimeZone::listIdentifiers()],
             ...array_map(
                 static fn (string $rule, array $range) => [[$rule], 'integer', 'min' => $range[0], 'max' => $range[1]],
-                array_keys(self::BOOKING_RULE_LIMITS),
-                array_values(self::BOOKING_RULE_LIMITS),
+                array_keys($limits),
+                array_values($limits),
             ),
-            [['notificationEmail'], 'email'],
+            [['notificationEmail'], 'validateNotificationEmail'],
+            [['bookingManagementPath'], function (string $attribute): void {
+                if (!preg_match('~^/?[a-z0-9_-]+(?:/[a-z0-9_-]+)*/?$~iD', $this->bookingManagementPath)) {
+                    $this->addError($attribute, \Craft::t('calendar', 'Enter a path on this site, such as manage-booking.'));
+                }
+            }],
             [['hours'], 'validateAvailability', 'skipOnEmpty' => false],
         ];
     }

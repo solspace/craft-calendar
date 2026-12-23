@@ -104,6 +104,21 @@ class BookingNotificationsTest extends TestCase
                 return 'America/Winnipeg';
             }
 
+            public function getSites(): object
+            {
+                return new class {
+                    public function getEditableSiteIds(): array
+                    {
+                        return [];
+                    }
+
+                    public function getCurrentSite(): object
+                    {
+                        return (object) ['language' => 'en-US'];
+                    }
+                };
+            }
+
             public function getFormattingLocale(): Locale
             {
                 return new Locale('en-US');
@@ -211,7 +226,7 @@ class BookingNotificationsTest extends TestCase
     {
         $this->body = ['templates' => ['admin' => ['enabled' => true, 'events' => ['created', 'confirmed'], 'fromEmail' => 'bookings@example.com', 'fromName' => 'Reservations', 'replyTo' => 'help@example.com', 'cc' => 'manager@example.com', 'bcc' => 'archive@example.com', 'subject' => '{{ calendar.name }}', 'body' => '<p>{{ status }}</p>']]];
         $response = $this->createMock(Response::class);
-        $this->controller->expects(self::once())->method('redirect')->with('https://example.test/admin/calendar/bookings/notifications')->willReturn($response);
+        $this->controller->expects(self::once())->method('redirect')->with('https://example.test/admin/calendar/settings/booking-notifications')->willReturn($response);
         self::assertSame($response, $this->controller->actionSaveNotifications());
         self::assertSame([BookingNotificationSettings::PATH => $this->body['templates']], \Craft::$app->saved);
     }
@@ -221,6 +236,47 @@ class BookingNotificationsTest extends TestCase
         $this->body = ['audience' => 'requester', 'bookingStatus' => 'confirmed', 'templates' => ['requester' => ['enabled' => false, 'events' => [], 'subject' => '{{ calendar.name }}: {{ status }}', 'body' => '{% if statusHandle == "confirmed" %}<p>{{ booking.customerName }}</p>{% endif %}']]];
         $response = $this->createMock(Response::class);
         $this->controller->expects(self::once())->method('asSuccess')->with(null, ['success' => true, 'subject' => 'Example Calendar: Confirmed', 'html' => '<p>Alex Morgan</p>'])->willReturn($response);
+        self::assertSame($response, $this->controller->actionPreviewNotification());
+        self::assertSame([], \Craft::$app->saved);
+    }
+
+    public function testChangedConfirmationPreviewUsesTheStatusTemplateWithBothTimes(): void
+    {
+        $this->body = [
+            'audience' => 'requester',
+            'template' => 'status',
+            'bookingStatus' => 'confirmed-at-different-time',
+            'templates' => ['requester' => ['subject' => 'Booking status: {{ status }}', 'rescheduledSubject' => 'Rescheduled']],
+        ];
+        $response = $this->createMock(Response::class);
+        $this->controller->expects(self::once())->method('asSuccess')->with(null, self::callback(static function (array $data): bool {
+            $confirmed = strpos($data['html'], 'Confirmed date and time');
+            $requested = strpos($data['html'], 'Originally requested date and time');
+
+            return $data['success'] && 'Booking status: Confirmed' === $data['subject']
+                && false !== $confirmed && false !== $requested && $confirmed < $requested;
+        }))->willReturn($response);
+        self::assertSame($response, $this->controller->actionPreviewNotification());
+        self::assertSame([], \Craft::$app->saved);
+    }
+
+    public function testRescheduledPreviewUsesTheSeparateTemplateAndPreviousTime(): void
+    {
+        $this->body = [
+            'audience' => 'requester',
+            'template' => 'rescheduled',
+            'templates' => ['requester' => [
+                'subject' => 'Standard notification',
+                'rescheduledSubject' => 'New time for {{ calendar.name }}',
+                'rescheduledBody' => '**{{ status }}**: {{ formattedTime }}; previously {{ previous.formattedTime }}',
+                'rescheduledBodyFormat' => 'markdown',
+            ]],
+        ];
+        $response = $this->createMock(Response::class);
+        $this->controller->expects(self::once())->method('asSuccess')->with(null, self::callback(static function (array $data): bool {
+            return true === $data['success'] && 'New time for Example Calendar' === $data['subject']
+                && '<p><strong>Confirmed</strong>: 9:00–10:00am; previously 2:00–3:00pm</p>' === trim(html_entity_decode($data['html']));
+        }))->willReturn($response);
         self::assertSame($response, $this->controller->actionPreviewNotification());
         self::assertSame([], \Craft::$app->saved);
     }
@@ -252,7 +308,7 @@ class BookingNotificationsTest extends TestCase
         Calendar::setInstance($plugin);
         $this->body = ['templates' => ['admin' => ['enabled' => 'bad', 'events' => ['bad'], 'body' => '{% if %}', 'fromEmail' => 'invalid sender']]];
         $response = $this->createMock(Response::class);
-        $this->controller->expects(self::once())->method('renderTemplate')->with('calendar/bookings/notifications', self::callback(static fn ($variables) => $variables['notificationSettings']->hasErrors('templates.admin.enabled') && $variables['notificationSettings']->hasErrors('templates.admin.events') && $variables['notificationSettings']->hasErrors('templates.admin.body') && $variables['notificationSettings']->hasErrors('templates.admin.fromEmail') && 'invalid sender' === $variables['notificationSettings']->getTemplates()['admin']['fromEmail'] && '{% if %}' === $variables['notificationSettings']->templates['admin']['body']))->willReturn($response);
+        $this->controller->expects(self::once())->method('renderTemplate')->with('calendar/settings/_booking-notifications', self::callback(static fn ($variables) => $variables['notificationSettings']->hasErrors('templates.admin.enabled') && $variables['notificationSettings']->hasErrors('templates.admin.events') && $variables['notificationSettings']->hasErrors('templates.admin.body') && $variables['notificationSettings']->hasErrors('templates.admin.fromEmail') && 'invalid sender' === $variables['notificationSettings']->getTemplates()['admin']['fromEmail'] && '{% if %}' === $variables['notificationSettings']->templates['admin']['body']))->willReturn($response);
         self::assertSame($response, $this->controller->actionSaveNotifications());
         self::assertSame([], \Craft::$app->saved);
     }

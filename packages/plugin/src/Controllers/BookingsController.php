@@ -2,6 +2,7 @@
 
 namespace Solspace\Calendar\Controllers;
 
+use craft\helpers\Cp;
 use craft\helpers\Db;
 use craft\helpers\StringHelper;
 use craft\helpers\UrlHelper;
@@ -14,6 +15,7 @@ use Solspace\Calendar\Library\Helpers\TimezoneHelper;
 use Solspace\Calendar\Library\Scheduling\Availability;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
 use Solspace\Calendar\Library\Scheduling\BookingHistory;
+use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Library\Scheduling\BookingNotifications;
 use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
 use Solspace\Calendar\Library\Scheduling\BookingSpam;
@@ -24,15 +26,17 @@ use Solspace\Calendar\Library\SpamProtection\CaptchaResult;
 use Solspace\Calendar\Models\BookingNotificationSettings;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Records\CalendarRecord;
+use Twig\Markup;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
+use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 use yii\web\TooManyRequestsHttpException;
 
 class BookingsController extends BaseController
 {
-    protected array|bool|int $allowAnonymous = ['slots', 'request'];
+    protected array|bool|int $allowAnonymous = ['slots', 'request', 'manage', 'management-slots'];
 
     public function beforeAction($action): bool
     {
@@ -101,7 +105,7 @@ class BookingsController extends BaseController
         $total = (clone $query)->count();
         $bookings = $query->limit(50)->offset(($page - 1) * 50)->all();
 
-        $variables = $this->variables() + [
+        $variables = $this->variables() + $this->statusReasonPreferences() + [
             'bookings' => $bookings, 'total' => $total, 'page' => $page,
             'unavailableRequestIds' => $trashed ? [] : Calendar::getInstance()->bookings->unavailableRequestIds($bookings, $calendars),
             'calendarIds' => $calendarIds, 'calendarSelection' => $calendarSelection, 'bookingStatus' => $status, 'search' => $search, 'sort' => $sort, 'sortOptions' => $sortOptions, 'bookingListView' => $bookingListView, 'trashed' => $trashed,
@@ -146,6 +150,8 @@ class BookingsController extends BaseController
         $elements = $result['ids'] ? Booking::find()->id($result['ids'])->calendarId($calendarIds)->status(null)->bookingStatus(Booking::REQUESTED)->indexBy('id')->all() : [];
         $variables = $this->variables() + $result + [
             'bookings' => array_values(array_filter(array_map(static fn ($id) => $elements[$id] ?? null, $result['ids']))),
+            'requesterDeclineEmailEnabled' => BookingNotificationSettings::fromProjectConfig()->shouldSend('requester', [Booking::DECLINED]),
+            'declineReasonOptions' => Calendar::getInstance()->getSettings()->getBookingDeclineReasonOptions(),
             'bookingView' => 'requests', 'bookingRequestCount' => $queue->count(array_keys($calendars)),
             'calendarIds' => $calendarIds, 'calendarSelection' => \count($calendarIds) === \count($calendars) ? 'all' : implode(',', $calendarIds),
             'availability' => $availability, 'sort' => $sort, 'search' => $search,
@@ -251,7 +257,8 @@ class BookingsController extends BaseController
     public function actionReviewRequest(): Response
     {
         $calendars = $this->manageableCalendars('status');
-        $id = filter_var(\Craft::$app->request->getRequiredQueryParam('bookingId'), \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $request = \Craft::$app->request;
+        $id = filter_var($request->getRequiredQueryParam('bookingId'), \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if (false === $id) {
             throw new BadRequestHttpException();
         }
@@ -262,7 +269,28 @@ class BookingsController extends BaseController
         if (Booking::REQUESTED !== $booking->bookingStatus) {
             throw new BadRequestHttpException(Calendar::t('This request has changed. Reload the requests queue before reviewing it again.'));
         }
-        $variables = $this->variables() + ['booking' => $booking, 'unavailable' => isset(Calendar::getInstance()->bookings->unavailableRequestIds([$booking], $calendars)[$id])];
+        $proposedStart = null;
+        $dropDate = $request->getQueryParam('dropDate');
+        if ($dropDate !== null) {
+            $calendar = $calendars[$booking->calendarId];
+            Calendar::getInstance()->bookings->assertPermission($calendar, 'reschedule');
+            if (!\is_string($dropDate)) {
+                throw new BadRequestHttpException();
+            }
+
+            try {
+                $proposedStart = Schedule::moveStart($dropDate, $request->getQueryParam('dropMinute'), $request->getQueryParam('dropTimezone'));
+            } catch (\InvalidArgumentException) {
+                throw new BadRequestHttpException();
+            }
+        }
+        $variables = $this->variables() + [
+            'booking' => $booking,
+            'proposedStart' => $proposedStart,
+            'unavailable' => isset(Calendar::getInstance()->bookings->unavailableRequestIds([$booking], $calendars)[$id]),
+            'requesterDeclineEmailEnabled' => BookingNotificationSettings::fromProjectConfig()->shouldSend('requester', [Booking::DECLINED]),
+            'declineReasonOptions' => Calendar::getInstance()->getSettings()->getBookingDeclineReasonOptions(),
+        ];
 
         return $this->asCpScreen()->title(Calendar::t('Review Request'))
             ->action('calendar/bookings/moderate-request')->submitButtonLabel(Calendar::t('Confirm Booking'))
@@ -302,7 +330,8 @@ class BookingsController extends BaseController
         }
 
         try {
-            $token = (new BookingHistory(Calendar::getInstance()->bookings))->moderate($id, $status, $expected, '' !== $start ? $this->parseStart($start) : null, $targetCalendarId);
+            $reason = $this->requestedBookingReason($status, $request->getBodyParam('declineReason'));
+            $token = (new BookingHistory(Calendar::getInstance()->bookings))->moderate($id, $status, $expected, '' !== $start ? $this->parseStart($start) : null, $targetCalendarId, $reason);
         } catch (\RuntimeException $exception) {
             return $this->asFailure($exception->getMessage());
         }
@@ -342,7 +371,9 @@ class BookingsController extends BaseController
             ];
         }
 
-        return $this->asJson((new BookingHistory(Calendar::getInstance()->bookings))->moderateSelected($expected, $status));
+        $reason = $this->requestedBookingReason($status, $request->getBodyParam('declineReason'));
+
+        return $this->asJson((new BookingHistory(Calendar::getInstance()->bookings))->moderateSelected($expected, $status, $reason));
     }
 
     /** Refresh visible warnings after a status change without replacing the list controls. */
@@ -447,6 +478,12 @@ class BookingsController extends BaseController
         if (!$service->canSaveChanges($booking, $previous)) {
             throw new ForbiddenHttpException();
         }
+        $statusReason = '';
+        if ($booking->bookingStatus !== ($previous['bookingStatus'] ?? null) && $this->acceptsStatusReason($booking->bookingStatus)) {
+            $key = $request->getBodyParam('statusReason', $request->getBodyParam('cancellationReason'));
+            $booking->applyStatusReason($this->requestedBookingReason($booking->bookingStatus, $key));
+            $statusReason = $key ?? '';
+        }
         $booking->setScenario(Booking::SCENARIO_LIVE);
         $booking->setFieldValuesFromRequest('fields');
         if (Calendar::getInstance()->bookings->save($booking)) {
@@ -456,7 +493,7 @@ class BookingsController extends BaseController
         }
         \Craft::$app->session->setError(Calendar::t('Could not save booking.'));
 
-        return $this->renderEdit($booking);
+        return $this->renderEdit($booking, $previous['bookingStatus'] ?? Booking::REQUESTED, $statusReason, saveFailed: true);
     }
 
     public function actionSetStatus(): Response
@@ -475,6 +512,9 @@ class BookingsController extends BaseController
         }
         if ($booking->bookingStatus !== $status) {
             $booking->bookingStatus = $status;
+            if ($this->acceptsStatusReason($status)) {
+                $booking->applyStatusReason($this->requestedBookingReason($status, $request->getBodyParam('statusReason', $request->getBodyParam('cancellationReason'))));
+            }
             if (!$service->save($booking)) {
                 return $this->asJson(['success' => false, 'message' => implode(' ', $booking->getErrorSummary(true)) ?: Calendar::t('Could not save booking status.')]);
             }
@@ -496,7 +536,13 @@ class BookingsController extends BaseController
     public function actionDelete(): Response
     {
         $booking = $this->lifecycleBooking(false);
-        if (!\Craft::$app->getElements()->deleteElement($booking, false)) {
+
+        try {
+            $success = $this->moveBookingToTrash($booking, $this->postedTrashOptions());
+        } catch (BookingConflictException $exception) {
+            return $this->asJson(['success' => false, 'message' => $exception->getMessage()]);
+        }
+        if (!$success) {
             return $this->asJson(['success' => false, 'message' => Calendar::t('Could not delete booking.')]);
         }
 
@@ -528,12 +574,16 @@ class BookingsController extends BaseController
     {
         $this->requireCpRequest();
         $this->requirePostRequest();
-        $status = \Craft::$app->request->getRequiredBodyParam('bookingStatus');
+        $request = \Craft::$app->request;
+        $status = $request->getRequiredBodyParam('bookingStatus');
         if (!\is_string($status) || !isset(Booking::statusOptions()[$status])) {
             throw new BadRequestHttpException(Calendar::t('Choose a valid booking status.'));
         }
         $bookings = $this->selectedLifecycleBookings(false, 'status');
         $service = Calendar::getInstance()->bookings;
+        $reason = $this->acceptsStatusReason($status)
+            ? $this->requestedBookingReason($status, $request->getBodyParam('statusReason', $request->getBodyParam('cancellationReason')))
+            : null;
         $completedIds = [];
         $errors = [];
         foreach ($bookings as $booking) {
@@ -544,6 +594,7 @@ class BookingsController extends BaseController
                 continue;
             }
             $booking->bookingStatus = $status;
+            $booking->applyStatusReason($reason);
             if ($service->save($booking)) {
                 $completedIds[] = $booking->id;
             } else {
@@ -597,9 +648,24 @@ class BookingsController extends BaseController
         $this->requireCpRequest();
         $this->requirePostRequest();
         $request = \Craft::$app->request;
+        $direction = (string) $request->getRequiredBodyParam('direction');
+        $history = new BookingHistory(Calendar::getInstance()->bookings);
+        $tokens = $request->getBodyParam('tokens');
+        if ($tokens !== null) {
+            if (!\in_array($direction, ['undo', 'redo'], true) || !\is_array($tokens) || !$tokens || \count($tokens) > 50) {
+                throw new BadRequestHttpException();
+            }
+            foreach ($tokens as $token) {
+                if (!\is_string($token) || !preg_match('/^[A-Za-z0-9_-]{40}$/D', $token)) {
+                    throw new BadRequestHttpException();
+                }
+            }
+
+            return $this->asJson(['success' => true] + $history->replaySelectedDeclines(array_unique($tokens), $direction));
+        }
 
         try {
-            (new BookingHistory(Calendar::getInstance()->bookings))->replay((string) $request->getRequiredBodyParam('token'), (string) $request->getRequiredBodyParam('direction'));
+            $history->replay((string) $request->getRequiredBodyParam('token'), $direction);
         } catch (\RuntimeException $exception) {
             return $this->asJson(['success' => false, 'message' => $exception->getMessage()]);
         }
@@ -720,7 +786,86 @@ class BookingsController extends BaseController
             return $this->asFailure(Calendar::t('Could not submit booking.'), ['errors' => $booking->getErrors()], ['booking' => $booking]);
         }
 
-        return $this->asSuccess($settings->requireApproval ? Calendar::t('Your booking request has been received. Your time is reserved only after confirmation.') : Calendar::t('Your booking is confirmed.'), ['confirmed' => !$settings->requireApproval]);
+        return $this->asSuccess($settings->requireApproval ? Calendar::t('Your booking request has been received. Your time is reserved only after confirmation.') : Calendar::t('Your booking is confirmed.'), [
+            'confirmed' => !$settings->requireApproval,
+            'manageUrl' => BookingManagement::urlForBooking($booking, $calendar),
+        ]);
+    }
+
+    public function actionManage(): Response
+    {
+        $this->requireSiteRequest();
+        $request = \Craft::$app->getRequest();
+        $service = Calendar::getInstance()->bookings;
+        if (!$request->getIsPost()) {
+            if (!$request->getIsGet()) {
+                throw new MethodNotAllowedHttpException();
+            }
+
+            $view = \Craft::$app->getView();
+            $assets = $view->getAssetManager();
+            $pickerAssets = __DIR__.'/../codepack/assets';
+            $view->registerCssFile($assets->getPublishedUrl($pickerAssets.'/css/date-picker.css', true));
+            $view->registerJsFile($assets->getPublishedUrl($pickerAssets.'/js/date-picker.js', true), [
+                'position' => View::POS_END,
+                'data-choose-date' => \Craft::t('app', 'Choose a date'),
+                'data-previous-month' => \Craft::t('app', 'Previous month'),
+                'data-next-month' => \Craft::t('app', 'Next month'),
+                'data-clear' => \Craft::t('app', 'Clear'),
+                'data-today' => \Craft::t('app', 'Today'),
+            ]);
+
+            return $this->renderTemplate('calendar/bookings/manage', [
+                'managementForm' => new Markup($service->renderCustomerManagement($request->getQueryParam('bookingKey')), 'UTF-8'),
+            ], View::TEMPLATE_MODE_CP);
+        }
+
+        $token = $request->getBodyParam('bookingKey');
+        $action = $request->getBodyParam('change');
+        $snapshot = $request->getBodyParam('snapshot');
+        $reason = $request->getBodyParam('reason', '');
+        if (!\in_array($action, ['cancel', 'reschedule'], true) || !\is_string($snapshot) || !\is_string($reason) || mb_strlen($reason) > 1000) {
+            throw new BadRequestHttpException();
+        }
+        $start = 'reschedule' === $action ? $request->getBodyParam('start') : null;
+        if ('reschedule' === $action && !\is_string($start)) {
+            throw new BadRequestHttpException(Calendar::t('Choose a valid timeslot.'));
+        }
+        $booking = $service->customerBooking($token);
+        $error = false;
+
+        try {
+            $booking = $service->manageCustomerBooking($token, $action, $snapshot, trim($reason), $start === null ? null : $this->parseStart($start));
+            $message = match (true) {
+                'cancel' === $action => Calendar::t('Your booking was cancelled.'),
+                Booking::REQUESTED === $booking->bookingStatus => Calendar::t('Your new time is awaiting approval. It will be reserved once it’s confirmed.'),
+                default => Calendar::t('Your booking was rescheduled.'),
+            };
+        } catch (BadRequestHttpException|BookingConflictException $exception) {
+            $error = true;
+            $message = $exception->getMessage();
+        }
+        \Craft::$app->getSession()->setFlash('calendar-booking-management-'.$booking->id, ['message' => $message, 'error' => $error, 'action' => $action]);
+
+        return $this->redirect(BookingManagement::url($booking->getCalendar(), $token, \Craft::$app->getSites()->getCurrentSite()->id), 303);
+    }
+
+    public function actionManagementSlots(): Response
+    {
+        $this->requireSiteRequest();
+        $request = \Craft::$app->getRequest();
+        if (!$request->getIsGet()) {
+            throw new MethodNotAllowedHttpException();
+        }
+        $date = $request->getRequiredQueryParam('date');
+        if (!\is_string($date) || !Availability::validDate($date)) {
+            throw new BadRequestHttpException();
+        }
+        \Craft::$app->getResponse()->getHeaders()->set('Cache-Control', 'no-store');
+        $service = Calendar::getInstance()->bookings;
+        $booking = $service->customerBooking($request->getQueryParam('bookingKey'));
+
+        return $this->asJson(['slots' => $service->customerSlots($booking, $date)]);
     }
 
     public function actionFields(): Response
@@ -729,7 +874,13 @@ class BookingsController extends BaseController
         $this->requireAdmin();
         $this->requireSchedulingAdminChanges();
 
-        return $this->renderTemplate('calendar/bookings/fields', $this->variables() + ['fieldLayout' => Calendar::getInstance()->bookings->getFieldLayout(), 'availablePublicFields' => Calendar::getInstance()->bookings->getAvailablePublicFields(), 'publicFieldUids' => array_keys(Calendar::getInstance()->bookings->getPublicFields())]);
+        $bookings = Calendar::getInstance()->bookings;
+
+        return $this->renderTemplate('calendar/settings/_booking-fields', [
+            'fieldLayout' => $bookings->getFieldLayout(),
+            'availablePublicFields' => $bookings->getAvailablePublicFields(),
+            'publicFieldUids' => array_keys($bookings->getPublicFields()),
+        ]);
     }
 
     public function actionNotifications(): Response
@@ -738,7 +889,7 @@ class BookingsController extends BaseController
         $this->requireAdmin();
         $this->requireSchedulingAdminChanges();
 
-        return $this->renderTemplate('calendar/bookings/notifications', $this->variables() + ['notificationSettings' => BookingNotificationSettings::fromProjectConfig()]);
+        return $this->renderNotificationSettings(BookingNotificationSettings::fromProjectConfig());
     }
 
     public function actionSaveNotifications(): Response
@@ -749,12 +900,12 @@ class BookingsController extends BaseController
         $this->requirePostRequest();
         $settings = $this->postedNotificationSettings();
         if (!$settings->validate()) {
-            return $this->renderTemplate('calendar/bookings/notifications', $this->variables() + ['notificationSettings' => $settings]);
+            return $this->renderNotificationSettings($settings);
         }
         \Craft::$app->getProjectConfig()->set(BookingNotificationSettings::PATH, $settings->templates);
         \Craft::$app->getSession()->setNotice(Calendar::t('Notification templates saved.'));
 
-        return $this->redirect(UrlHelper::cpUrl('calendar/bookings/notifications'));
+        return $this->redirect(UrlHelper::cpUrl('calendar/settings/booking-notifications'));
     }
 
     public function actionPreviewNotification(): Response
@@ -768,8 +919,18 @@ class BookingsController extends BaseController
         if (!\in_array($audience, BookingNotificationSettings::AUDIENCES, true)) {
             throw new BadRequestHttpException();
         }
-        $status = \Craft::$app->request->getBodyParam('bookingStatus', Booking::REQUESTED);
-        if (!\in_array($status, array_keys(Booking::statusOptions()), true)) {
+        $template = \Craft::$app->request->getBodyParam('template', 'status');
+        if (!\in_array($template, ['status', 'rescheduled'], true)) {
+            throw new BadRequestHttpException();
+        }
+        $rescheduled = 'rescheduled' === $template;
+        $status = \Craft::$app->request->getBodyParam('bookingStatus', $rescheduled ? Booking::CONFIRMED : Booking::REQUESTED);
+        $confirmedAtDifferentTime = !$rescheduled && 'requester' === $audience && 'confirmed-at-different-time' === $status;
+        if ($confirmedAtDifferentTime) {
+            $status = Booking::CONFIRMED;
+        }
+        $statuses = $rescheduled ? [Booking::REQUESTED, Booking::CONFIRMED] : array_keys(Booking::statusOptions());
+        if (!\in_array($status, $statuses, true)) {
             throw new BadRequestHttpException();
         }
         $settings = $this->postedNotificationSettings();
@@ -778,7 +939,13 @@ class BookingsController extends BaseController
         }
 
         try {
-            $message = BookingNotifications::render($settings->getTemplates()[$audience], BookingNotifications::sampleVariables($audience, $status));
+            $variables = BookingNotifications::sampleVariables($audience, $status, Cp::requestedSite()?->language, $rescheduled || $confirmedAtDifferentTime);
+            $reason = 'requester' === $audience ? match ($status) {
+                Booking::DECLINED => Calendar::t('{resource} will be closed at the requested time. Please choose another date.', ['resource' => $variables['calendar']['name']]),
+                Booking::CANCELLED => Calendar::t('Your booking was cancelled because {resource} needs maintenance. Please choose another date.', ['resource' => $variables['calendar']['name']]),
+                default => null,
+            } : null;
+            $message = BookingNotifications::render($settings->getTemplates($rescheduled)[$audience], $variables, $reason);
         } catch (\Throwable) {
             return $this->asFailure(Calendar::t('Could not preview notification. Check the template variables and Twig syntax.'));
         }
@@ -800,7 +967,7 @@ class BookingsController extends BaseController
         \Craft::$app->projectConfig->set('solspace.calendar.bookingPublicFields', $publicUids);
         \Craft::$app->session->setNotice(Calendar::t('Booking fields saved.'));
 
-        return $this->redirect(UrlHelper::cpUrl('calendar/bookings/fields'));
+        return $this->redirect(UrlHelper::cpUrl('calendar/settings/booking-fields'));
     }
 
     public function actionSchedule(): Response
@@ -830,7 +997,8 @@ class BookingsController extends BaseController
         $automaticTimezone = Schedule::displayTimezone(array_intersect_key($calendars, array_flip($calendarIds)), $staffTimezone);
         $zone = new \DateTimeZone('auto' !== $scheduleTimezone ? $scheduleTimezone : $automaticTimezone);
         $timezoneOptions = array_map(static fn ($timezone) => ['value' => $timezone, 'label' => TimezoneHelper::name($timezone).' ('.$timezone.')'], $timezones);
-        $date = (string) \Craft::$app->request->getQueryParam('date', (new \DateTimeImmutable('now', $zone))->format('Y-m-d'));
+        $today = (new \DateTimeImmutable('now', $zone))->format('Y-m-d');
+        $date = (string) $request->getQueryParam('date', $today);
         if (!Availability::validDate($date)) {
             throw new BadRequestHttpException();
         }
@@ -863,9 +1031,16 @@ class BookingsController extends BaseController
             $days[] = ['date' => $day, 'columns' => $columns, 'combined' => 'combined' === $scheduleLayout ? Schedule::combined($columns) : null];
         }
 
+        $notifications = BookingNotificationSettings::fromProjectConfig();
+        $dayFormat = new \IntlDatePatternGenerator(\Craft::$app->getFormattingLocale()->id);
+
         return $this->renderTemplate('calendar/bookings/schedule', $this->variables() + [
             'unavailableRequestIds' => Calendar::getInstance()->bookings->unavailableRequestIds($bookings, $calendars),
+            'requesterRescheduleEmailEnabled' => $notifications->shouldSend('requester', ['changed']),
+            'adminRescheduleEmailEnabled' => $notifications->shouldSend('admin', ['changed']),
             'calendar' => $calendar, 'calendarId' => $calendarId, 'calendarIds' => $calendarIds, 'calendarSelection' => $calendarSelection, 'displayTimezone' => $zone->getName(), 'scheduleTimezone' => $scheduleTimezone, 'automaticTimezone' => $automaticTimezone, 'timezoneOptions' => $timezoneOptions, 'days' => $days, 'date' => $date, 'scheduleView' => $scheduleView, 'scheduleLayout' => $scheduleLayout,
+            'today' => $today,
+            'scheduleDayFormat' => 'icu:'.$dayFormat->getBestPattern('MMMd'),
             'previous' => $start->modify('day' === $scheduleView ? '-1 day' : '-7 days')->format('Y-m-d'), 'next' => $end->format('Y-m-d'),
         ]);
     }
@@ -928,13 +1103,13 @@ class BookingsController extends BaseController
             if ($errors) {
                 $session->setError($errors[0]);
             } else {
-                $session->setNotice(Calendar::t($restore ? 'Request restored to Requests.' : 'Spam request discarded.'));
+                $session->setNotice(Calendar::t($restore ? 'Request restored to Requests.' : 'Spam request deleted.'));
             }
         } else {
             $completed = \count($rows) - \count($errors);
             $message = Calendar::t($restore
                 ? '{count, plural, one{# request restored to Requests.} other{# requests restored to Requests.}}'
-                : '{count, plural, one{# spam request discarded.} other{# spam requests discarded.}}', ['count' => $completed]);
+                : '{count, plural, one{# spam request deleted.} other{# spam requests deleted.}}', ['count' => $completed]);
             if ($errors) {
                 $message .= ' '.Calendar::t('{count, plural, one{# request could not be processed.} other{# requests could not be processed.}}', ['count' => \count($errors)]);
                 $session->setError($message.' '.implode(' ', array_unique($errors)));
@@ -946,12 +1121,48 @@ class BookingsController extends BaseController
         return $this->redirectToPostedUrl(default: UrlHelper::cpUrl('calendar/bookings/spam'));
     }
 
-    private function renderEdit(Booking $booking): Response
+    private function requestedBookingReason(string $status, mixed $key): ?array
+    {
+        if (null === $key || '' === $key) {
+            return null;
+        }
+        $settings = Calendar::getInstance()->getSettings();
+        $options = match ($status) {
+            Booking::DECLINED => $settings->getBookingDeclineReasonOptions(),
+            Booking::CANCELLED => $settings->getBookingCancellationReasonOptions(),
+            default => [],
+        };
+        if (!\is_string($key) || !isset($options[$key])) {
+            throw new BadRequestHttpException(Calendar::t('This booking reason is no longer available. Reload the page and choose again.'));
+        }
+
+        return $options[$key];
+    }
+
+    private function acceptsStatusReason(string $status): bool
+    {
+        return Booking::DECLINED === $status || Booking::CANCELLED === $status;
+    }
+
+    private function renderEdit(Booking $booking, ?string $originalStatus = null, string $statusReason = '', bool $saveFailed = false): Response
     {
         $service = Calendar::getInstance()->bookings;
         $canEdit = $service->can($booking->getCalendar(), $booking->id ? 'edit' : 'create');
 
-        return $this->renderTemplate('calendar/bookings/edit', $this->variables() + ['booking' => $booking, 'fieldLayout' => $booking->getFieldLayout(), 'canSaveBooking' => $canEdit, 'canChooseTime' => $canEdit && (!$booking->id || $service->can($booking->getCalendar(), 'reschedule')), 'canChangeStatus' => $canEdit && $service->can($booking->getCalendar(), 'status'), 'canDeleteBooking' => $booking->id && $service->can($booking->getCalendar(), 'delete')]);
+        return $this->renderTemplate('calendar/bookings/edit', $this->variables() + $this->statusReasonPreferences() + ['booking' => $booking, 'originalStatus' => $originalStatus ?? $booking->bookingStatus, 'statusReason' => $statusReason, 'saveFailed' => $saveFailed, 'fieldLayout' => $booking->getFieldLayout(), 'canSaveBooking' => $canEdit, 'canChooseTime' => $canEdit && (!$booking->id || $service->can($booking->getCalendar(), 'reschedule')), 'canChangeStatus' => $canEdit && $service->can($booking->getCalendar(), 'status'), 'canDeleteBooking' => $booking->id && $service->can($booking->getCalendar(), 'delete')]);
+    }
+
+    private function statusReasonPreferences(): array
+    {
+        $settings = Calendar::getInstance()->getSettings();
+        $notifications = BookingNotificationSettings::fromProjectConfig();
+
+        return [
+            'declineReasonOptions' => $settings->getBookingDeclineReasonOptions(),
+            'cancellationReasonOptions' => $settings->getBookingCancellationReasonOptions(),
+            'requesterDeclineEmailEnabled' => $notifications->shouldSend('requester', [Booking::DECLINED]),
+            'requesterCancellationEmailEnabled' => $notifications->shouldSend('requester', [Booking::CANCELLED]),
+        ];
     }
 
     private function variables(): array
@@ -1014,13 +1225,14 @@ class BookingsController extends BaseController
     {
         $bookings = $this->selectedLifecycleBookings($restore);
         $elements = \Craft::$app->getElements();
+        $trashOptions = $restore ? [] : $this->postedTrashOptions();
         $completedIds = [];
         $errors = [];
         foreach ($bookings as $booking) {
             try {
-                $success = $restore ? $elements->restoreElement($booking) : $elements->deleteElement($booking, false);
+                $success = $restore ? $elements->restoreElement($booking) : $this->moveBookingToTrash($booking, $trashOptions);
                 $message = $success ? '' : (implode(' ', $booking->getErrorSummary(true)) ?: Calendar::t($restore ? 'Could not restore booking.' : 'Could not delete booking.'));
-            } catch (BookingConflictException $exception) {
+            } catch (BadRequestHttpException|BookingConflictException $exception) {
                 $success = false;
                 $message = $exception->getMessage();
             }
@@ -1032,6 +1244,33 @@ class BookingsController extends BaseController
         }
 
         return $this->asJson(['success' => !$errors, 'completedIds' => $completedIds, 'errors' => $errors]);
+    }
+
+    private function postedTrashOptions(): array
+    {
+        $options = \Craft::$app->request->getBodyParam('trashOptions') ?? [];
+        if (!\is_array($options)) {
+            throw new BadRequestHttpException();
+        }
+
+        return $options;
+    }
+
+    private function moveBookingToTrash(Booking $booking, array $options): bool
+    {
+        $decision = $options[$booking->id] ?? [];
+        if (!\is_array($decision)) {
+            throw new BadRequestHttpException();
+        }
+        if (\array_key_exists('status', $decision) && $decision['status'] !== $booking->bookingStatus) {
+            throw new BookingConflictException(Calendar::t('This booking has changed. Reload the page before moving it to Trash.'));
+        }
+        $targetStatus = Booking::statusAfterTrash($booking->bookingStatus);
+        $changesStatus = $targetStatus !== $booking->bookingStatus;
+        $reason = $changesStatus ? $this->requestedBookingReason($targetStatus, $decision['reason'] ?? null) : null;
+        $sendEmail = $changesStatus && \in_array($decision['sendEmail'] ?? false, [true, 1, '1'], true);
+
+        return Calendar::getInstance()->bookings->moveToTrash($booking, $reason, $sendEmail);
     }
 
     private function manageableCalendars(string $action = 'view'): array
@@ -1055,6 +1294,14 @@ class BookingsController extends BaseController
         if (!\Craft::$app->getConfig()->getGeneral()->allowAdminChanges) {
             throw new ForbiddenHttpException();
         }
+    }
+
+    private function renderNotificationSettings(BookingNotificationSettings $settings): Response
+    {
+        return $this->renderTemplate('calendar/settings/_booking-notifications', [
+            'notificationSettings' => $settings,
+            'statusOptions' => Booking::statusOptions(),
+        ]);
     }
 
     private function postedNotificationSettings(): BookingNotificationSettings

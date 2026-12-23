@@ -223,8 +223,8 @@ final class BookingTools
         $events = BookingNotifications::events($record, $previous);
         $notifications = BookingNotificationSettings::fromProjectConfig();
         $audiences = [];
-        foreach (['admin' => $settings->notificationEmail, 'requester' => $booking->customerEmail] as $audience => $address) {
-            if ($address && $notifications->shouldSend($audience, $events)) {
+        foreach (['admin' => $settings->getNotificationEmails(), 'requester' => $booking->customerEmail] as $audience => $recipients) {
+            if ($recipients && $notifications->shouldSend($audience, $events)) {
                 $audiences[] = $audience;
             }
         }

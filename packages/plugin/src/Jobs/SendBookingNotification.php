@@ -13,7 +13,7 @@ use yii\mail\MessageInterface;
 
 class SendBookingNotification extends BaseJob
 {
-    public string $recipient;
+    public array|string $recipient;
     public string $subject;
     public string $body;
     public ?string $htmlBody = null;

@@ -4,7 +4,9 @@ namespace Solspace\Tests\Unit\Calendar\Library\Scheduling;
 
 use craft\db\Connection;
 use craft\helpers\Db;
+use craft\i18n\Locale;
 use craft\models\FieldLayout;
+use craft\services\Elements;
 use craft\web\Request;
 use craft\web\Response;
 use PHPUnit\Framework\TestCase;
@@ -12,6 +14,7 @@ use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Controllers\BookingsController;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
+use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\SchedulingSettings;
@@ -84,6 +87,8 @@ class BookingStorageTest extends TestCase
         $this->db->createCommand()->createTable('calendar_bookings', [
             'id' => 'integer PRIMARY KEY', 'calendarId' => 'integer', 'startDate' => 'datetime', 'endDate' => 'datetime',
             'customerName' => 'string', 'customerEmail' => 'string', 'notes' => 'text', 'bookingStatus' => 'string', 'buffer' => 'integer',
+            'declineReasonLabel' => 'text', 'declineReasonMessage' => 'text', 'declineReasonIcon' => 'text',
+            'cancellationReasonLabel' => 'text', 'cancellationReasonMessage' => 'text', 'cancellationReasonIcon' => 'text',
             'statusChangedAt' => 'datetime', 'statusChangedById' => 'integer', 'statusChangedByName' => 'string', 'statusChangeSource' => 'string',
             'notificationUid' => 'string', 'dateCreated' => 'datetime', 'dateUpdated' => 'datetime', 'uid' => 'string',
         ])->execute();
@@ -140,6 +145,42 @@ class BookingStorageTest extends TestCase
             self::assertFalse($service->saveCalendar($calendar, false));
             self::assertTrue($calendar->hasErrors('type'));
             self::assertSame('booking', $this->db->createCommand('SELECT type FROM calendar_calendars WHERE id=1')->queryScalar());
+        }
+    }
+
+    public function testCustomerRescheduleUsesTheCalendarsApprovalRule(): void
+    {
+        $pluginSettings = $this->createMock(SettingsService::class);
+        $pluginSettings->method('getSettingsModel')->willReturn(new SettingsModel());
+        Calendar::getInstance()->set('settings', $pluginSettings);
+        $elements = $this->createMock(Elements::class);
+        $elements->method('saveElement')->willReturnCallback(static function (Booking $booking): bool {
+            $booking->afterSave(false);
+
+            return true;
+        });
+        \Craft::$app->elements = $elements;
+        \Craft::$app->notificationTemplates = ['requester' => ['enabled' => false], 'admin' => ['enabled' => false]];
+        $start = (new \DateTimeImmutable('tomorrow', new \DateTimeZone('UTC')))->setTime(9, 0);
+
+        foreach ([Booking::REQUESTED => true, Booking::CONFIRMED => false] as $expectedStatus => $requireApproval) {
+            $settings = new SchedulingSettings(['requireApproval' => $requireApproval, 'allowCustomerRescheduling' => true]);
+            $this->db->createCommand()->update('calendar_calendars', ['scheduling' => json_encode($settings->toArray())], ['id' => 1])->execute();
+            $booking = $this->booking($requireApproval ? 1 : 2);
+            $booking->startDate = $start;
+            $booking->endDate = $start->modify('+30 minutes');
+            $booking->bookingStatus = Booking::CONFIRMED;
+            Db::update(Booking::TABLE, $booking->getRecordData(), ['id' => $booking->id]);
+            $service = $this->getMockBuilder(BookingsService::class)->onlyMethods(['customerBooking'])->getMock();
+            $service->method('customerBooking')->willReturn($booking);
+
+            $newStart = $start->modify($requireApproval ? '+1 hour' : '+2 hours');
+            $updated = $service->manageCustomerBooking('test', 'reschedule', BookingManagement::snapshot($booking), '', $newStart);
+
+            self::assertSame($expectedStatus, $updated->bookingStatus);
+            $stored = $this->db->createCommand('SELECT * FROM calendar_bookings WHERE id = :id', [':id' => $booking->id])->queryOne();
+            self::assertSame($expectedStatus, $stored['bookingStatus']);
+            self::assertSame(Db::prepareDateForDb($newStart), $stored['startDate']);
         }
     }
 
@@ -290,6 +331,31 @@ class BookingStorageTest extends TestCase
         self::assertCount(1, $this->queue->jobs);
     }
 
+    public function testCancellationReasonIsPersistedAndUsedForTheCommittedEmail(): void
+    {
+        $booking = $this->booking(1);
+        $booking->bookingStatus = Booking::CANCELLED;
+        $booking->cancellationReasonLabel = 'Maintenance';
+        $booking->cancellationReasonMessage = 'Room needs maintenance.';
+        $booking->cancellationReasonIcon = 'wrench';
+        $transaction = $this->db->beginTransaction();
+        $booking->afterSave(false);
+        self::assertSame([], $this->queue->jobs);
+        $transaction->commit();
+
+        self::assertCount(1, $this->queue->jobs);
+        self::assertStringContainsString('Room needs maintenance.', $this->queue->jobs[0]->body);
+        $booking->cancellationReasonLabel = $booking->cancellationReasonMessage = $booking->cancellationReasonIcon = null;
+        $transaction = $this->db->beginTransaction();
+        $booking->afterSave(false);
+        $transaction->commit();
+
+        self::assertSame('Maintenance', $booking->cancellationReasonLabel);
+        self::assertSame('Room needs maintenance.', $booking->cancellationReasonMessage);
+        self::assertSame('wrench', $booking->cancellationReasonIcon);
+        self::assertCount(1, $this->queue->jobs);
+    }
+
     public function testOuterRollbackAndRolledBackSavepointsNeverNotify(): void
     {
         $booking = $this->booking(1);
@@ -349,9 +415,83 @@ class BookingStorageTest extends TestCase
         self::assertTrue($this->queue->jobs[1]->staffNotesExcluded);
     }
 
+    /** @dataProvider trashEmailChoices */
+    public function testTrashPersistsTheDecisionAndQueuesOnlyAnOptedInRequesterEmail(bool $emailConfirmed, ?string $status): void
+    {
+        $calendar = Calendar::getInstance()->calendars->getCalendarById(1);
+        $calendar->scheduling['notificationEmail'] = 'staff@example.test';
+        \Craft::$app->notificationTemplates = [
+            'requester' => ['events' => null === $status ? ['declined'] : ['cancelled', 'declined'], 'subject' => '{{ status }}'],
+            'admin' => ['events' => ['cancelled', 'declined'], 'subject' => 'Staff: {{ status }}'],
+        ];
+        $elements = $this->createMock(Elements::class);
+        \Craft::$app->elements = $elements;
+        $elements->expects(self::exactly(2))->method('deleteElement')->willReturnCallback(function (Booking $booking, bool $hardDelete): bool {
+            self::assertFalse($hardDelete);
+            $this->db->createCommand()->update('elements', ['dateDeleted' => '2026-10-12 12:00:00'], ['id' => $booking->id])->execute();
+
+            return true;
+        });
+        $confirmed = $this->booking(1);
+        $confirmed->bookingStatus = Booking::CONFIRMED;
+        $this->db->createCommand()->update('calendar_bookings', ['bookingStatus' => Booking::CONFIRMED], ['id' => 1])->execute();
+        $requested = $this->booking(2);
+        $reason = ['label' => '{resource} is closed', 'message' => '{resource} is closed for maintenance.', 'icon' => 'lock'];
+        $transaction = $this->db->beginTransaction();
+        self::assertTrue($this->service->moveToTrash($confirmed, $reason, $emailConfirmed));
+        self::assertTrue($this->service->moveToTrash($requested, $reason, !$emailConfirmed));
+        self::assertSame([], $this->queue->jobs);
+        $transaction->commit();
+
+        $cancelled = $this->db->createCommand('SELECT * FROM calendar_bookings WHERE id = 1')->queryOne();
+        $declined = $this->db->createCommand('SELECT * FROM calendar_bookings WHERE id = 2')->queryOne();
+        self::assertSame(Booking::CANCELLED, $cancelled['bookingStatus']);
+        self::assertSame('Room is closed', $cancelled['cancellationReasonLabel']);
+        self::assertSame('lock', $cancelled['cancellationReasonIcon']);
+        self::assertSame(Booking::DECLINED, $declined['bookingStatus']);
+        self::assertSame('Room is closed', $declined['declineReasonLabel']);
+        if (null === $status) {
+            self::assertSame([], $this->queue->jobs);
+
+            return;
+        }
+        self::assertCount(1, $this->queue->jobs);
+        self::assertSame($status, $this->queue->jobs[0]->subject);
+        self::assertSame('customer@example.test', $this->queue->jobs[0]->recipient);
+        self::assertStringContainsString('Room is closed for maintenance.', $this->queue->jobs[0]->body);
+    }
+
+    public static function trashEmailChoices(): array
+    {
+        return [
+            'confirmed only' => [true, 'Cancelled'],
+            'requested only' => [false, 'Declined'],
+            'cancellation notifications disabled' => [true, null],
+        ];
+    }
+
+    public function testRollingBackTrashKeepsTheRequestAndSuppressesTheOptedInEmail(): void
+    {
+        $elements = $this->createMock(Elements::class);
+        \Craft::$app->elements = $elements;
+        $elements->expects(self::once())->method('deleteElement')->willReturnCallback(function (): bool {
+            $this->db->createCommand()->update('elements', ['dateDeleted' => '2026-10-12 12:00:00'], ['id' => 1])->execute();
+
+            return true;
+        });
+
+        $transaction = $this->db->beginTransaction();
+        self::assertTrue($this->service->moveToTrash($this->booking(1), null, true));
+        $transaction->rollBack();
+
+        self::assertNull($this->db->createCommand('SELECT [[dateDeleted]] FROM elements WHERE id = 1')->queryScalar());
+        self::assertSame(Booking::REQUESTED, $this->db->createCommand('SELECT [[bookingStatus]] FROM calendar_bookings WHERE id = 1')->queryScalar());
+        self::assertSame([], $this->queue->jobs);
+    }
+
     public function testAudienceTriggersSelectOneEmailPerCommittedChangeAndSupportDisablingCopies(): void
     {
-        Calendar::getInstance()->calendars->getCalendarById(1)->scheduling['notificationEmail'] = 'staff@example.test';
+        Calendar::getInstance()->calendars->getCalendarById(1)->scheduling['notificationEmail'] = ['staff@example.test', 'desk@example.test', 'STAFF@example.test'];
         \Craft::$app->notificationTemplates = [
             'admin' => ['enabled' => true, 'events' => ['created']],
             'requester' => ['enabled' => true, 'events' => ['confirmed', 'changed', 'cancelled']],
@@ -364,7 +504,7 @@ class BookingStorageTest extends TestCase
         self::assertSame([], $this->queue->jobs);
         $transaction->commit();
         self::assertCount(1, $this->queue->jobs);
-        self::assertSame('staff@example.test', $this->queue->jobs[0]->recipient);
+        self::assertSame(['staff@example.test', 'desk@example.test'], $this->queue->jobs[0]->recipient);
 
         // Confirmation followed by another save retains the original status transition.
         $transaction = $this->db->beginTransaction();
@@ -376,14 +516,26 @@ class BookingStorageTest extends TestCase
         $transaction->commit();
         self::assertCount(2, $this->queue->jobs);
         self::assertSame('customer@example.test', $this->queue->jobs[1]->recipient);
+        self::assertSame('Room — Confirmed', $this->queue->jobs[1]->subject);
         self::assertStringContainsString('10:00', $this->queue->jobs[1]->body);
+
+        // A subsequent time change has its own email and compares the committed times.
+        $transaction = $this->db->beginTransaction();
+        $booking->startDate = $booking->startDate->modify('+2 hours');
+        $booking->endDate = $booking->endDate->modify('+2 hours');
+        $booking->afterSave(false);
+        self::assertCount(2, $this->queue->jobs);
+        $transaction->commit();
+        self::assertCount(3, $this->queue->jobs);
+        self::assertSame('Booking rescheduled — Room', $this->queue->jobs[2]->subject);
+        self::assertMatchesRegularExpression('/New date and time.*12:00–12:30pm.*Previous date and time.*10:00–10:30am/s', $this->queue->jobs[2]->body);
 
         \Craft::$app->notificationTemplates['requester'] = ['enabled' => false, 'events' => ['cancelled'], 'cc' => 'copy@example.test', 'bcc' => 'hidden@example.test'];
         $transaction = $this->db->beginTransaction();
         $booking->bookingStatus = Booking::CANCELLED;
         $booking->afterSave(false);
         $transaction->commit();
-        self::assertCount(2, $this->queue->jobs);
+        self::assertCount(3, $this->queue->jobs);
     }
 
     public function testNewBookingTriggerSurvivesAnotherSaveInTheCreationTransaction(): void
@@ -530,8 +682,10 @@ class BookingStorageTest extends TestCase
         $this->db = new Connection(['dsn' => getenv('CALENDAR_TEST_DSN') ?: 'sqlite::memory:', 'username' => getenv('CALENDAR_TEST_USER') ?: null, 'password' => getenv('CALENDAR_TEST_PASSWORD') ?: null, 'enableSchemaCache' => false, 'enableLogging' => false, 'enableProfiling' => false]);
         \Craft::$app = new class($this->db, $this->queue) {
             public string $language = 'en-US';
+            public string $timeZone = 'UTC';
             public array $loadedModules = [];
             public ?Request $request = null;
+            public ?Elements $elements = null;
             public array $notificationTemplates = [];
 
             public function __construct(public $db, private $queue) {}
@@ -544,6 +698,21 @@ class BookingStorageTest extends TestCase
             public function getQueue()
             {
                 return $this->queue;
+            }
+
+            public function getElements(): Elements
+            {
+                return $this->elements;
+            }
+
+            public function getUser(): object
+            {
+                return new class {
+                    public function getIdentity(): null
+                    {
+                        return null;
+                    }
+                };
             }
 
             public function getProjectConfig()
@@ -561,6 +730,11 @@ class BookingStorageTest extends TestCase
             public function getView()
             {
                 return new BookingNotificationView();
+            }
+
+            public function getFormattingLocale(): Locale
+            {
+                return new Locale('en-US');
             }
 
             public function getIsInstalled()
@@ -598,7 +772,12 @@ class BookingStorageTest extends TestCase
                 return new class {
                     public function getPrimarySite()
                     {
-                        return (object) ['id' => 1];
+                        return (object) ['id' => 1, 'language' => 'en-US'];
+                    }
+
+                    public function getCurrentSite()
+                    {
+                        return $this->getPrimarySite();
                     }
                 };
             }

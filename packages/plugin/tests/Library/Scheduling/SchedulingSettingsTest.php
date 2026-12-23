@@ -8,6 +8,7 @@ use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Controllers\BookingsController;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Elements\Event;
+use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Services\BookingsService;
@@ -16,6 +17,30 @@ use yii\web\BadRequestHttpException;
 /** @coversNothing */
 class SchedulingSettingsTest extends TestCase
 {
+    public function testCustomerBookingChangeDeadlinesAreIndependent(): void
+    {
+        $booking = $this->getMockBuilder(Booking::class)->disableOriginalConstructor()->getMock();
+        $booking->startDate = new \DateTimeImmutable('2026-12-23 12:00:00 UTC');
+        $booking->bookingStatus = Booking::REQUESTED;
+        $now = new \DateTimeImmutable('2026-12-22 12:00:00 UTC');
+        $settings = new SchedulingSettings(['active' => true]);
+
+        self::assertSame(['cancel' => false, 'reschedule' => false], BookingManagement::actions($booking, $settings, $now));
+
+        $settings->allowCustomerCancellation = $settings->allowCustomerRescheduling = true;
+        $settings->cancellationNotice = 24;
+        $settings->reschedulingNotice = 48;
+        self::assertSame(['cancel' => true, 'reschedule' => false], BookingManagement::actions($booking, $settings, $now));
+
+        $booking->bookingStatus = Booking::CONFIRMED;
+        $settings->reschedulingNotice = 0;
+        self::assertSame(['cancel' => false, 'reschedule' => true], BookingManagement::actions($booking, $settings, $now->modify('+1 second')));
+        self::assertSame(['cancel' => false, 'reschedule' => false], BookingManagement::actions($booking, $settings, $now->modify('+1 day')));
+
+        $booking->bookingStatus = Booking::CANCELLED;
+        self::assertSame(['cancel' => false, 'reschedule' => false], BookingManagement::actions($booking, $settings, $now));
+    }
+
     public function testAllClosedHoursSurviveReload(): void
     {
         $settings = new SchedulingSettings(['hours' => []]);

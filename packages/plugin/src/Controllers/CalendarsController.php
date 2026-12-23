@@ -23,6 +23,7 @@ use Solspace\Calendar\Library\Scheduling\Availability;
 use Solspace\Calendar\Library\Scheduling\TimeInput;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\CalendarSiteSettingsModel;
+use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Records\CalendarRecord;
 use Solspace\Calendar\Resources\Bundles\CalendarIndexBundle;
 use yii\base\InvalidConfigException;
@@ -288,16 +289,17 @@ class CalendarsController extends BaseController
             $data = (array) $request->getBodyParam('scheduling', []);
             $settings = $calendar->getSchedulingSettings();
             $settings->timezone = (string) ($data['timezone'] ?? $settings->timezone);
-            foreach (['duration', 'increment', 'buffer', 'minimumNotice', 'maximumAdvance'] as $key) {
+            foreach (['duration', 'increment', 'buffer', 'minimumNotice', 'maximumAdvance', 'cancellationNotice', 'reschedulingNotice'] as $key) {
                 $number = filter_var($data[$key] ?? $settings->{$key}, \FILTER_VALIDATE_INT);
                 if (false === $number) {
                     throw new BadRequestHttpException(Calendar::t('Booking rules must use whole numbers.'));
                 }
                 $settings->{$key} = $number;
             }
-            foreach (['allowOverlap', 'allowGuests', 'requireApproval'] as $key) {
+            foreach (['allowOverlap', 'allowGuests', 'requireApproval', 'allowCustomerCancellation', 'allowCustomerRescheduling'] as $key) {
                 $settings->{$key} = \array_key_exists($key, $data) ? !empty($data[$key]) : $settings->{$key};
             }
+            $settings->bookingManagementPath = trim((string) ($data['bookingManagementPath'] ?? $settings->bookingManagementPath));
             $settings->active = \array_key_exists('active', $data) ? !empty($data['active']) : $calendar->getSchedulingSettings()->active;
             foreach (['availableFrom', 'availableUntil'] as $key) {
                 $value = $data[$key] ?? null;
@@ -314,7 +316,7 @@ class CalendarsController extends BaseController
                 }
                 $settings->{$key} = null === $value || '' === $value ? null : (\is_string($value) ? trim($value) : 'invalid');
             }
-            $settings->notificationEmail = trim((string) ($data['notificationEmail'] ?? $settings->notificationEmail));
+            $settings->notificationEmail = SchedulingSettings::normalizeNotificationEmail($data['notificationEmail'] ?? $settings->notificationEmail);
             $settings->hours = array_values((array) (($data['hours'] ?? $settings->hours) ?: []));
             $settings->exceptions = array_values((array) (($data['exceptions'] ?? $settings->exceptions) ?: []));
             foreach (['hours', 'exceptions'] as $group) {

@@ -6,6 +6,7 @@ use craft\helpers\UrlHelper;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
 use Solspace\Calendar\Library\Scheduling\TimeInput;
+use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Models\SettingsModel;
 use Solspace\Calendar\Resources\Bundles\SolspaceAiAssetBundle;
 use Solspace\Calendar\Services\SolspaceAi\SolspaceAiService;
@@ -328,6 +329,17 @@ class SettingsController extends BaseController
             $postData['bookingDefaults'] = $this->normalizeBookingDefaults($defaults);
         }
 
+        foreach (['bookingDeclineReasons', 'bookingCancellationReasons'] as $setting) {
+            if (!\array_key_exists($setting, $postData)) {
+                continue;
+            }
+            $rows = $postData[$setting];
+            if ('' !== $rows && !\is_array($rows)) {
+                throw new BadRequestHttpException();
+            }
+            $postData[$setting] = '' === $rows ? [] : array_values($rows);
+        }
+
         if ($plugin->isLite()) {
             unset($postData['cpFeatures'], $postData['cpFeatureMode'], $postData['controlPanelIcon']);
         }
@@ -365,7 +377,7 @@ class SettingsController extends BaseController
         foreach (['allowOverlap', 'requireApproval'] as $key) {
             $defaults[$key] = !empty($defaults[$key]);
         }
-        $defaults['notificationEmail'] = trim((string) ($defaults['notificationEmail'] ?? ''));
+        $defaults['notificationEmail'] = SchedulingSettings::normalizeNotificationEmail($defaults['notificationEmail'] ?? '');
         // An empty editable table posts an empty string; retain it as all days closed.
         $defaults['hours'] = array_values((array) (($defaults['hours'] ?? []) ?: []));
         foreach ($defaults['hours'] as &$row) {

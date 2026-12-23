@@ -1,0 +1,163 @@
+{% css %}
+    {% include 'calendar/bookings/_time-slots-css' %}
+    .calendar-manage { max-inline-size:650px; margin-inline:auto; padding:clamp(16px, 4vw, 32px); border:1px solid #d5e0ed; border-radius:12px; background:#fff; color:#253449; }
+    .calendar-manage h1, .calendar-manage h2 { margin:0 0 12px; line-height:1.25; }
+    .calendar-manage h2 { font-size:1.2rem; }
+    .calendar-manage p { margin:0 0 16px; }
+    .calendar-manage form { display:grid; gap:12px; margin-top:20px; padding-top:20px; border-top:1px solid #d5e0ed; }
+    .calendar-manage [hidden] { display:none !important; }
+    .calendar-manage-reschedule-panels, .calendar-manage-reschedule-panels > div { display:grid; min-width:0; gap:12px; align-content:start; }
+    .calendar-manage label { display:grid; gap:4px; font-weight:600; }
+    .calendar-manage :is(input, select, textarea, button) { font:inherit; }
+    .calendar-manage :is(input[type="date"], select, textarea) { box-sizing:border-box; width:100%; padding:8px 10px; border:1px solid #a8b6c8; border-radius:6px; background:#fff; color:#253449; }
+    .calendar-manage button { justify-self:start; min-height:42px; padding:8px 16px; border:1px solid transparent; border-radius:6px; background:#245a91; color:#fff; cursor:pointer; }
+    .calendar-manage button:disabled { opacity:.55; cursor:default; }
+    .calendar-manage button.calendar-manage-cancel { background:#fff3f3; color:#921e2c; border-color:#e5a7af; }
+    .calendar-manage .calendar-manage-feedback { margin:0; }
+    .calendar-manage .calendar-manage-notice[data-tone] { padding:12px 16px; border:1px solid var(--tone-border); border-inline-start-width:4px; border-radius:8px; background:var(--tone-bg); color:var(--tone-text); font-weight:600; }
+    .calendar-manage .calendar-manage-summary .calendar-manage-status[data-tone] { border-color:var(--tone-border); background:var(--tone-bg); color:var(--tone-text); }
+    .calendar-manage [data-tone="success"] { --tone-bg:light-dark(#ecfdf5, #17372d); --tone-border:light-dark(#4aa484, #4baf8f); --tone-text:light-dark(#075740, #b6f3d9); }
+    .calendar-manage [data-tone="pending"] { --tone-bg:light-dark(#fff6df, #372b18); --tone-border:light-dark(#bc8b38, #c1934c); --tone-text:light-dark(#694209, #ffe1a9); }
+    .calendar-manage [data-tone="error"] { --tone-bg:light-dark(#fff1f2, #3a2227); --tone-border:light-dark(#c97683, #c4717d); --tone-text:light-dark(#881a2c, #fecbd0); }
+    .calendar-manage .booking-times { --booking-border:var(--bs-border-color, #dededb); --booking-input:var(--bs-body-bg, #fff); --booking-accent:var(--bs-primary-text-emphasis, #263849); --booking-selection:var(--bs-secondary-bg, #e7edf3); min-inline-size:0; margin:0; padding:0; border:0; }
+    .calendar-manage .booking-times legend { float:none; width:auto; margin-bottom:8px; font-size:inherit; font-weight:600; }
+    .calendar-manage .calendar-manage-feedback:empty { display:none; }
+{% endcss %}
+<article class="calendar-manage">
+    {% if showHeading %}<h1>{{ 'Manage booking'|t('calendar') }}</h1>{% endif %}
+    {% if booking %}
+        {% set statusTone = {'confirmed': 'success', 'requested': 'pending', 'cancelled': 'error', 'declined': 'error'}[booking.bookingStatus] ?? null %}
+        <p class="calendar-manage-summary">
+            <span class="calendar-manage-details"><strong class="calendar-manage-resource">{{ calendar.name }}</strong><br>
+                {{ booking.startDate|date('full', timezone) }}<br>
+                {{ booking.startDate|time('short', timezone) }}–{{ booking.endDate|time('short', timezone) }} ({{ booking.startDate|calendarTimezoneAbbreviation(timezone) }})</span>
+            <span class="calendar-manage-status"{% if statusTone %} data-tone="{{ statusTone }}"{% endif %}><br><strong>{{ 'Status'|t('calendar') }}:</strong> {{ status }}</span>
+        </p>
+        {% if notice %}
+            {% set tone = notice.error ? 'error' : (notice.action|default == 'reschedule' and statusTone == 'pending' ? 'pending' : 'success') %}
+            <p role="{{ notice.error ? 'alert' : 'status' }}" class="calendar-manage-notice" data-tone="{{ tone }}">{{ notice.message }}</p>
+        {% endif %}
+        {% set canReschedule = actions.reschedule and firstDate <= lastDate %}
+        {% if showActionChooser and canReschedule and actions.cancel %}
+            {% set preferredAction = notice.action|default('reschedule') %}
+            {% set chooserName = 'calendar-management-choice-' ~ random() %}
+            <div class="calendar-manage-chooser" data-management-chooser role="radiogroup" aria-labelledby="{{ chooserName }}-label" hidden>
+                <p id="{{ chooserName }}-label" class="calendar-manage-chooser-label">{{ 'I want to'|t('calendar') }}:</p>
+                <div class="calendar-manage-choices">
+                    <label><input type="radio" name="{{ chooserName }}" value="reschedule" {{ preferredAction == 'reschedule' ? 'checked' }}>{{ 'Reschedule'|t('calendar') }}</label>
+                    <label><input type="radio" name="{{ chooserName }}" value="cancel" {{ preferredAction == 'cancel' ? 'checked' }}>{{ 'Cancel'|t('calendar') }}</label>
+                </div>
+            </div>
+        {% endif %}
+        <div class="calendar-manage-actions">
+            {% if canReschedule %}
+                <form method="post" action="{{ formUrl }}" data-management-action="reschedule" data-management-reschedule data-slots-url="{{ slotsUrl }}">
+                    {{ csrfInput() }}{{ hiddenInput('bookingKey', token) }}{{ hiddenInput('snapshot', snapshot) }}{{ hiddenInput('change', 'reschedule') }}
+                    <h2>{{ (rescheduleRequiresApproval ? 'Request a different time' : 'Reschedule booking')|t('calendar') }}</h2>
+                    {% if booking.bookingStatus == 'requested' %}
+                        <p>{{ 'Your request will still need approval.'|t('calendar') }}</p>
+                    {% elseif rescheduleRequiresApproval %}
+                        <p>{{ 'Changing the time releases your current slot. Your new time needs approval.'|t('calendar') }}</p>
+                    {% endif %}
+                    <div class="calendar-manage-reschedule-panels">
+                        <div class="calendar-manage-times">
+                            <label>{{ 'Choose a date'|t('calendar') }}<input type="date" min="{{ firstDate }}" max="{{ lastDate }}" value="{{ firstDate }}" required></label>
+                            <fieldset class="booking-times">
+                                <legend>{{ 'Available times'|t('calendar') }}</legend>
+                                <p class="calendar-manage-feedback" data-management-feedback role="status"></p>
+                                {% include 'calendar/bookings/_time-slots' %}
+                            </fieldset>
+                            <noscript>{{ 'Enable JavaScript to select an available timeslot.'|t('calendar') }}</noscript>
+                        </div>
+                        <div class="calendar-manage-reason">
+                            <label>{{ 'Reason (optional)'|t('calendar') }}<textarea name="reason" rows="2" maxlength="1000"></textarea></label>
+                            {% set actionLabel = booking.bookingStatus == 'requested' ? 'Update request' : (rescheduleRequiresApproval ? 'Request new time' : 'Confirm new time') %}
+                            <button type="submit" disabled>{{ actionLabel|t('calendar') }}</button>
+                        </div>
+                    </div>
+                </form>
+            {% endif %}
+            {% if actions.cancel %}
+                <form method="post" action="{{ formUrl }}" class="calendar-manage-cancellation" data-management-action="cancel">
+                    {{ csrfInput() }}{{ hiddenInput('bookingKey', token) }}{{ hiddenInput('snapshot', snapshot) }}{{ hiddenInput('change', 'cancel') }}
+                    <h2>{{ (booking.bookingStatus == 'requested' ? 'Cancel request' : 'Cancel booking')|t('calendar') }}</h2>
+                    <label>{{ 'Reason (optional)'|t('calendar') }}<textarea name="reason" rows="2" maxlength="1000"></textarea></label>
+                    <button type="submit" class="calendar-manage-cancel">{{ (booking.bookingStatus == 'requested' ? 'Cancel request' : 'Cancel booking')|t('calendar') }}</button>
+                </form>
+            {% elseif not canReschedule %}
+                <p class="calendar-manage-empty">{{ 'There are no online changes available for this booking.'|t('calendar') }}</p>
+            {% endif %}
+        </div>
+    {% else %}
+        <p class="calendar-manage-empty">{{ 'This booking link is invalid or is no longer available.'|t('calendar') }}</p>
+    {% endif %}
+</article>
+{% js at endBody %}
+    document.querySelectorAll('[data-management-chooser]').forEach(chooser => {
+        const forms = chooser.closest('.calendar-manage').querySelectorAll('[data-management-action]');
+        const update = () => {
+            const action = chooser.querySelector('input:checked').value;
+            for (const form of forms) form.hidden = form.dataset.managementAction !== action;
+        };
+        chooser.addEventListener('change', update);
+        update();
+        chooser.hidden = false;
+    });
+
+    document.querySelectorAll('[data-management-reschedule]').forEach(form => {
+        {% include 'calendar/bookings/_time-slots-js' %}
+        const date = form.querySelector('input[type="date"]');
+        const options = form.querySelector('.booking-times-options');
+        const feedback = form.querySelector('[data-management-feedback]');
+        const submit = form.querySelector('button[type="submit"]');
+        const updateScrollHint = watchBookingTimeSlotScroll(options);
+        let request;
+
+        function clearTimes() {
+            request?.abort();
+            options.replaceChildren();
+            updateScrollHint();
+            submit.disabled = true;
+            feedback.textContent = {{ 'Choose a date to see available times.'|t('calendar')|json_encode|raw }};
+        }
+
+        async function refreshTimes() {
+            clearTimes();
+            if (!date.value || !date.checkValidity()) return;
+            request = new AbortController();
+            const {signal} = request;
+            feedback.textContent = {{ 'Loading available times…'|t('calendar')|json_encode|raw }};
+            const url = new URL(form.dataset.slotsUrl, location.href);
+            url.searchParams.set('bookingKey', form.elements.namedItem('bookingKey').value);
+            url.searchParams.set('date', date.value);
+            try {
+                const response = await fetch(url, {signal, headers: {Accept: 'application/json'}});
+                if (!response.ok) throw new Error();
+                const {slots} = await response.json();
+                if (signal.aborted) return;
+                if (!slots.length) {
+                    feedback.textContent = {{ 'No available times for this date.'|t('calendar')|json_encode|raw }};
+                    return;
+                }
+                renderBookingTimeSlots(options, slots);
+                updateScrollHint();
+                feedback.textContent = '';
+            } catch (_) {
+                if (!signal.aborted) feedback.textContent = {{ 'Could not load available times.'|t('calendar')|json_encode|raw }};
+            }
+        }
+
+        date.addEventListener('click', event => {
+            if (event.defaultPrevented) return;
+            try {
+                date.showPicker?.();
+            } catch (_) {
+                // Keep native date entry available when the browser restricts opening the picker.
+            }
+        });
+        options.addEventListener('change', () => { submit.disabled = !options.querySelector(':checked'); });
+        date.addEventListener('input', clearTimes);
+        date.addEventListener('change', refreshTimes);
+        refreshTimes();
+    });
+{% endjs %}

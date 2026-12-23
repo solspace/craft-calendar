@@ -23,6 +23,9 @@ class BookingHistory
     {
         return $this->locked($id, function (Booking $booking) use ($id, $start): ?string {
             $this->bookings->assertPermission($booking->getCalendar(), 'reschedule');
+            if (Booking::CONFIRMED !== $booking->bookingStatus) {
+                throw new \RuntimeException(Calendar::t('Only confirmed bookings can be moved directly. Review pending requests to confirm a new time.'));
+            }
             $before = $this->snapshot($booking);
             $duration = $booking->endDate->getTimestamp() - $booking->startDate->getTimestamp();
             $booking->startDate = $start;
@@ -38,20 +41,20 @@ class BookingHistory
         });
     }
 
-    public function replay(string $token, string $direction): void
+    public function replay(string $token, string $direction, bool $bulkDecline = false): void
     {
         $entry = \Craft::$app->getCache()->get($this->key($token));
         if (!\is_array($entry) || !\in_array($direction, ['undo', 'redo'], true)) {
             throw new \RuntimeException(Calendar::t('This change is no longer available. Reload the calendar to continue.'));
         }
-        $this->locked($entry['bookingId'], function (Booking $booking) use ($token, $direction): void {
+        $this->locked($entry['bookingId'], function (Booking $booking) use ($token, $direction, $bulkDecline): void {
             $entry = \Craft::$app->getCache()->get($this->key($token));
-            if (!\is_array($entry) || $entry['direction'] !== $direction) {
+            if (!\is_array($entry) || $entry['direction'] !== $direction || ($bulkDecline && !($entry['bulkDecline'] ?? false))) {
                 throw new \RuntimeException(Calendar::t('This change is no longer available. Reload the calendar to continue.'));
             }
             $expected = 'undo' === $direction ? 'after' : 'before';
             $target = 'undo' === $direction ? 'before' : 'after';
-            if ($this->snapshot($booking) !== $entry[$expected]) {
+            if ($this->snapshot($booking) !== $entry[$expected] + ['declineReasonLabel' => null, 'declineReasonMessage' => null, 'declineReasonIcon' => null]) {
                 throw new \RuntimeException(Calendar::t('This booking has changed since your last action. Reload the schedule to continue.'));
             }
             $action = ($entry['moderation'] ?? false) ? 'status' : 'reschedule';
@@ -66,7 +69,11 @@ class BookingHistory
             $booking->endDate = new \DateTimeImmutable($entry[$target]['endDate'], new \DateTimeZone('UTC'));
             if ($entry['moderation'] ?? false) {
                 $booking->bookingStatus = $entry[$target]['bookingStatus'];
+                $booking->declineReasonLabel = $entry[$target]['declineReasonLabel'] ?? null;
+                $booking->declineReasonMessage = $entry[$target]['declineReasonMessage'] ?? null;
+                $booking->declineReasonIcon = $entry[$target]['declineReasonIcon'] ?? null;
             }
+            $booking->restoringDeclinedRequest = 'undo' === $direction && ($entry['bulkDecline'] ?? false);
             $this->bookings->assertPermission($booking->getCalendar(), $action);
             if ($moved) {
                 $this->bookings->assertPermission($booking->getCalendar(), 'reschedule');
@@ -78,14 +85,32 @@ class BookingHistory
         });
     }
 
+    public function replaySelectedDeclines(array $tokens, string $direction): array
+    {
+        $completedTokens = [];
+        $skipped = [];
+        foreach ($tokens as $token) {
+            try {
+                $this->replay($token, $direction, bulkDecline: true);
+                $completedTokens[] = $token;
+            } catch (ForbiddenHttpException|NotFoundHttpException) {
+                $skipped[] = Calendar::t('This change is no longer available. Reload the calendar to continue.');
+            } catch (\RuntimeException $exception) {
+                $skipped[] = $exception->getMessage();
+            }
+        }
+
+        return ['completedTokens' => $completedTokens, 'skipped' => $skipped];
+    }
+
     /** Serialize moderation with native saves, rejecting stale decisions and times. */
-    public function moderate(int $id, string $status, array $expected, ?\DateTimeImmutable $start = null, ?int $calendarId = null): string
+    public function moderate(int $id, string $status, array $expected, ?\DateTimeImmutable $start = null, ?int $calendarId = null, ?array $declineReason = null, bool $bulkDecline = false): string
     {
         if (!\in_array($status, [Booking::CONFIRMED, Booking::DECLINED], true)) {
             throw new \InvalidArgumentException();
         }
 
-        return $this->locked($id, function (Booking $booking) use ($id, $status, $expected, $start, $calendarId): string {
+        return $this->locked($id, function (Booking $booking) use ($id, $status, $expected, $start, $calendarId, $declineReason, $bulkDecline): string {
             $this->bookings->assertPermission($booking->getCalendar(), 'status');
             $source = $booking->getCalendar();
             $before = $this->snapshot($booking);
@@ -101,6 +126,11 @@ class BookingHistory
                 $booking->endDate = $start->setTimestamp($start->getTimestamp() + $duration);
             }
             $booking->bookingStatus = $status;
+            if (Booking::DECLINED === $status && $declineReason !== null) {
+                $booking->declineReasonLabel = str_replace('{resource}', $source->name, $declineReason['label']);
+                $booking->declineReasonMessage = str_replace('{resource}', $source->name, $declineReason['message']);
+                $booking->declineReasonIcon = ($declineReason['icon'] ?? '') ?: null;
+            }
             $this->bookings->assertPermission($booking->getCalendar(), 'status');
             if (array_diff_assoc(array_intersect_key($this->snapshot($booking), array_flip(['calendarId', 'startDate', 'endDate'])), $before)) {
                 $this->bookings->assertPermission($source, 'reschedule');
@@ -108,14 +138,14 @@ class BookingHistory
             }
             $this->save($booking);
             $token = StringHelper::randomString(40);
-            $this->retain($token, ['bookingId' => $id, 'before' => $before, 'after' => $this->snapshot($booking), 'direction' => 'undo', 'moderation' => true]);
+            $this->retain($token, ['bookingId' => $id, 'before' => $before, 'after' => $this->snapshot($booking), 'direction' => 'undo', 'moderation' => true, 'bulkDecline' => $bulkDecline]);
 
             return $token;
         });
     }
 
     /** Apply only decisions for still-pending requests, with a result for every selected row. */
-    public function moderateSelected(array $expected, string $status): array
+    public function moderateSelected(array $expected, string $status, ?array $declineReason = null): array
     {
         if (!\in_array($status, [Booking::CONFIRMED, Booking::DECLINED], true)) {
             throw new \InvalidArgumentException();
@@ -172,11 +202,16 @@ class BookingHistory
         }
 
         $completedIds = [];
+        $historyTokens = [];
         foreach (array_diff_key($bookings, $skipped) as $id => $booking) {
             try {
                 // The locked save rechecks permissions, the snapshot, and live availability.
-                $this->moderate($id, $status, $expected[$id]);
+                $bulkDecline = Booking::DECLINED === $status;
+                $token = $this->moderate($id, $status, $expected[$id], declineReason: $declineReason, bulkDecline: $bulkDecline);
                 $completedIds[] = $id;
+                if ($bulkDecline) {
+                    $historyTokens[] = $token;
+                }
             } catch (ForbiddenHttpException|NotFoundHttpException) {
                 $skipped[$id] = $changed;
             } catch (\RuntimeException $exception) {
@@ -189,7 +224,7 @@ class BookingHistory
             $skippedRows[] = ['id' => $id, 'message' => $message];
         }
 
-        return ['completedIds' => $completedIds, 'skipped' => $skippedRows];
+        return ['completedIds' => $completedIds, 'skipped' => $skippedRows, 'historyTokens' => $historyTokens];
     }
 
     protected function booking(int $id): Booking
@@ -205,6 +240,9 @@ class BookingHistory
             'endDate' => Db::prepareDateForDb($booking->endDate),
             'bookingStatus' => $booking->bookingStatus,
             'buffer' => $booking->buffer,
+            'declineReasonLabel' => $booking->declineReasonLabel,
+            'declineReasonMessage' => $booking->declineReasonMessage,
+            'declineReasonIcon' => $booking->declineReasonIcon,
         ];
     }
 

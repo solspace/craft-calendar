@@ -30,12 +30,20 @@ class Booking extends Element
     public string $customerEmail = '';
     public string $notes = '';
     public string $bookingStatus = self::REQUESTED;
+    public ?string $declineReasonLabel = null;
+    public ?string $declineReasonMessage = null;
+    public ?string $declineReasonIcon = null;
+    public ?string $cancellationReasonLabel = null;
+    public ?string $cancellationReasonMessage = null;
+    public ?string $cancellationReasonIcon = null;
     public ?\DateTimeImmutable $statusChangedAt = null;
     public ?int $statusChangedById = null;
     public ?string $statusChangedByName = null;
     public ?string $statusChangeSource = null;
     public int $buffer = 0;
     public bool $restoringSpamRequest = false;
+    public bool $restoringDeclinedRequest = false;
+    public bool $customerManaged = false;
 
     public function __construct($config = [])
     {
@@ -169,11 +177,25 @@ class Booking extends Element
         }
         $restoringSpamRequest = $isNew && self::REQUESTED === $this->bookingStatus && $this->restoringSpamRequest;
         Calendar::getInstance()->bookings->assertSaveAllowed($this);
-        $source = $user ? 'user' : 'system';
+        $source = $user ? 'user' : ($this->customerManaged ? 'customer' : 'system');
         if (!$previous && !$request->getIsConsoleRequest() && !$isStaff) {
             $source = self::CONFIRMED === $this->bookingStatus ? 'automatic' : 'customer';
         }
         $this->applyStatusChangeMetadata($previous ?: null, $user, $source, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+        if (self::DECLINED !== $this->bookingStatus) {
+            $this->declineReasonLabel = $this->declineReasonMessage = $this->declineReasonIcon = null;
+        } elseif (self::DECLINED === ($previous['bookingStatus'] ?? null)) {
+            $this->declineReasonLabel = $previous['declineReasonLabel'];
+            $this->declineReasonMessage = $previous['declineReasonMessage'];
+            $this->declineReasonIcon = $previous['declineReasonIcon'];
+        }
+        if (self::CANCELLED !== $this->bookingStatus) {
+            $this->cancellationReasonLabel = $this->cancellationReasonMessage = $this->cancellationReasonIcon = null;
+        } elseif (self::CANCELLED === ($previous['bookingStatus'] ?? null)) {
+            $this->cancellationReasonLabel = $previous['cancellationReasonLabel'];
+            $this->cancellationReasonMessage = $previous['cancellationReasonMessage'];
+            $this->cancellationReasonIcon = $previous['cancellationReasonIcon'];
+        }
         Db::upsert(self::TABLE, $this->getRecordData());
         parent::afterSave($isNew);
         if (!$restoringSpamRequest) {
@@ -204,6 +226,44 @@ class Booking extends Element
         Calendar::getInstance()->bookings->scheduleNotification($this, $this->getRecordData(), true);
     }
 
+    public static function statusAfterTrash(string $status): string
+    {
+        return match ($status) {
+            self::REQUESTED => self::DECLINED,
+            self::CONFIRMED => self::CANCELLED,
+            default => $status,
+        };
+    }
+
+    public function applyStatusReason(?array $reason): void
+    {
+        if (null === $reason) {
+            return;
+        }
+        $resource = $this->getCalendar()->name;
+        $label = str_replace('{resource}', $resource, $reason['label']);
+        $message = str_replace('{resource}', $resource, $reason['message']);
+        $icon = $reason['icon'] ?: null;
+        if (self::DECLINED === $this->bookingStatus) {
+            $this->declineReasonLabel = $label;
+            $this->declineReasonMessage = $message;
+            $this->declineReasonIcon = $icon;
+        } elseif (self::CANCELLED === $this->bookingStatus) {
+            $this->cancellationReasonLabel = $label;
+            $this->cancellationReasonMessage = $message;
+            $this->cancellationReasonIcon = $icon;
+        }
+    }
+
+    public function applyTrashStatus(?array $reason, ?User $user): void
+    {
+        $this->bookingStatus = self::statusAfterTrash($this->bookingStatus);
+        $this->declineReasonLabel = $this->declineReasonMessage = $this->declineReasonIcon = null;
+        $this->cancellationReasonLabel = $this->cancellationReasonMessage = $this->cancellationReasonIcon = null;
+        $this->applyStatusReason($reason);
+        $this->applyStatusChangeMetadata(null, $user, $user ? 'user' : 'system', new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+    }
+
     public function getRecordData(): array
     {
         return [
@@ -215,6 +275,12 @@ class Booking extends Element
             'customerEmail' => $this->customerEmail,
             'notes' => $this->notes,
             'bookingStatus' => $this->bookingStatus,
+            'declineReasonLabel' => $this->declineReasonLabel,
+            'declineReasonMessage' => $this->declineReasonMessage,
+            'declineReasonIcon' => $this->declineReasonIcon,
+            'cancellationReasonLabel' => $this->cancellationReasonLabel,
+            'cancellationReasonMessage' => $this->cancellationReasonMessage,
+            'cancellationReasonIcon' => $this->cancellationReasonIcon,
             'statusChangedAt' => Db::prepareDateForDb($this->statusChangedAt),
             'statusChangedById' => $this->statusChangedById,
             'statusChangedByName' => $this->statusChangedByName,

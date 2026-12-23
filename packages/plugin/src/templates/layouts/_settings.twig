@@ -2,36 +2,41 @@
 
 {% set selectedSubnavItem = 'settings' %}
 {% set fullPageForm = fullPageForm ?? true %}
+{% set bodyClass = (bodyClass ?? [])|explodeClass|push('calendar-settings') %}
 
 {% set navItems = {
 'general': { title: "General Settings"|t('calendar'), label: 'General'|t('calendar') },
 'spam-protection': { title: "Spam Protection"|t('calendar') },
-'events-heading': { heading: 'Events'|t('calendar') },
-'overview': { title: "Event Views"|t('calendar') },
-'events': { title: "Event Settings"|t('calendar') },
+'overview': { title: "Event Views"|t('calendar'), label: 'Views'|t('calendar') },
+'events': { title: "Event Settings"|t('calendar'), label: 'Settings'|t('app') },
 'guest-access': { title: "Guest Access"|t('calendar') },
-'bookings-heading': { heading: 'Bookings'|t('calendar') },
-'bookings': { title: "Booking Settings"|t('calendar') },
-'booking-defaults': { title: "Booking Defaults"|t('calendar') },
-'tools-heading': { heading: 'Tools'|t('calendar') },
+'bookings': { title: "Booking Settings"|t('calendar'), label: 'Settings'|t('app') },
+'booking-defaults': { title: "Booking Defaults"|t('calendar'), label: 'Defaults'|t('calendar') },
+'booking-fields': { title: "Booking Fields"|t('calendar'), label: 'Fields'|t('app'), adminOnly: true },
+'booking-notifications': { title: "Booking Notifications"|t('calendar'), label: 'Notifications'|t('calendar'), adminOnly: true },
 'solspaceai': { title: "SolspaceAI"|t('calendar') },
 'demo-templates': {title: 'Demo Templates'|t('calendar')},
 'diagnostics': {title: 'Diagnostics'|t('calendar')},
 } %}
 
 {% set enabledFeatures = craft.calendar.enabledCpFeatures ?? ['events', 'bookings'] %}
-{% set featureNav = {
-    'events-heading': 'events',
-    'overview': 'events',
-    'events': 'events',
-    'guest-access': 'events',
-    'bookings-heading': 'bookings',
-    'bookings': 'bookings',
-    'booking-defaults': 'bookings',
+{% set navGroups = {
+    events: {label: 'Events'|t('calendar'), feature: 'events', items: ['overview', 'events', 'guest-access']},
+    bookings: {label: 'Bookings'|t('calendar'), feature: 'bookings', items: ['bookings', 'booking-defaults', 'booking-fields', 'booking-notifications']},
+    tools: {label: 'Tools'|t('calendar'), items: ['solspaceai', 'demo-templates', 'diagnostics']},
 } %}
-{% set selectedItem = craft.app.request.getSegment(3)|default %}
+{% set selectedItem = selectedItem ?? craft.app.request.getSegment(3)|default %}
+{% set crumbs = crumbs ?? [
+    {label: craft.app.plugins.getPlugin('calendar').name, url: cpUrl('calendar')},
+    {label: 'Settings'|t('app'), url: cpUrl('calendar/settings')},
+    {label: title, url: cpUrl('calendar/settings/' ~ selectedItem), current: true},
+] %}
 
 {% set docTitle = navItems[selectedItem].title~' - '~title %}
+
+{% css %}
+    {% include 'calendar/_components/_setting-switch-css' %}
+{% endcss %}
 
 {% block actionButton %}
     <div class="buttons">
@@ -42,17 +47,53 @@
 {% endblock %}
 
 {% block sidebar %}
-    <nav>
-        <ul>
-            {% for id, item in navItems %}
-                {% if (featureNav[id] is not defined or featureNav[id] in enabledFeatures) and (id == 'diagnostics' or craft.app.config.general.allowAdminChanges) %}
-                    {% if item.heading is defined %}
-                        <li class="heading"><span>{{ item.heading }}</span></li>
-                    {% else %}
-                        <li><a href="{{ url('calendar/settings/'~id) }}"{% if id == selectedItem %} class="sel" aria-current="page"{% endif %}>{{ item.label ?? item.title }}</a></li>
+    <nav aria-label="{{ 'Settings'|t('app') }}">
+        <ul class="sources-list">
+            {% if craft.app.config.general.allowAdminChanges %}
+                {% for id in ['general', 'spam-protection'] %}
+                    {{ _self.navLink(id, navItems[id], selectedItem) }}
+                {% endfor %}
+                {% for key, group in navGroups %}
+                    {% if group.feature is not defined or group.feature in enabledFeatures %}
+                        {% set groupId = 'calendar-settings-nav-' ~ key %}
+                        <li class="heading">
+                            <div class="source-item source-item--heading">
+                                <span class="type-heading-small">{{ group.label }}</span>
+                                {% embed '_includes/disclosure-toggle' with {
+                                    persist: true,
+                                    storageKey: 'calendar-settings-nav:' ~ key,
+                                    controls: groupId,
+                                    attributes: {class: 'source-item__toggle'},
+                                } %}
+                                    {% block content %}
+                                        <span class="cp-icon puny" aria-hidden="true">{{ iconSvg('angle-down') }}</span>
+                                        <span class="visually-hidden">{{ 'Toggle {heading} settings'|t('calendar', {heading: group.label}) }}</span>
+                                    {% endblock %}
+                                {% endembed %}
+                            </div>
+                            <ul id="{{ groupId }}" class="sources-list">
+                                {% for id in group.items %}
+                                    {% if not (navItems[id].adminOnly ?? false) or currentUser.admin %}
+                                        {{ _self.navLink(id, navItems[id], selectedItem) }}
+                                    {% endif %}
+                                {% endfor %}
+                            </ul>
+                        </li>
                     {% endif %}
-                {% endif %}
-            {% endfor %}
+                {% endfor %}
+            {% else %}
+                {{ _self.navLink('diagnostics', navItems.diagnostics, selectedItem) }}
+            {% endif %}
         </ul>
     </nav>
 {% endblock %}
+
+{% macro navLink(id, item, selectedItem) %}
+    <li>
+        <div class="source-item source-item--link">
+            <a href="{{ url('calendar/settings/' ~ id) }}" data-source-item{% if id == selectedItem %} class="sel" aria-current="page"{% endif %}>
+                <span class="label">{{ item.label ?? item.title }}</span>
+            </a>
+        </div>
+    </li>
+{% endmacro %}

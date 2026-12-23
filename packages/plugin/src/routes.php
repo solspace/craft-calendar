@@ -5,8 +5,6 @@ return [
     'calendar/bookings/requests' => 'calendar/bookings/requests',
     'calendar/bookings/spam' => 'calendar/bookings/spam',
     'calendar/bookings/schedule' => 'calendar/bookings/schedule',
-    'calendar/bookings/fields' => 'calendar/bookings/fields',
-    'calendar/bookings/notifications' => 'calendar/bookings/notifications',
     'calendar/bookings/new' => 'calendar/bookings/edit',
     'calendar/bookings/<bookingId:\d+>' => 'calendar/bookings/edit',
     // Overview
@@ -60,6 +58,8 @@ return [
     'calendar/settings/events' => 'calendar/settings/events',
     'calendar/settings/bookings' => 'calendar/settings/bookings',
     'calendar/settings/booking-defaults' => 'calendar/settings/booking-defaults',
+    'calendar/settings/booking-fields' => 'calendar/bookings/fields',
+    'calendar/settings/booking-notifications' => 'calendar/bookings/notifications',
     'calendar/settings/guest-access' => 'calendar/settings/guest-access',
     'calendar/settings/spam-protection' => 'calendar/settings/spam-protection',
     'calendar/settings/ics' => 'calendar/settings/ics',
