@@ -1900,4 +1900,9 @@ return [
     'Current booking' => 'Huidige boeking',
     'Choose a time that hasn’t already started.' => 'Kies een tijd die nog niet is begonnen.',
     'Past dates aren’t available for new booking times.' => 'Datums in het verleden zijn niet beschikbaar voor nieuwe boekingstijden.',
+    'Choose an event range of at most 400 days.' => 'Kies een periode van maximaal 400 dagen voor de evenementen.',
+    'Too many events for this range. Choose a shorter range or fewer calendars.' => 'Er zijn te veel evenementen in deze periode. Kies een kortere periode of selecteer minder kalenders.',
+    'Enter a valid event feed date.' => 'Voer een geldige datum in voor de evenementenfeed.',
+    'Guest events can have up to 100 occurrences and must have an end.' => 'Evenementen die door gasten worden ingediend, mogen maximaal 100 keer plaatsvinden en moeten een einde hebben.',
+    'Availability was checked for the first 1,000 requests in this order. Narrow your search or select fewer rooms to check more.' => 'De beschikbaarheid is gecontroleerd voor de eerste 1.000 aanvragen in deze volgorde. Verfijn je zoekopdracht of selecteer minder ruimtes om meer aanvragen te controleren.',
 ];

@@ -1873,4 +1873,9 @@ return [
     'Current booking' => 'Pašreizējā rezervācija',
     'Choose a time that hasn’t already started.' => 'Izvēlieties laiku, kas vēl nav sācies.',
     'Past dates aren’t available for new booking times.' => 'Iepriekšējos datumos nevar izvēlēties jaunus rezervācijas laikus.',
+    'Choose an event range of at most 400 days.' => 'Izvēlieties pasākumu periodu, kas nepārsniedz 400 dienas.',
+    'Too many events for this range. Choose a shorter range or fewer calendars.' => 'Šajā periodā ir pārāk daudz pasākumu. Izvēlieties īsāku periodu vai mazāk kalendāru.',
+    'Enter a valid event feed date.' => 'Ievadiet derīgu pasākumu plūsmas datumu.',
+    'Guest events can have up to 100 occurrences and must have an end.' => 'Viesu iesniegtajiem pasākumiem var būt ne vairāk kā 100 norises reizes, un tiem jānorāda beigas.',
+    'Availability was checked for the first 1,000 requests in this order. Narrow your search or select fewer rooms to check more.' => 'Pieejamība tika pārbaudīta pirmajiem 1000 pieprasījumiem šajā secībā. Sašauriniet meklēšanu vai atlasiet mazāk telpu, lai pārbaudītu vēl citus pieprasījumus.',
 ];

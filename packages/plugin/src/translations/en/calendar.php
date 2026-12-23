@@ -1902,4 +1902,9 @@ return [
     'Current booking' => 'Current booking',
     'Choose a time that hasn’t already started.' => 'Choose a time that hasn’t already started.',
     'Past dates aren’t available for new booking times.' => 'Past dates aren’t available for new booking times.',
+    'Choose an event range of at most 400 days.' => 'Choose an event range of at most 400 days.',
+    'Too many events for this range. Choose a shorter range or fewer calendars.' => 'Too many events for this range. Choose a shorter range or fewer calendars.',
+    'Enter a valid event feed date.' => 'Enter a valid event feed date.',
+    'Guest events can have up to 100 occurrences and must have an end.' => 'Guest events can have up to 100 occurrences and must have an end.',
+    'Availability was checked for the first 1,000 requests in this order. Narrow your search or select fewer rooms to check more.' => 'Availability was checked for the first 1,000 requests in this order. Narrow your search or select fewer rooms to check more.',
 ];

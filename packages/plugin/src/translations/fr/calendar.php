@@ -1900,4 +1900,9 @@ return [
     'Current booking' => 'Réservation actuelle',
     'Choose a time that hasn’t already started.' => 'Choisissez un créneau qui n’a pas encore commencé.',
     'Past dates aren’t available for new booking times.' => 'Les dates passées ne sont pas disponibles pour de nouveaux créneaux.',
+    'Choose an event range of at most 400 days.' => 'Choisissez une période de 400 jours maximum pour les événements.',
+    'Too many events for this range. Choose a shorter range or fewer calendars.' => 'La période contient trop d’événements. Choisissez une période plus courte ou sélectionnez moins de calendriers.',
+    'Enter a valid event feed date.' => 'Saisissez une date valide pour le flux d’événements.',
+    'Guest events can have up to 100 occurrences and must have an end.' => 'Les événements soumis par des invités peuvent comporter jusqu’à 100 occurrences et doivent avoir une fin.',
+    'Availability was checked for the first 1,000 requests in this order. Narrow your search or select fewer rooms to check more.' => 'La disponibilité a été vérifiée pour les 1 000 premières demandes dans cet ordre. Affinez votre recherche ou sélectionnez moins de salles pour vérifier d’autres demandes.',
 ];
