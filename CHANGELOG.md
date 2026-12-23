@@ -3,7 +3,7 @@
 ## 6.0.0 - Unreleased
 
 > [!IMPORTANT]
-> **Upgrading from Calendar 5?** Calendar 6 requires Craft 5.12.3 or later and PHP 8.2 or later. Before you upgrade, back up your database, Composer files, and Project Config. The upgrade migrates event schedules, field layouts, and permissions.
+> **Upgrading from Calendar 5?** Calendar 6 requires Craft 5.12.7 or later, PHP 8.2 or later, and Carbon 3.15.2 or later within the 3.x series. Before you upgrade, back up your database, Composer files, and Project Config. The upgrade migrates event schedules, field layouts, and permissions.
 >
 > If you use GraphQL, switch from `events(loadOccurrences: …)` to `occurrences` for individual dates, use `eventSeries` for split series, and remove `icsHash` from your queries.
 >
