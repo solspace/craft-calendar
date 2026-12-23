@@ -6,6 +6,7 @@ use craft\models\Site;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceList;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceProvider;
+use Solspace\Calendar\Bundles\Occurrences\OccurrenceReadBudget;
 use Solspace\Calendar\Controllers\ApiController;
 use Solspace\Calendar\Elements\Db\OccurrenceQuery;
 use Solspace\Calendar\Elements\Event;
@@ -14,6 +15,7 @@ use Solspace\Calendar\Models\CalendarSiteSettingsModel;
 use Solspace\Calendar\Models\SettingsModel;
 use Solspace\Calendar\Services\CalendarsService;
 use Solspace\Calendar\Services\SettingsService;
+use yii\web\BadRequestHttpException;
 use yii\web\Response;
 
 /**
@@ -23,6 +25,51 @@ use yii\web\Response;
  */
 class ApiControllerTest extends TestCase
 {
+    public function testOversizedFeedRangeIsRejectedBeforePreparingAQuery(): void
+    {
+        $previousApp = \Craft::$app;
+        \Craft::$app = new class {
+            public string $language = 'en-US';
+            public object $request;
+
+            public function __construct()
+            {
+                $this->request = new class {
+                    public function getIsCpRequest(): bool
+                    {
+                        return true;
+                    }
+
+                    public function getQueryParam(string $name): string
+                    {
+                        return 'start' === $name ? '2026-01-01' : '2028-01-01';
+                    }
+                };
+            }
+
+            public function getI18n(): object
+            {
+                return new class {
+                    public function translate(string $category, string $message): string
+                    {
+                        return $message;
+                    }
+                };
+            }
+        };
+
+        try {
+            $controller = (new \ReflectionClass(ApiController::class))->newInstanceWithoutConstructor();
+            $provider = $this->createMock(OccurrenceProvider::class);
+            $provider->expects(self::never())->method('createQuery');
+            (new \ReflectionProperty(ApiController::class, 'occurrenceProvider'))->setValue($controller, $provider);
+            $this->expectException(BadRequestHttpException::class);
+            $controller->actionEvents();
+        } finally {
+            \Craft::$app = $previousApp;
+        }
+    }
+
     public function testIcsTokensAreSpecificToTheirSiteAndCurrentSharingSecret(): void
     {
         $previousApp = \Craft::$app;
@@ -117,6 +164,9 @@ class ApiControllerTest extends TestCase
                 $calendars = $this->createMock(CalendarsService::class);
                 $calendars->expects(self::once())->method('getAllAllowedCalendarTitles')->with($cpRequest ? 2 : 1, true)->willReturn([1 => 'Calendar']);
                 $query = $this->getMockBuilder(OccurrenceQuery::class)->disableOriginalConstructor()->getMock();
+                $query->expects($expectedCalendars ? self::once() : self::never())
+                    ->method('limit')->with(OccurrenceReadBudget::MAX_RESULTS + 1)->willReturnSelf()
+                ;
                 $provider = $this->createMock(OccurrenceProvider::class);
                 $provider->expects($expectedCalendars ? self::once() : self::never())->method('createQuery')->willReturnCallback(
                     static function (array $criteria) use ($expectedCancelled, $expectedCalendars, $cpRequest, $query): OccurrenceQuery {
@@ -141,6 +191,9 @@ class ApiControllerTest extends TestCase
                 $controller->expects(self::once())->method('asJson')->with([])->willReturn($this->createMock(Response::class));
                 (new \ReflectionProperty(ApiController::class, 'occurrenceProvider'))->setValue($controller, $provider);
                 $controller->actionEvents();
+                if ($expectedCalendars) {
+                    self::assertInstanceOf(OccurrenceReadBudget::class, $query->readBudget);
+                }
             }
         } finally {
             \Craft::$app = $previousApp;

@@ -9,6 +9,7 @@ use craft\elements\db\ElementQueryInterface;
 use craft\helpers\Db;
 use craft\models\Site;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceMaterializer;
+use Solspace\Calendar\Bundles\Occurrences\OccurrenceReadBudget;
 use Solspace\Calendar\Bundles\Occurrences\RecurrenceId;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
@@ -62,6 +63,7 @@ class OccurrenceQuery extends ActiveQuery
     public array|int|string|null $site = null;
     public array|int|string|null $siteId = null;
     public ?EventQuery $eventQuery = null;
+    public ?OccurrenceReadBudget $readBudget = null;
 
     public mixed $startsBefore = null;
     public mixed $startsBeforeOrAt = null;
@@ -555,11 +557,12 @@ class OccurrenceQuery extends ActiveQuery
         $materializer = new OccurrenceMaterializer();
 
         foreach ($this->getOccurrenceWindowCandidateIds($rangeEnd) as $eventIds) {
+            $this->readBudget?->reserveWindows(\count($eventIds));
             $eventQuery = clone $this->getEventQuery();
             $events = $eventQuery->id($eventIds)->all();
 
             foreach ($events as $event) {
-                $materializer->extend($event, $rangeEnd);
+                $materializer->extend($event, $rangeEnd, $this->readBudget);
             }
         }
     }
@@ -596,7 +599,10 @@ class OccurrenceQuery extends ActiveQuery
             $query->andWhere(Db::parseParam('[[events]].[[calendarId]]', $calendarIds));
         }
 
-        foreach ($query->batch(100) as $rows) {
+        if ($this->readBudget) {
+            $query->limit($this->readBudget->candidateLimit());
+        }
+        foreach ($query->batch($this->readBudget ? 4 : 100) as $rows) {
             $eventIds = array_map('intval', array_column($rows, 'id'));
             if ($eventIds) {
                 yield $eventIds;

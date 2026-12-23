@@ -11,7 +11,9 @@ use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Library\Helpers\DateHelper;
 use Solspace\Calendar\Library\Helpers\PermissionHelper;
+use Solspace\Calendar\Library\RRule\RecurrenceBudget;
 use Solspace\Calendar\Library\RRule\RecurringEventMutationHelper;
+use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
 use Solspace\Calendar\Library\SpamProtection\Captcha;
 use Solspace\Calendar\Services\OccurrencesService;
 use Solspace\Calendar\Services\SeriesService;
@@ -21,6 +23,7 @@ use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use yii\web\TooManyRequestsHttpException;
 
 class EventsApiController extends BaseController
 {
@@ -29,6 +32,7 @@ class EventsApiController extends BaseController
     private const SCOPE_OCCURRENCE = 'occurrence';
     private const SCOPE_FOLLOWING = 'following';
     private const SCOPE_SERIES = 'series';
+    private const MAX_GUEST_OCCURRENCES = 100;
 
     protected array|bool|int $allowAnonymous = ['save'];
 
@@ -114,6 +118,19 @@ class EventsApiController extends BaseController
             $event->setScenario(Element::SCENARIO_LIVE);
         }
 
+        $guestSubmission = !$eventId && \Craft::$app->getUser()->getIsGuest();
+        if ($guestSubmission) {
+            if (!(new BookingRateLimit())->consumeEventSubmission((string) $request->getUserIP())) {
+                \Craft::$app->getResponse()->getHeaders()->set('Retry-After', (string) (3600 - time() % 3600));
+
+                throw new TooManyRequestsHttpException(Calendar::t('Please try again later.'));
+            }
+            $rrule = $request->getBodyParam('rrule');
+            if (null !== $rrule && (!\is_string($rrule) || \strlen($rrule) > 8192)) {
+                throw new BadRequestHttpException(Calendar::t('Recurrence rule is invalid.'));
+            }
+        }
+
         $event->title = (string) $request->getBodyParam('title', $event->title);
         $slug = $request->getBodyParam('slug');
         if (null !== $slug && '' !== $slug) {
@@ -123,8 +140,21 @@ class EventsApiController extends BaseController
         $event->setFieldValuesFromRequest('fields');
 
         $this->validateSubmissionCaptcha($event, !$eventId);
+        if ($guestSubmission && !$event->hasErrors()) {
+            try {
+                $rule = $event->getRRuleObject();
+                if ($rule) {
+                    if ($rule->isInfinite()) {
+                        throw new \InvalidArgumentException();
+                    }
+                    RecurrenceBudget::check($rule, maxOccurrences: self::MAX_GUEST_OCCURRENCES);
+                }
+            } catch (\Throwable) {
+                $event->addError('rrule', Calendar::t('Guest events can have up to 100 occurrences and must have an end.'));
+            }
+        }
 
-        if ($event->hasErrors('captchaToken') || !$this->getEventsService()->saveEvent($event)) {
+        if ($event->hasErrors('captchaToken') || ($guestSubmission && $event->hasErrors('rrule')) || !$this->getEventsService()->saveEvent($event)) {
             $message = implode(' ', $event->getErrorSummary(true)) ?: Calendar::t('Could not save event');
 
             if ($request->getAcceptsJson()) {

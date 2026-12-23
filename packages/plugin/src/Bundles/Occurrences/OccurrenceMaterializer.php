@@ -61,12 +61,12 @@ class OccurrenceMaterializer
     /**
      * Generates an infinite schedule further ahead, up to the limit.
      */
-    public function extend(CalendarEvent $element, Carbon $generatedThrough): void
+    public function extend(CalendarEvent $element, Carbon $generatedThrough, ?OccurrenceReadBudget $budget = null): void
     {
         $eventId = (int) $element->id;
         $generatedThrough = min($generatedThrough, $this->getMaxGeneratedThrough());
 
-        if (!$this->acquireLock($eventId)) {
+        if (!$this->acquireLock($eventId, $budget ? 0 : self::LOCK_TIMEOUT)) {
             return;
         }
 
@@ -80,6 +80,10 @@ class OccurrenceMaterializer
 
             $currentWindow = $this->getGeneratedThrough($eventId);
             if (!$currentWindow) {
+                if ($budget) {
+                    // A concurrent save removed this window. Leave regeneration to the writer.
+                    return;
+                }
                 $this->regenerate($element, $generatedThrough);
 
                 return;
@@ -89,7 +93,11 @@ class OccurrenceMaterializer
                 return;
             }
 
-            RecurrenceBudget::check($rrule, $generatedThrough);
+            if ($budget) {
+                $budget->chargeSchedule($rrule, $generatedThrough);
+            } else {
+                RecurrenceBudget::check($rrule, $generatedThrough);
+            }
 
             // So that a request cut short doesn't leave rows past the window behind
             $transaction = \Craft::$app->getDb()->beginTransaction();
@@ -108,7 +116,10 @@ class OccurrenceMaterializer
 
                 throw $exception;
             }
-        } catch (RecurrenceLimitException) {
+        } catch (RecurrenceLimitException $exception) {
+            if ($budget) {
+                throw $exception;
+            }
             // A legacy schedule can still be read from its previously generated rows.
             \Craft::warning('Calendar could not extend an event because its recurrence exceeds the work limit.', __METHOD__);
         } finally {
@@ -120,9 +131,9 @@ class OccurrenceMaterializer
      * Saving an event regenerates its rows and extending its window adds to them, so both hold this lock.
      * Craft keeps it until the current transaction ends, so the changes are committed by the time it's free.
      */
-    public function acquireLock(int $eventId): bool
+    public function acquireLock(int $eventId, int $timeout = self::LOCK_TIMEOUT): bool
     {
-        return \Craft::$app->getMutex()->acquire(self::lockName($eventId), self::LOCK_TIMEOUT);
+        return \Craft::$app->getMutex()->acquire(self::lockName($eventId), $timeout);
     }
 
     public function releaseLock(int $eventId): void

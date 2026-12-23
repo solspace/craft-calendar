@@ -5,6 +5,7 @@ namespace Solspace\Calendar\Services;
 use Carbon\Carbon;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceMaterializer;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceProvider;
+use Solspace\Calendar\Bundles\Occurrences\OccurrenceReadBudget;
 use Solspace\Calendar\Bundles\Occurrences\OverlapDetector;
 use Solspace\Calendar\Bundles\Occurrences\RecurrenceId;
 use Solspace\Calendar\Calendar;
@@ -24,7 +25,7 @@ class OverlapService
     ) {}
 
     /** Search independently of the feed's text filter so hidden search matches still warn. */
-    public function forFeed(array $occurrences, int $siteId): array
+    public function forFeed(array $occurrences, int $siteId, ?OccurrenceReadBudget $budget = null): array
     {
         $targets = [];
         foreach ($occurrences as $occurrence) {
@@ -33,7 +34,7 @@ class OverlapService
             }
         }
 
-        return $this->check($targets, $siteId);
+        return $this->detector->detect($targets, $this->candidates($targets, $siteId, budget: $budget));
     }
 
     /** Check a single occurrence's effective times, including unsaved changes in its slideout. */
@@ -115,7 +116,7 @@ class OverlapService
     }
 
     /** @param array[] $targets */
-    private function candidates(array $targets, int $siteId, int $excludeEventId = 0): array
+    private function candidates(array $targets, int $siteId, int $excludeEventId = 0, ?OccurrenceReadBudget $budget = null): array
     {
         if (!$targets) {
             return [];
@@ -130,8 +131,15 @@ class OverlapService
         if ($excludeEventId) {
             $query->event(['not', $excludeEventId]);
         }
+        if ($budget) {
+            $query->readBudget = $budget;
+            $query->limit(OccurrenceReadBudget::MAX_RESULTS + 1);
+        }
 
-        return array_map($this->interval(...), $query->all());
+        $occurrences = $query->all();
+        $budget?->checkResultCount(\count($occurrences));
+
+        return array_map($this->interval(...), $occurrences);
     }
 
     private function interval(OccurrenceModel $occurrence): array

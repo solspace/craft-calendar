@@ -1,6 +1,9 @@
 {% import '_includes/forms' as forms %}
 {% set resourceLabels = craft.calendar.bookingResourceLabels %}
 {% set nowTimestamp = 'now'|date('U') %}
+{% if availabilityScanLimited ?? false %}
+    <p class="notice" role="status">{{ 'Availability was checked for the first 1,000 requests in this order. Narrow your search or select fewer rooms to check more.'|t('calendar') }}</p>
+{% endif %}
 <div class="request-pane calendar-index-pane"><div class="request-table-scroll"><table class="data fullwidth big request-table">
 <thead><tr>
 <th scope="col" class="checkbox-cell">{{ forms.checkbox({id: 'request-select-all', disabled: bookings is empty, inputAttributes: {data: {'request-select-all': true}, aria: {label: 'Select all requests on this page'|t('calendar')}}}) }}</th>

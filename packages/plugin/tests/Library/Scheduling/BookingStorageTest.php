@@ -20,6 +20,7 @@ use Solspace\Calendar\Library\Scheduling\BookingData;
 use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
 use Solspace\Calendar\Library\Scheduling\BookingRetention;
+use Solspace\Calendar\Library\Scheduling\RequestQueue;
 use Solspace\Calendar\Models\CalendarModel;
 use Solspace\Calendar\Models\SchedulingSettings;
 use Solspace\Calendar\Models\SettingsModel;
@@ -830,6 +831,41 @@ class BookingStorageTest extends TestCase
         self::assertTrue($limit->consume('192.0.2.1', $now + 3600));
         $limit->prune($now + 3600);
         self::assertSame(1, (int) $this->db->createCommand('SELECT COUNT(*) FROM calendar_booking_rate_limits')->queryScalar());
+    }
+
+    public function testGuestEventQuotasAreIndependentOfBookingRequests(): void
+    {
+        $limit = new BookingRateLimit();
+        $now = 1791792000;
+        for ($origin = 1; $origin <= 10; ++$origin) {
+            for ($i = 0; $i < 10; ++$i) {
+                self::assertTrue($limit->consumeEventSubmission('192.0.2.'.$origin, $now));
+            }
+            self::assertFalse($limit->consumeEventSubmission('192.0.2.'.$origin, $now));
+        }
+        self::assertFalse($limit->consumeEventSubmission('192.0.2.11', $now));
+        self::assertTrue($limit->consume('192.0.2.1', $now));
+        self::assertTrue($limit->consumeEventSubmission('192.0.2.11', $now + 3600));
+    }
+
+    public function testAvailabilityFilteringBoundsTheQueueItEvaluates(): void
+    {
+        $timestamp = '2027-01-01 12:00:00';
+        $ids = range(3, 1007);
+        $this->db->createCommand()->batchInsert('elements', ['id'], array_map(static fn (int $id) => [$id], $ids))->execute();
+        $this->db->createCommand()->batchInsert(
+            'calendar_bookings',
+            ['id', 'calendarId', 'bookingStatus', 'startDate', 'endDate'],
+            array_map(static fn (int $id) => [$id, 1, Booking::REQUESTED, $timestamp, $timestamp], $ids)
+        )->execute();
+        $bookings = $this->createMock(BookingsService::class);
+        $bookings->expects(self::once())->method('unavailableRequestIds')->with(self::countOf(1000))->willReturn([]);
+        $calendar = Calendar::getInstance()->calendars->getCalendarById(1);
+        $page = (new RequestQueue($bookings))->page([1 => $calendar], [1], '', 'date-asc', 'available', 1);
+
+        self::assertTrue($page['availabilityScanLimited']);
+        self::assertSame(1000, $page['total']);
+        self::assertCount(50, $page['ids']);
     }
 
     public function testConcurrentConfirmationsOnlyReserveTheSlotOnce(): void

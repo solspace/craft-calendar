@@ -4,17 +4,21 @@ namespace Solspace\Calendar\Controllers;
 
 use Carbon\Carbon;
 use craft\base\Element;
+use craft\helpers\Json;
 use craft\helpers\UrlHelper;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceProvider;
+use Solspace\Calendar\Bundles\Occurrences\OccurrenceReadBudget;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Library\Export\ExportCalendarToIcs;
 use Solspace\Calendar\Library\Helpers\DateHelper;
+use Solspace\Calendar\Library\RRule\RecurrenceLimitException;
 use Solspace\Calendar\Services\OverlapService;
 use Solspace\Calendar\Transformers\FullCalTransformer;
 use yii\web\BadRequestHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use yii\web\UnprocessableEntityHttpException;
 
 class ApiController extends BaseController
 {
@@ -22,6 +26,8 @@ class ApiController extends BaseController
      * Filters a feed request can add to its own range, calendars and site.
      */
     private const FEED_CRITERIA = ['cancelled', 'search', 'relatedTo'];
+    private const FEED_MAX_DAYS = 400;
+    private const FEED_MAX_BYTES = 4 * 1024 * 1024;
 
     protected array|bool|int $allowAnonymous = ['ics'];
 
@@ -62,14 +68,10 @@ class ApiController extends BaseController
             $this->requireLogin();
         }
 
-        $rangeStart = $request->getQueryParam('start');
-        if ($rangeStart) {
-            $rangeStart = new Carbon($rangeStart, DateHelper::UTC);
-        }
-
-        $rangeEnd = $request->getQueryParam('end');
-        if ($rangeEnd) {
-            $rangeEnd = new Carbon($rangeEnd, DateHelper::UTC);
+        $rangeStart = $this->feedDate($request->getQueryParam('start')) ?? Carbon::today(DateHelper::UTC)->startOfMonth();
+        $rangeEnd = $this->feedDate($request->getQueryParam('end')) ?? $rangeStart->copy()->addMonthNoOverflow();
+        if ($rangeEnd <= $rangeStart || $rangeEnd > $rangeStart->copy()->addDays(self::FEED_MAX_DAYS)) {
+            throw new BadRequestHttpException(Calendar::t('Choose an event range of at most 400 days.'));
         }
 
         $calendars = $request->getParam('calendars');
@@ -115,18 +117,33 @@ class ApiController extends BaseController
             return $this->asJson([]);
         }
 
-        $query = $this->occurrenceProvider->createQuery($criteria);
-        $occurrences = $this->occurrenceProvider->getOccurrences($query);
+        $budget = new OccurrenceReadBudget();
 
-        $transformer = new FullCalTransformer();
+        try {
+            $query = $this->occurrenceProvider->createQuery($criteria);
+            $query->readBudget = $budget;
+            $query->limit(OccurrenceReadBudget::MAX_RESULTS + 1);
+            $occurrences = $this->occurrenceProvider->getOccurrences($query)->getOccurrences();
+            $budget->checkResultCount(\count($occurrences));
 
-        $data = $transformer->fromList($occurrences);
-        if ($isCp && $this->getSettingsService()->showOverlapWarnings()) {
-            $conflicts = (new OverlapService())->forFeed($occurrences->getOccurrences(), $siteId);
-            foreach ($data as &$item) {
-                $item['overlaps'] = $conflicts[$item['id']] ?? ['count' => 0, 'events' => []];
+            $showOverlaps = $isCp && $this->getSettingsService()->showOverlapWarnings();
+            $conflicts = $showOverlaps ? (new OverlapService())->forFeed($occurrences, $siteId, $budget) : [];
+            $transformer = new FullCalTransformer();
+            $bytes = 2;
+            $data = [];
+            foreach ($occurrences as $occurrence) {
+                $item = $transformer->fromModel($occurrence);
+                if ($showOverlaps) {
+                    $item['overlaps'] = $conflicts[$item['id']] ?? ['count' => 0, 'events' => []];
+                }
+                $bytes += \strlen(Json::encode($item)) + 1;
+                if ($bytes > self::FEED_MAX_BYTES) {
+                    throw new RecurrenceLimitException();
+                }
+                $data[] = $item;
             }
-            unset($item);
+        } catch (RecurrenceLimitException) {
+            throw new UnprocessableEntityHttpException(Calendar::t('Too many events for this range. Choose a shorter range or fewer calendars.'));
         }
 
         return $this->asJson($data);
@@ -177,6 +194,26 @@ class ApiController extends BaseController
             $calendar->handle.'.ics',
             ['mimeType' => ExportCalendarToIcs::MIME_TYPE],
         );
+    }
+
+    private function feedDate(mixed $value): ?Carbon
+    {
+        if (null === $value || '' === $value) {
+            return null;
+        }
+        if (\is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2}))?$/D', $value)) {
+            try {
+                $date = new Carbon($value, DateHelper::UTC);
+                $errors = \DateTimeImmutable::getLastErrors();
+                if (!$errors || (!$errors['warning_count'] && !$errors['error_count'])) {
+                    return $date;
+                }
+            } catch (\Exception) {
+                // Return a consistent response for invalid dates.
+            }
+        }
+
+        throw new BadRequestHttpException(Calendar::t('Enter a valid event feed date.'));
     }
 
     private function createEvent(bool $asDraft = false): Response

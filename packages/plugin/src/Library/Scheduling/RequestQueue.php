@@ -22,6 +22,7 @@ class RequestQueue
         'calendar-asc' => ['c.name', \SORT_ASC],
         'calendar-desc' => ['c.name', \SORT_DESC],
     ];
+    private const AVAILABILITY_SCAN_LIMIT = 1000;
 
     public function __construct(private BookingsService $bookings) {}
 
@@ -30,7 +31,7 @@ class RequestQueue
         return (int) $this->query($calendarIds)->count();
     }
 
-    /** @return array{ids: array, total: int, page: int, unavailableRequestIds: array} */
+    /** @return array{ids: array, total: int, page: int, unavailableRequestIds: array, availabilityScanLimited?: bool} */
     public function page(array $calendars, array $calendarIds, string $search, string $sort, string $availability, int $page): array
     {
         $query = $this->query($calendarIds);
@@ -41,10 +42,13 @@ class RequestQueue
         $query->orderBy([$column => $direction, 'b.id' => $direction]);
         $query->select(['b.id', 'b.calendarId', 'b.startDate', 'b.endDate', 'b.bookingStatus']);
         $unavailable = [];
+        $limited = false;
         if ('all' !== $availability) {
-            // Availability is derived from calendar rules, not a stored flag. Scan only
-            // scheduling columns, sharing reservation reads across calendar/month groups.
-            $records = $query->all();
+            $records = $query->limit(self::AVAILABILITY_SCAN_LIMIT + 1)->all();
+            $limited = \count($records) > self::AVAILABILITY_SCAN_LIMIT;
+            if ($limited) {
+                array_pop($records);
+            }
             $unavailable = $this->warnings($records, $calendars, true);
             $records = array_values(array_filter($records, static fn ($row) => ('unavailable' === $availability) === isset($unavailable[$row['id']])));
             $total = \count($records);
@@ -58,7 +62,8 @@ class RequestQueue
         }
         $ids = array_map('intval', array_column($records, 'id'));
 
-        return ['ids' => $ids, 'total' => $total, 'page' => $page, 'unavailableRequestIds' => array_intersect_key($unavailable, array_flip($ids))];
+        return ['ids' => $ids, 'total' => $total, 'page' => $page, 'unavailableRequestIds' => array_intersect_key($unavailable, array_flip($ids))]
+            + ($limited ? ['availabilityScanLimited' => true] : []);
     }
 
     private function query(array $calendarIds): Query

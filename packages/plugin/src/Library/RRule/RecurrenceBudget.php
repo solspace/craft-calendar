@@ -17,7 +17,7 @@ final class RecurrenceBudget
     private const MAX_SELECTOR_VALUES = 750;
 
     /** Count work before exception dates or overlapping rules can hide it. */
-    public static function check(RRuleInterface $recurrence, ?\DateTimeInterface $windowEnd = null): void
+    public static function check(RRuleInterface $recurrence, ?\DateTimeInterface $windowEnd = null, int $maxOccurrences = self::MAX_OCCURRENCES): int
     {
         $windowEnd ??= new \DateTimeImmutable(self::MAX_WINDOW, new \DateTimeZone('UTC'));
         $rules = $recurrence->getRRules();
@@ -32,7 +32,7 @@ final class RecurrenceBudget
             $rules = array_merge($rules, $exclusions);
             $count = \count($recurrence->getDates()) + \count($recurrence->getExDates());
         }
-        if (\count($rules) > self::MAX_RULES || $count > self::MAX_OCCURRENCES) {
+        if (\count($rules) > self::MAX_RULES || $count > $maxOccurrences) {
             throw new RecurrenceLimitException(self::ERROR);
         }
 
@@ -55,7 +55,7 @@ final class RecurrenceBudget
             }
             $subDaily = !\in_array($parts['FREQ'], ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], true);
             if ($timesPerDay > self::MAX_TIMES_PER_DAY || $parts['INTERVAL'] > self::MAX_INTERVAL
-                || ($parts['COUNT'] ?? 0) > self::MAX_OCCURRENCES
+                || ($parts['COUNT'] ?? 0) > $maxOccurrences
                 || ($subDaily && (!isset($parts['COUNT']) || $hasSelectors))
             ) {
                 throw new RecurrenceLimitException(self::ERROR);
@@ -72,10 +72,12 @@ final class RecurrenceBudget
                 if ($rule->isInfinite() && $date > $windowEnd) {
                     break;
                 }
-                if ($date > $lastSupportedDate || ++$count > self::MAX_OCCURRENCES) {
+                if ($date > $lastSupportedDate || ++$count > $maxOccurrences) {
                     throw new RecurrenceLimitException(self::ERROR);
                 }
             }
         }
+
+        return $count;
     }
 }
