@@ -341,6 +341,21 @@ class SettingsController extends BaseController
 
         $this->requirePostRequest();
         $postData = \Craft::$app->request->post('settings', []);
+        if (!\is_array($postData)) {
+            throw new BadRequestHttpException();
+        }
+        $postData = array_intersect_key($postData, array_flip([
+            'allDay', 'authoredEventEditOnly', 'bookingCaptchaErrorMessage', 'bookingDefaults',
+            'bookingCancellationReasons', 'bookingCancellationReasonsEnabled', 'bookingDeclineReasons',
+            'bookingDeclineReasonsEnabled', 'bookingNavBadge', 'bookingPageLabel', 'bookingResourceLabelPlural',
+            'bookingResourceLabelSingular', 'bookingRetentionDays', 'captchaProtectBookings', 'captchaProtectEvents',
+            'captchaProvider', 'captchaQuarantineBookings', 'captchaSecretKey', 'captchaSiteKey', 'controlPanelIcon',
+            'cpFeatures', 'defaultBookingScheduleLayout', 'defaultBookingView', 'defaultCalendarView', 'defaultView',
+            'enabledCalendarViews', 'eventDuration', 'firstDayOfWeek', 'guestAccess', 'isDragAndDropEnabled',
+            'overlapThreshold', 'pluginName', 'quickCreateEnabled', 'recaptchaAllowedHostnames', 'recaptchaApiKey',
+            'recaptchaMinimumScore', 'recaptchaProjectId', 'recaptchaVerificationMode', 'showCancelledEvents',
+            'showDisabledEvents', 'showOverlapWarnings', 'timeFormat', 'timeInterval',
+        ]));
 
         if (isset($_POST['allowGuestAccess']) && !$_POST['allowGuestAccess']) {
             $postData['guestAccess'] = null;

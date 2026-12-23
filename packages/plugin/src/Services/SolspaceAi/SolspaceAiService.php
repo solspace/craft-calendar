@@ -31,9 +31,7 @@ class SolspaceAiService extends Component
 
     public function getApiBaseUrl(): string
     {
-        $base = trim((string) ($this->getSettings()->solspaceAiApiBaseUrl ?: self::DEFAULT_API_BASE_URL));
-
-        return rtrim($base, '/');
+        return self::DEFAULT_API_BASE_URL;
     }
 
     /**
@@ -79,7 +77,7 @@ class SolspaceAiService extends Component
         $url = $this->getApiBaseUrl().'/'.self::PLUGIN_HANDLE.'/enable-ai';
 
         try {
-            $client = new Client(['timeout' => 20]);
+            $client = new Client(['timeout' => 20, 'allow_redirects' => false]);
             $response = $client->post($url, [
                 'json' => [
                     'license_key' => $licenseKey,
@@ -141,6 +139,7 @@ class SolspaceAiService extends Component
         try {
             $client = new Client([
                 'timeout' => $options['timeout'] ?? 60,
+                'allow_redirects' => false,
                 'headers' => [
                     'Authorization' => 'Bearer '.$this->getApiKey(),
                     'Content-Type' => 'application/json',
@@ -200,6 +199,7 @@ class SolspaceAiService extends Component
         try {
             $client = new Client([
                 'timeout' => 15,
+                'allow_redirects' => false,
                 'headers' => [
                     'Authorization' => 'Bearer '.$this->getApiKey(),
                 ],

@@ -122,17 +122,16 @@ class SolspaceAiController extends BaseController
         ], static fn ($v) => null !== $v && '' !== $v);
 
         try {
-            $client = new Client(['timeout' => 20]);
+            $client = new Client(['timeout' => 20, 'allow_redirects' => false]);
             $resp = $client->post($url, [
                 'json' => $payload,
                 'headers' => ['Accept' => 'application/json', 'Content-Type' => 'application/json'],
                 'http_errors' => false,
             ]);
-        } catch (GuzzleException $e) {
+        } catch (GuzzleException) {
             return $this->asJson([
                 'success' => false,
                 'error' => Calendar::t('Failed to reach SolspaceAI.'),
-                'message' => $e->getMessage(),
             ]);
         }
 
@@ -287,16 +286,15 @@ class SolspaceAiController extends BaseController
     private function proxyJsonGet(string $url, string $errorMessage): Response
     {
         try {
-            $client = new Client(['timeout' => 20]);
+            $client = new Client(['timeout' => 20, 'allow_redirects' => false]);
             $resp = $client->get($url, [
                 'headers' => ['Accept' => 'application/json'],
                 'http_errors' => false,
             ]);
-        } catch (GuzzleException $e) {
+        } catch (GuzzleException) {
             return $this->asJson([
                 'success' => false,
                 'error' => $errorMessage,
-                'message' => $e->getMessage(),
             ]);
         }
 
