@@ -15,10 +15,12 @@
 {% block actionButton %}
     <div class="calendar-calendars-actions">
         {% if canCreateCalendars %}
-            <span data-ai-create-root></span>
-            <script type="application/json" data-calendars-ai-config>{{ {
-                isSolspaceAiConnected: isSolspaceAiConnected ?? false,
-            }|json_encode|raw }}</script>
+            {% if isSolspaceAiConnected ?? false %}
+                <span data-ai-create-root></span>
+                <script type="application/json" data-calendars-ai-config>{{ {
+                    isSolspaceAiConnected: isSolspaceAiConnected,
+                }|json_encode|raw }}</script>
+            {% endif %}
 
             <div class="buttons" id="newcalendarcontainer">
                 <a class="btn submit add icon" href="{{ url('calendar/calendars/new') }}">

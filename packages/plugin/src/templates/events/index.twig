@@ -23,12 +23,14 @@
 {% block actionButton %}
 	{% if creatableCalendars %}
 		<div class="calendar-events-actions">
-			<span data-ai-create-root></span>
-			<script type="application/json" data-events-ai-config>{{ {
-				isSolspaceAiConnected: isSolspaceAiConnected ?? false,
-				defaultCalendarHandle: creatableCalendars|first.handle,
-				calendars: eventsAiCalendars ?? [],
-			}|json_encode|raw }}</script>
+			{% if isSolspaceAiConnected ?? false %}
+				<span data-ai-create-root></span>
+				<script type="application/json" data-events-ai-config>{{ {
+					isSolspaceAiConnected: isSolspaceAiConnected,
+					defaultCalendarHandle: creatableCalendars|first.handle,
+					calendars: eventsAiCalendars ?? [],
+				}|json_encode|raw }}</script>
+			{% endif %}
 			<div class="buttons">
 				{% if creatableCalendars|length > 1 %}
 					<div class="btn submit menubtn add icon">{{ "New Event"|t('calendar') }}</div>

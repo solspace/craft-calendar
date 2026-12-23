@@ -7,7 +7,9 @@
 {% block actionButton %}
 	<div class="calendar-overview-actions">
 		<div data-calendar-history-root></div>
-		<span data-ai-create-root></span>
+		{% if configuration.isSolspaceAiConnected and configuration.canEditEvents %}
+			<span data-ai-create-root></span>
+		{% endif %}
 		{{ parent() }}
 	</div>
 {% endblock %}

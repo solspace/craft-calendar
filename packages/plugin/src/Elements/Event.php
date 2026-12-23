@@ -1280,6 +1280,11 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
             ...$existingCrumbs,
         ]);
 
+        $plugin = Calendar::getInstance();
+        if (!$plugin->isPro() || !$plugin->solspaceAi->isConnected()) {
+            return;
+        }
+
         $existingButtons = $screen->additionalButtonsHtml;
         $screen->additionalButtonsHtml(static function () use ($existingButtons) {
             $html = Html::tag('span', '', ['data' => ['event-ai-create-root' => true]]);
