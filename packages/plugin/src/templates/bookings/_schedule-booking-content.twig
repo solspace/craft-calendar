@@ -1,0 +1,8 @@
+{% set status = item.booking.bookingStatus %}
+<strong>
+    <span class="booking-block-status-icon" aria-hidden="true">{{ iconSvg(status == 'requested' ? 'clock' : 'check') }}</span>
+    <span class="booking-customer-name">{{ item.booking.customerName }}</span>
+    {% include 'calendar/bookings/_request-warning' with {booking: item.booking, warningTitle: false} %}
+</strong>
+<span class="booking-block-detail"><span class="booking-block-status-label">{{ statusOptions[status] }}</span> · {{ item.label }}</span>
+{% if showResource %}<small class="booking-block-detail">{{ resource.name }}</small>{% endif %}

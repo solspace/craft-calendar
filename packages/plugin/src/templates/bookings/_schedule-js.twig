@@ -19,6 +19,7 @@ let bookingPast = [];
 let bookingFuture = [];
 let bookingBusy = false;
 let draggedBooking = null;
+{% include 'calendar/bookings/_schedule-tooltip-js' %}
 {% include 'calendar/bookings/_schedule-options-js' %}
 function loadBookingHistory() {
     bookingPast = [];
@@ -81,6 +82,7 @@ async function filterBookingSchedule(url) {
     bookingScheduleRequest?.abort();
     const request = bookingScheduleRequest = new AbortController();
     bookingScheduleLoading = true;
+    hideBookingTooltip();
     closeBookingOptions();
     clearBookingDrag();
     bookingGridScroll.setAttribute('aria-busy', 'true');
@@ -103,7 +105,10 @@ async function filterBookingSchedule(url) {
         bookingFilterValues = new FormData(toolbar);
         updateBookingTimezoneOptions(timezoneSelect);
         setBookingFilters(bookingFilterValues);
-        bookingToolbar.querySelector('.booking-toolbar-navigation').innerHTML = toolbar.querySelector('.booking-toolbar-navigation').innerHTML;
+        const navigationLinks = bookingToolbar.querySelectorAll('.booking-toolbar-navigation a');
+        toolbar.querySelectorAll('.booking-toolbar-navigation a').forEach((link, index) => {
+            navigationLinks[index].href = link.getAttribute('href');
+        });
         bookingToolbar.querySelector('.booking-toolbar-timezone').title = toolbar.querySelector('.booking-toolbar-timezone').title;
         document.querySelector('[data-booking-new]').href = newBooking.href;
         document.querySelector('[data-booking-new]').hidden = newBooking.hidden;
@@ -150,6 +155,7 @@ function finishBookingChange() {
     if (pendingBookingSchedule) filterBookingSchedule(pendingBookingSchedule);
 }
 async function refreshBookingSchedule() {
+    hideBookingTooltip();
     closeBookingOptions();
     try {
         const response = await fetch(location.href, {credentials: 'same-origin', cache: 'no-store'});

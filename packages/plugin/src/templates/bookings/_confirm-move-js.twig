@@ -2,17 +2,34 @@ function confirmBookingMove(booking, destination) {
     return new Promise(resolve => {
         let confirmed = false;
         const id = 'booking-move-' + Craft.randomString(10);
+        const requesterEmail = booking.moveRequesterEmail === 'true';
+        const adminEmail = booking.moveAdminEmail === 'true';
+        const sendsEmail = requesterEmail || adminEmail;
         const $container = $('<div/>', {
             class: 'modal fitted booking-move-modal',
             'aria-labelledby': id + '-title',
-            'aria-describedby': id + '-message ' + id + '-timezone',
+            'aria-describedby': id + '-message ' + id + '-timezone' + (sendsEmail ? ' ' + id + '-email' : ''),
         }).appendTo(Garnish.$bod);
-        const $body = $('<div/>', {class: 'body'}).appendTo($container);
-        $('<h2/>', {id: id + '-title', text: Craft.t('calendar', 'Move booking?')}).appendTo($body);
-        $('<p/>', {
-            id: id + '-message',
-            text: Craft.t('calendar', 'Reschedule the booking for {customer} in {calendar}?', {customer: booking.customer, calendar: booking.calendarName}),
-        }).appendTo($body);
+        const $layout = $('<div/>', {class: 'booking-confirmation-layout'}).appendTo($container);
+        const $header = $('<div/>', {class: 'header'}).appendTo($layout);
+        $('<h2/>', {id: id + '-title', text: Craft.t('calendar', 'Move booking?')}).appendTo($header);
+        const $body = $('<div/>', {class: 'body'}).appendTo($layout);
+        const $message = $('<p/>', {id: id + '-message'}).appendTo($body);
+        const names = {'{customer}': booking.customer, '{calendar}': booking.calendarName};
+        const sentence = Craft.t('calendar', 'Reschedule the booking for {customer} in {calendar}?', {
+            customer: '{customer}',
+            calendar: '{calendar}',
+        });
+        for (const part of sentence.split(/(\{customer\}|\{calendar\})/)) {
+            if (Object.hasOwn(names, part)) {
+                const $name = $('<strong/>', {text: names[part]}).appendTo($message);
+                if (part === '{calendar}') {
+                    $name.addClass('booking-move-room-name');
+                }
+            } else {
+                $message[0].append(part);
+            }
+        }
         const $times = $('<dl/>', {class: 'booking-move-times'}).appendTo($body);
         for (const [label, value] of [[Craft.t('calendar', 'Current time'), booking.originalTime], [Craft.t('calendar', 'New time'), destination.label]]) {
             const $row = $('<div/>').appendTo($times);
@@ -23,10 +40,19 @@ function confirmBookingMove(booking, destination) {
             id: id + '-timezone', class: 'light booking-move-timezone',
             text: Craft.t('calendar', 'Times shown in {timezone}.', {timezone: bookingGridScroll.querySelector('.booking-grid').dataset.timezoneLabel}),
         }).appendTo($body);
+        if (sendsEmail) {
+            const message = requesterEmail && adminEmail
+                ? {{ 'The requester and staff will receive a rescheduled booking email.'|t('calendar')|json_encode|raw }}
+                : (requesterEmail
+                    ? {{ 'The requester will receive a rescheduled booking email.'|t('calendar')|json_encode|raw }}
+                    : {{ 'Staff will receive a rescheduled booking email.'|t('calendar')|json_encode|raw }});
+            $('<p/>', {id: id + '-email', class: 'booking-move-email', text: message}).appendTo($body);
+        }
         const $buttons = $('<div/>', {class: 'buttons right'})
-            .appendTo($('<div/>', {class: 'footer'}).appendTo($container));
+            .appendTo($('<div/>', {class: 'footer'}).appendTo($layout));
         const $cancel = $('<button/>', {type: 'button', class: 'btn', text: Craft.t('app', 'Cancel')}).appendTo($buttons);
-        const $confirm = $('<button/>', {type: 'button', class: 'btn submit', text: Craft.t('calendar', 'Move booking')}).appendTo($buttons);
+        const confirmLabel = sendsEmail ? {{ 'Move & send email'|t('calendar')|json_encode|raw }} : {{ 'Move booking'|t('calendar')|json_encode|raw }};
+        const $confirm = $('<button/>', {type: 'button', class: 'btn submit booking-move-confirm-btn', text: confirmLabel}).appendTo($buttons);
         const modal = new Garnish.Modal($container, {
             triggerElement: () => $(booking.block.isConnected ? booking.block :
                 [...bookingGridScroll.querySelectorAll('.booking-block')].find(block => block.dataset.bookingId === booking.bookingId) || document.querySelector('[data-booking-new]')),

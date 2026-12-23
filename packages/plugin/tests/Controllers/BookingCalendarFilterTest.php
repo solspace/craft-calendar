@@ -155,6 +155,7 @@ class BookingCalendarFilterTest extends TestCase
             'list' => str_replace(['{% js %}', '{% endjs %}'], ['<script>', '</script>'], file_get_contents($root.'_list.twig')),
             'calendar/_components/_index-page-range' => file_get_contents($root.'../_components/_index-page-range.twig'),
             'calendar/bookings/_request-warning' => file_get_contents($root.'_request-warning.twig'),
+            'calendar/bookings/_confirm-booking-decision-js' => '',
             '_includes/forms' => '{% macro checkbox(config) %}{% endmacro %}{% macro selectize(config) %}{% endmacro %}',
         ]), ['strict_variables' => true]);
         $twig->addFilter(new TwigFilter('t', static fn ($message) => $message));
@@ -170,6 +171,7 @@ class BookingCalendarFilterTest extends TestCase
             $output = $twig->render('list', [
                 'bookings' => $bookings, 'calendars' => [7 => ['name' => 'Room', 'color' => '#2563eb', 'schedulingSettings' => ['timezone' => 'America/Winnipeg']]],
                 'unavailableRequestIds' => [1 => true], 'statusOptions' => ['requested' => 'Requested', 'confirmed' => 'Confirmed'],
+                'requesterDeclineEmailEnabled' => false, 'requesterCancellationEmailEnabled' => false,
                 'trashed' => $trashed, 'sort' => 'date-desc', 'calendarSelection' => '7', 'bookingStatus' => '', 'search' => '', 'bookingListView' => $trashed ? 'trash' : 'active', 'bookingPermissions' => array_fill_keys([7, 8, 9], array_fill_keys(array_keys(Calendar::BOOKING_PERMISSIONS), true)), 'creatableCalendarIds' => [7, 8], 'bookingTimeFormat' => 'short', 'page' => 1, 'total' => 3, 'craft' => ['calendar' => ['bookingLabel' => 'Bookings', 'bookingResourceLabels' => (new SettingsModel())->getBookingResourceLabels()]],
             ]);
             $dom = new \DOMDocument();
@@ -192,7 +194,7 @@ class BookingCalendarFilterTest extends TestCase
     {
         $root = __DIR__.'/../../src/templates/';
         $templates = [];
-        foreach (['index', '_list', '_nav', '_filters-js', '_confirm-delete-js', '_confirm-delete-css', '_calendar-picker', '_calendar-picker-css', '_calendar-picker-js', '_request-warning', '_request-warning-css', '_status-colors-css', '_unavailable-row-css'] as $name) {
+        foreach (['index', '_list', '_nav', '_filters-js', '_confirm-delete-js', '_confirm-delete-css', '_confirm-booking-decision-js', '_booking-decision-css', '_decline-button-css', '_calendar-picker', '_calendar-picker-css', '_calendar-picker-js', '_request-warning', '_request-warning-css', '_status-colors-css', '_unavailable-row-css'] as $name) {
             $templates['calendar/bookings/'.$name] = str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents($root.'bookings/'.$name.'.twig'));
         }
         foreach (['_index-table-css', '_index-page-range'] as $name) {
@@ -221,6 +223,7 @@ class BookingCalendarFilterTest extends TestCase
         }));
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path, $params = []) => $path.'?'.http_build_query($params)));
         $calendars = [7 => ['id' => 7, 'name' => 'Meeting room', 'color' => '#2563eb'], 8 => ['id' => 8, 'name' => 'Studio', 'color' => '#008a5b'], 9 => ['id' => 9, 'name' => 'Office', 'color' => '#ad2255']];
+        $twig->addFunction(new TwigFunction('iconSvg', static fn () => ''));
         foreach ([['all', [7, 8, 9], 'All Calendars'], ['7,9', [7, 9], '2 Calendars'], ['8', [8], 'Studio']] as [$selection, $ids, $label]) {
             foreach (['active', 'trash'] as $view) {
                 $output = $twig->render('calendar/bookings/index', [
@@ -228,6 +231,7 @@ class BookingCalendarFilterTest extends TestCase
                     'calendars' => $calendars, 'calendarSelection' => $selection, 'calendarIds' => $ids,
                     'bookings' => [], 'total' => 151, 'page' => 2, 'trashed' => 'trash' === $view, 'bookingListView' => $view,
                     'statusOptions' => ['requested' => 'Requested'], 'bookingStatus' => '', 'search' => '',
+                    'declineReasonOptions' => [], 'cancellationReasonOptions' => [], 'requesterCancellationEmailEnabled' => false,
                     'sort' => 'date-desc', 'sortOptions' => ['date-desc' => 'Newest first'],
                     'craft' => ['calendar' => ['bookingLabel' => 'Bookings', 'bookingResourceLabels' => (new SettingsModel())->getBookingResourceLabels()]], 'currentUser' => ['admin' => false],
                 ]);

@@ -1,0 +1,86 @@
+const bookingTooltip = document.getElementById('booking-schedule-tooltip');
+document.body.append(bookingTooltip);
+let bookingTooltipTarget;
+let bookingTooltipTimer;
+let bookingTooltipExitTimer;
+
+function hideBookingTooltip() {
+    clearTimeout(bookingTooltipTimer);
+    clearTimeout(bookingTooltipExitTimer);
+    bookingTooltipTarget?.removeAttribute('aria-describedby');
+    bookingTooltipTarget = null;
+    bookingTooltip.hidden = true;
+}
+
+function showBookingTooltip(block) {
+    if (!bookingGridScroll.contains(block) || bookingBusy || bookingScheduleLoading || draggedBooking) {
+        hideBookingTooltip();
+        return;
+    }
+    const {left, right, width, top, bottom} = block.getBoundingClientRect();
+    const grid = bookingGridScroll.getBoundingClientRect();
+    if (right <= grid.left || left >= grid.right || bottom <= grid.top || top >= grid.bottom) {
+        hideBookingTooltip();
+        return;
+    }
+    bookingTooltip.classList.toggle('requested', block.classList.contains('requested'));
+    bookingTooltip.classList.toggle('confirmed', block.classList.contains('confirmed'));
+    bookingTooltip.querySelector('[data-tooltip-customer]').textContent = block.dataset.customer;
+    bookingTooltip.querySelector('[data-tooltip-status]').textContent = block.querySelector('.booking-block-status-label').textContent;
+    bookingTooltip.querySelector('[data-tooltip-room]').textContent = block.dataset.calendarName;
+    bookingTooltip.querySelector('[data-tooltip-room-color]').style.backgroundColor = block.style.borderInlineStartColor;
+    bookingTooltip.querySelector('[data-tooltip-time]').textContent = block.dataset.bookingTooltipTime;
+    const warning = block.querySelector('[data-booking-request-warning]:not([hidden])');
+    const tooltipWarning = bookingTooltip.querySelector('[data-tooltip-warning]');
+    tooltipWarning.textContent = warning?.getAttribute('aria-label') ?? '';
+    tooltipWarning.hidden = !warning;
+    bookingTooltip.hidden = false;
+
+    const viewportWidth = document.documentElement.clientWidth;
+    const {offsetWidth, offsetHeight} = bookingTooltip;
+    const inset = 8;
+    const gap = 4;
+    const x = Math.max(inset, Math.min(left + (width - offsetWidth) / 2, viewportWidth - offsetWidth - inset));
+    const fitsBelow = bottom + gap + offsetHeight <= window.innerHeight - inset;
+    const y = fitsBelow ? bottom + gap : top - offsetHeight - gap;
+    bookingTooltip.style.left = x + 'px';
+    bookingTooltip.style.top = Math.max(inset, y) + 'px';
+    block.setAttribute('aria-describedby', bookingTooltip.id);
+}
+
+function queueBookingTooltip(block) {
+    if (!block) return;
+    clearTimeout(bookingTooltipExitTimer);
+    if (block === bookingTooltipTarget) return;
+    hideBookingTooltip();
+    bookingTooltipTarget = block;
+    bookingTooltipTimer = setTimeout(() => showBookingTooltip(block), 1000);
+}
+
+bookingGridScroll.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'touch') queueBookingTooltip(event.target.closest('.booking-block'));
+});
+bookingGridScroll.addEventListener('pointerout', event => {
+    const block = event.target.closest('.booking-block');
+    if (!block || block !== bookingTooltipTarget || block.contains(event.relatedTarget)) return;
+    clearTimeout(bookingTooltipTimer);
+    if (bookingTooltip.hidden) hideBookingTooltip();
+    else bookingTooltipExitTimer = setTimeout(hideBookingTooltip, 150);
+});
+bookingTooltip.addEventListener('pointerenter', () => clearTimeout(bookingTooltipExitTimer));
+bookingTooltip.addEventListener('pointerleave', event => {
+    if (!bookingTooltipTarget?.contains(event.relatedTarget)) hideBookingTooltip();
+});
+bookingGridScroll.addEventListener('focusin', event => queueBookingTooltip(event.target.closest('.booking-block')));
+bookingGridScroll.addEventListener('focusout', event => {
+    if (bookingTooltipTarget?.contains(event.target)) hideBookingTooltip();
+});
+bookingGridScroll.addEventListener('pointerdown', hideBookingTooltip);
+window.addEventListener('scroll', () => {
+    // Focusing a booking can scroll it into view before its tooltip opens.
+    if (!bookingTooltip.hidden || bookingTooltipTarget !== document.activeElement) hideBookingTooltip();
+}, true);
+window.addEventListener('resize', hideBookingTooltip);
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') hideBookingTooltip();
+});

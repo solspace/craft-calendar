@@ -23,9 +23,13 @@
     <div class="booking-toolbar-date">{{ forms.text({type: 'date', id: 'booking-schedule-date', name: 'date', value: date, required: true, inputAttributes: {aria: {label: 'Date'|t('app')}}}) }}</div>
     {{ forms.selectize({id: 'booking-schedule-view', class: 'booking-toolbar-view', name: 'view', value: scheduleView, options: [{value: 'day', label: 'Day'|t('calendar'), icon: 'calendar-day'}, {value: 'week', label: 'Week'|t('calendar'), icon: 'calendar-week'}], selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-picker-dropdown', searchField: [], extraPlugins: false}, inputAttributes: {aria: {label: 'View'|t('app')}}}) }}
     {{ forms.selectize({id: 'booking-schedule-layout', class: 'booking-toolbar-layout', name: 'layout', value: scheduleLayout, options: [{value: 'combined', label: 'Combined'|t('calendar'), icon: 'layer-group'}, {value: 'calendars', label: resourceLabels.by, icon: 'table-columns'}], selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-picker-dropdown', searchField: [], extraPlugins: false}, inputAttributes: {aria: {label: 'Layout'|t('app')}}}) }}
-    <div class="btngroup booking-toolbar-navigation" role="group" aria-label="{{ 'Date'|t('app') }}">
-        <a class="btn" href="{{ cpUrl('calendar/bookings/schedule', {calendarIds: calendarSelection, view: scheduleView, layout: scheduleLayout, date: previous, timezone: scheduleTimezone}) }}">{{ 'Previous'|t('app') }}</a>
-        <a class="btn" href="{{ cpUrl('calendar/bookings/schedule', {calendarIds: calendarSelection, view: scheduleView, layout: scheduleLayout, date: next, timezone: scheduleTimezone}) }}">{{ 'Next'|t('app') }}</a>
+    {% set navigationFilters = {calendarIds: calendarSelection, view: scheduleView, layout: scheduleLayout, timezone: scheduleTimezone} %}
+    <div class="booking-toolbar-navigation" role="group" aria-label="{{ 'Date navigation'|t('calendar') }}">
+        <div class="btngroup">
+            <a class="btn booking-toolbar-arrow" href="{{ cpUrl('calendar/bookings/schedule', navigationFilters|merge({date: previous})) }}" aria-label="{{ 'Previous'|t('app') }}" title="{{ 'Previous'|t('app') }}"><span class="cp-icon" aria-hidden="true">{{ iconSvg('angle-left') }}</span></a>
+            <a class="btn booking-toolbar-arrow" href="{{ cpUrl('calendar/bookings/schedule', navigationFilters|merge({date: next})) }}" aria-label="{{ 'Next'|t('app') }}" title="{{ 'Next'|t('app') }}"><span class="cp-icon" aria-hidden="true">{{ iconSvg('angle-right') }}</span></a>
+        </div>
+        <a class="btn" href="{{ cpUrl('calendar/bookings/schedule', navigationFilters|merge({date: today})) }}">{{ 'Today'|t('app') }}</a>
     </div>
     <span class="spinner hidden" aria-hidden="true"></span>
     {% set resourceTimezones = [] %}
@@ -42,7 +46,7 @@
 </form>
 <div class="booking-grid-scroll"><div class="booking-grid{{ scheduleLayout == 'combined' ? ' booking-grid-combined' : (calendarIds|length > 1 ? ' booking-grid-multiple' : '') }}" data-calendar-ids="{{ calendarIds|join(',') }}" data-timezone="{{ displayTimezone }}" data-timezone-label="{{ displayTimezone|calendarTimezoneName }}" style="--days:{{ days|length }};--calendars:{{ calendarIds|length }};--columns:{{ days|length * calendarIds|length }}">
 <div class="booking-grid-times"><div class="booking-day-heading"></div>{% for hour in 0..23 %}<div class="booking-hour-label">{{ date('2000-01-01 ' ~ '%02d:00'|format(hour), displayTimezone)|time(bookingTimeFormat, displayTimezone)|calendarTimeLabel }}</div>{% endfor %}</div>
-{% for day in days %}<div class="booking-day"><div class="booking-day-heading">{{ day.date|date('icu:EEE', displayTimezone) }} {{ day.date|date('short', displayTimezone) }}</div>
+{% for day in days %}<div class="booking-day"><div class="booking-day-heading" title="{{ day.date|date('full', displayTimezone) }}"><span>{{ day.date|date('icu:EEE', displayTimezone) }},</span> <time datetime="{{ day.date|date('Y-m-d', displayTimezone) }}">{{ day.date|date(scheduleDayFormat, displayTimezone) }}</time></div>
 {% if scheduleLayout == 'combined' %}
     {% include 'calendar/bookings/_combined-day' %}
 {% else %}
@@ -51,7 +55,7 @@
 {% set resource = column.calendar %}
 <div class="booking-resource">
 {% if calendarIds|length > 1 %}<div class="booking-resource-heading" title="{{ resource.name }} · {{ resource.schedulingSettings.timezone }}"><span class="color small" aria-hidden="true"><span class="color-preview" style="background-color:{{ resource.color }}"></span></span><span>{{ resource.name }}</span></div>{% endif %}
-<div class="booking-day-body" data-date="{{ day.date|date('Y-m-d', displayTimezone) }}" data-date-label="{{ day.date|date('short', displayTimezone) }}" data-calendar-id="{{ resource.id }}" data-increment="{{ resource.schedulingSettings.effectiveIncrement }}">
+<div class="booking-day-body" data-date="{{ day.date|date('Y-m-d', displayTimezone) }}" data-date-label="{{ day.date|date('medium', displayTimezone) }}" data-calendar-id="{{ resource.id }}" data-increment="{{ resource.schedulingSettings.effectiveIncrement }}">
 {% for hour in 0..23 %}<div class="booking-hour"></div>{% endfor %}
 {% for minute, slots in column.slots %}
 {% for slot in slots %}
@@ -59,12 +63,25 @@
 {% if bookingPermissions[resource.id].create %}<a class="booking-slot-target" href="{{ cpUrl('calendar/bookings/new', {calendarId: resource.id, start: slot.start}) }}" style="top:{{ minute / 60 * 48 }}px;--slot-height:{{ slot.length / 60 * 48 }}px;height:{{ min(resource.schedulingSettings.effectiveIncrement, 1440 - minute) / 60 * 48 }}px;left:{{ loop.index0 / slots|length * 100 }}%;width:{{ 100 / slots|length }}%" aria-label="{{ resource.name }} · {{ day.date|date('Y-m-d', displayTimezone) }} · {{ slotLabel }} · {{ slot.start|calendarTimezoneAbbreviation(displayTimezone) }}" title="{{ resource.name }} · {{ slotLabel }} · {{ slot.start|calendarTimezoneAbbreviation(displayTimezone) }}"><span>{{ slotLabel }}</span></a>{% else %}<span class="booking-slot-target booking-slot-readonly" style="top:{{ minute / 60 * 48 }}px;--slot-height:{{ slot.length / 60 * 48 }}px;height:{{ min(resource.schedulingSettings.effectiveIncrement, 1440 - minute) / 60 * 48 }}px;left:{{ loop.index0 / slots|length * 100 }}%;width:{{ 100 / slots|length }}%" aria-label="{{ resource.name }} · {{ day.date|date('Y-m-d', displayTimezone) }} · {{ slotLabel }} · {{ slot.start|calendarTimezoneAbbreviation(displayTimezone) }}" title="{{ resource.name }} · {{ slotLabel }} · {{ slot.start|calendarTimezoneAbbreviation(displayTimezone) }}"><span>{{ slotLabel }}</span></span>{% endif %}
 {% endfor %}
 {% endfor %}
-{% for item in column.bookings %}<a draggable="{{ bookingPermissions[resource.id].reschedule ? 'true' : 'false' }}" {% include 'calendar/bookings/_schedule-booking-attributes' %} class="booking-block {{ item.booking.bookingStatus }}" href="{{ item.booking.cpEditUrl }}" style="top:{{ item.minute / 60 * 48 }}px;min-height:{{ item.length / 60 * 48 }}px;border-left-color:{{ resource.color }};left:calc({{ item.lane / column.lanes * 100 }}% + 3px);width:calc({{ 100 / column.lanes }}% - 6px)" title="{{ resource.name }} · {{ item.booking.customerName }} · {{ item.label }} · {{ statusOptions[item.booking.bookingStatus] }}"><strong><span class="booking-customer-name">{{ item.booking.customerName }}</span>{% include 'calendar/bookings/_request-warning' with {booking: item.booking} %}</strong><span>{{ item.label }}</span><small>{{ statusOptions[item.booking.bookingStatus] }}</small></a>{% endfor %}
+{% for item in column.bookings %}
+<a {% include 'calendar/bookings/_schedule-booking-attributes' %} class="booking-block {{ item.booking.bookingStatus }}{{ item.length < 45 ? ' booking-block-short' }}" href="{{ item.booking.cpEditUrl }}" style="top:{{ item.minute / 60 * 48 }}px;min-height:{{ item.length / 60 * 48 }}px;border-inline-start-color:{{ resource.color }};left:calc({{ item.lane / column.lanes * 100 }}% + 3px);width:calc({{ 100 / column.lanes }}% - 6px)">
+    {% include 'calendar/bookings/_schedule-booking-content' with {showResource: false} %}
+</a>
+{% endfor %}
 </div></div>{% endfor %}
 </div>
 {% endif %}
 </div>{% endfor %}
 </div></div>
+<div id="booking-schedule-tooltip" class="booking-schedule-tooltip" role="tooltip" hidden>
+    <div class="booking-tooltip-heading">
+        <strong data-tooltip-customer></strong>
+        <span class="booking-tooltip-status" data-tooltip-status></span>
+    </div>
+    <div class="booking-tooltip-room"><span aria-hidden="true" data-tooltip-room-color></span><span data-tooltip-room></span></div>
+    <div class="booking-tooltip-time" data-tooltip-time></div>
+    <div class="booking-tooltip-warning" data-tooltip-warning hidden></div>
+</div>
 <p class="light booking-grid-instructions" data-booking-instructions>{{ (creatableCalendarIds is empty ? 'Shaded times are unavailable. Select a booking to view its details.' : scheduleLayout == 'combined' and calendarIds|length > 1 ? 'Click an available time to choose a calendar. Shaded times are unavailable for all selected calendars.' : 'Click an available time to add a booking. Shaded times are unavailable for that calendar.')|t('calendar') }}</p>
 {% endblock %}
 {% css %}
@@ -83,7 +100,9 @@
 .booking-toolbar-date { width:160px; }
 .booking-toolbar .selectize-input, .booking-toolbar .text, .booking-toolbar .btn { min-height:34px; box-sizing:border-box; }
 .booking-toolbar-date .text { width:100%; }
-.booking-toolbar-navigation { display:flex; margin:0; }
+.booking-toolbar-navigation { display:flex; align-items:center; gap:6px; margin:0; }
+.booking-toolbar-navigation .booking-toolbar-arrow { display:grid; place-items:center; inline-size:34px; padding:0; }
+.booking-toolbar-arrow .cp-icon { display:flex; inline-size:14px; block-size:14px; }
 .booking-toolbar-timezone { margin-inline-start:auto; display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:12px; }
 .booking-toolbar-timezone > .select.selectize { width:270px; max-width:100%; }
 .booking-toolbar .selectize-input .item > .flex, .booking-picker-dropdown .option > .flex { gap:8px; }
@@ -101,8 +120,10 @@
 .booking-grid-multiple .booking-grid-times .booking-day-heading { height:75px; }
 {% include 'calendar/bookings/_calendar-picker-css' %}
 {% include 'calendar/bookings/_date-picker-css' %}
+{% include 'calendar/bookings/_status-colors-css' %}
 .booking-day { border-left:1px solid var(--hairline-color,#d8dee5); }
-.booking-day-heading { height:42px; display:flex; align-items:center; justify-content:center; position:sticky; top:0; background:var(--pane-bg,#fff); z-index:5; font-weight:600; border-bottom:1px solid var(--hairline-color,#d8dee5); }
+.booking-day-heading { height:42px; display:flex; align-items:center; justify-content:center; gap:6px; position:sticky; top:0; background:var(--pane-bg,#fff); z-index:5; font-weight:600; border-bottom:1px solid var(--hairline-color,#d8dee5); }
+.booking-day-heading > time { color:var(--light-text-color); font-weight:400; }
 .booking-day-body { position:relative; height:1152px; background:var(--gray-050,#f4f6f9); }
 .booking-grid-instructions { margin:12px 0 0; font-size:12px; line-height:1.5; }
 .booking-slot-target { position:absolute; display:block; background:var(--pane-bg,#fff); box-shadow:inset 0 -1px var(--hairline-color,#e7ebef); z-index:1; cursor:pointer; }
@@ -113,7 +134,20 @@ button.booking-slot-target { appearance:none; border:0; padding:0; font:inherit;
 .booking-slot-readonly, .booking-slot-readonly:hover { cursor:default; outline:none; background:var(--pane-bg,#fff); }
 .booking-hour, .booking-hour-label { height:48px; box-sizing:border-box; border-bottom:1px solid var(--hairline-color,#e7ebef); }
 .booking-hour-label { padding:4px; color:var(--light-text-color,#677586); font-size:11px; text-align:right; }
-.booking-block { position:absolute; z-index:4; left:3px; right:3px; padding:4px 6px; box-sizing:border-box; border-left:3px solid; border-radius:4px; background:light-dark(#e6f2eb,#1d332a); overflow:hidden; color:var(--fg-success,light-dark(#234c36,#7bd4ad)); line-height:1.3; transition:opacity .15s ease; }
+.booking-block {
+    position:absolute;
+    z-index:4;
+    padding:3px 5px;
+    box-sizing:border-box;
+    border-inline-start:3px solid;
+    border-radius:4px;
+    background:var(--booking-status-background);
+    overflow:hidden;
+    color:var(--text-color);
+    transition:opacity .15s ease;
+}
+.booking-block:hover, .booking-block:focus-visible { color:var(--text-color); text-decoration:none; }
+.booking-block:focus-visible { outline:2px solid var(--focus-ring-color,var(--link-color)); outline-offset:-2px; }
 .booking-block.booking-drag-origin { opacity:.1; }
 .booking-dragging .booking-slot-target:hover, .booking-dragging .booking-slot-target:focus-visible { background:var(--pane-bg,#fff); outline:none; z-index:1; }
 .booking-dragging .booking-slot-target span { display:none; }
@@ -125,20 +159,70 @@ button.booking-slot-target { appearance:none; border:0; padding:0; font:inherit;
 .booking-drop-pending { border-style:dashed; }
 @keyframes booking-drop-appear { from { opacity:.3; box-shadow:0 0 0 7px rgb(37 99 235 / .2); } to { opacity:1; box-shadow:0 0 0 3px rgb(37 99 235 / .12); } }
 .modal.fitted.booking-move-modal { width:460px; max-width:calc(100vw - 40px); }
-.booking-move-modal .body { padding:24px; }
-.booking-move-modal .body h2 { margin:0 0 12px; }
-.booking-move-modal .body p { margin:0; overflow-wrap:anywhere; }
-.booking-move-times { display:grid; gap:12px; margin:20px 0; }
+{% include 'calendar/bookings/_booking-decision-css' %}
+.booking-move-modal .booking-move-email { font-weight:600; }
+.booking-move-room-name { display:inline-block; max-inline-size:100%; }
+.booking-move-times { display:grid; gap:12px; margin:0; }
 .booking-move-times > div { display:grid; grid-template-columns:100px minmax(0,1fr); align-items:baseline; gap:12px; }
 .booking-move-times dt { font-size:12px; }
 .booking-move-times dd { margin:0; overflow-wrap:anywhere; font-weight:600; }
-.booking-move-times > div:last-child { padding:12px; margin:0 -12px; border-radius:4px; background:var(--bg-notice,#eff6ff); }
+.booking-move-times > div:last-child {
+    padding:12px;
+    margin:0 -12px;
+    border-radius:4px;
+    color:light-dark(#14633e,#8ce5b3);
+    background:light-dark(#ecfdf3,rgb(51 208 116 / 13%));
+    box-shadow:inset 0 0 0 1px light-dark(#94d5ad,rgb(51 208 116 / 40%));
+}
+.booking-move-times > div:last-child dt { color:inherit; }
 .booking-move-modal .booking-move-timezone { font-size:12px; }
+.booking-move-modal .btn.submit.booking-move-confirm-btn {
+    --primary-button-bg:light-dark(#1d4ed8,#8bb8ff);
+    --primary-button-bg--hover:light-dark(#1e40af,#a9caff);
+    --primary-button-bg--active:light-dark(#1e3a8a,#bfdaff);
+    --primary-button-text-color:light-dark(#fff,#142744);
+}
 @media (prefers-reduced-motion:reduce) { .booking-block, .booking-drop-preview { transition:none; animation:none; } }
-.booking-day-combined .booking-block { padding:3px 4px; line-height:1.2; }
-.booking-block.requested { background:color-mix(in srgb,var(--fg-warning,#76531b) 14%,var(--pane-bg,#fff)); color:var(--fg-warning,#76531b); border-style:dashed; }
-.booking-block strong, .booking-block span, .booking-block small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.booking-block strong { font-size:12px; }.booking-block span,.booking-block small { font-size:10px; }
+.booking-block strong { font-size:12px; line-height:15px; }
+.booking-block-status-icon { display:grid; place-items:center; flex:0 0 11px; color:var(--booking-status-ink); }
+.booking-block-status-icon svg { display:block; width:11px; height:11px; fill:currentColor; }
+.booking-block-detail { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; line-height:12px; }
+.booking-block-status-label { color:var(--booking-status-ink); font-weight:600; }
+.booking-block-short { padding-block:0; }
+.booking-block-short strong { font-size:11px; line-height:12px; }
+.booking-schedule-tooltip {
+    position:fixed;
+    z-index:100;
+    box-sizing:border-box;
+    width:max-content;
+    max-width:min(280px,calc(100vw - 16px));
+    padding:8px 10px;
+    border:1px solid var(--border-hairline-medium);
+    border-radius:6px;
+    background:var(--pane-bg,#fff);
+    color:var(--text-color);
+    box-shadow:0 4px 14px rgb(0 0 0 / 20%);
+    font-size:12px;
+    line-height:1.4;
+    overflow-wrap:anywhere;
+}
+.booking-tooltip-heading, .booking-tooltip-room { display:flex; align-items:center; gap:6px; }
+.booking-tooltip-heading { justify-content:space-between; gap:10px; margin-block-end:4px; }
+.booking-tooltip-heading strong { min-width:0; font-size:13px; }
+.booking-tooltip-status {
+    flex-shrink:0;
+    padding:1px 5px;
+    border-radius:4px;
+    background:light-dark(
+        color-mix(in srgb,var(--status-accent) 15%,var(--pane-bg,#fff)),
+        color-mix(in srgb,var(--status-accent) 23%,var(--pane-bg,#fff))
+    );
+    color:light-dark(color-mix(in srgb,var(--status-accent) 59%,black),color-mix(in srgb,var(--status-accent) 56%,white));
+    font-weight:600;
+}
+.booking-tooltip-room > [data-tooltip-room-color] { width:8px; height:8px; flex:0 0 8px; border-radius:50%; }
+.booking-tooltip-time { margin-block-start:2px; color:var(--light-text-color); }
+.booking-tooltip-warning { margin-block-start:4px; color:var(--fg-warning); font-weight:600; }
 .booking-overflow { position:absolute; z-index:4; padding:4px; border:1px solid var(--hairline-color,#d8dee5); border-radius:4px; background:var(--gray-100,#e8eff8); color:var(--text-color,#263344); cursor:pointer; font-size:11px; text-align:center; overflow:hidden; }
 .booking-overflow:hover, .booking-overflow:focus-visible { background:var(--gray-150,#dbe6f4); }
 .booking-schedule-modal { width:480px; max-width:calc(100vw - 40px); }

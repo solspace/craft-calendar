@@ -10,7 +10,8 @@ function bookingDropDestination(event, booking) {
     const date = new Date(day.dataset.date + 'T00:00:00Z');
     date.setUTCMinutes(snapped);
     const time = bookingDropTimeFormatter.format(date).replace(/\s*(am|pm)$/i, (_, period) => period.toLowerCase());
-    return {day, date: day.dataset.date, minute: snapped, time, label: day.dataset.dateLabel + ' · ' + time};
+    const label = Craft.t('calendar', '{date} at {time}', {date: day.dataset.dateLabel, time});
+    return {day, date: day.dataset.date, minute: snapped, time, label};
 }
 function clearBookingDropPreview(booking) {
     booking?.preview?.remove();
@@ -23,6 +24,12 @@ function clearBookingDrag(booking = draggedBooking) {
     bookingGridScroll.querySelectorAll('.booking-drag-origin').forEach(block => block.classList.remove('booking-drag-origin'));
     bookingGridScroll.classList.remove('booking-dragging');
     if (draggedBooking === booking) draggedBooking = null;
+}
+function rememberScheduleChange(token) {
+    if (typeof token !== 'string') return;
+    bookingPast = [...bookingPast, token].slice(-50);
+    bookingFuture = [];
+    retainBookingHistory();
 }
 function showBookingDropPreview(booking, destination) {
     if (!destination) { clearBookingDropPreview(booking); return; }
@@ -93,6 +100,31 @@ bookingGridScroll.addEventListener('drop', async event => {
         clearBookingDrag(booking);
         return;
     }
+    const timezone = bookingGridScroll.querySelector('.booking-grid').dataset.timezone;
+    if (booking.bookingStatus === 'requested') {
+        clearBookingDrag(booking);
+        hideBookingTooltip();
+        new Craft.CpScreenSlideout('calendar/bookings/review-request', {
+            params: {
+                bookingId: booking.bookingId,
+                dropDate: destination.date,
+                dropMinute: destination.minute,
+                dropTimezone: timezone,
+            },
+            triggerElement: booking.block,
+            onSubmit: async event => {
+                bookingBusy = true;
+                updateBookingHistory();
+                try {
+                    rememberScheduleChange(event.response.data.historyToken);
+                    await refreshBookingSchedule();
+                } finally {
+                    finishBookingChange();
+                }
+            },
+        });
+        return;
+    }
     showBookingDropPreview(booking, destination);
     booking.preview.classList.add('booking-drop-pending');
     draggedBooking = null;
@@ -102,14 +134,10 @@ bookingGridScroll.addEventListener('drop', async event => {
         if (!await confirmBookingMove(booking, destination)) return;
         const response = await Craft.sendActionRequest('POST', 'calendar/bookings/move', {data: {
             bookingId: booking.bookingId, calendarId: booking.calendarId, date: destination.date, minute: destination.minute,
-            timezone: bookingGridScroll.querySelector('.booking-grid').dataset.timezone,
+            timezone,
         }});
         if (!response.data.success) { Craft.cp.displayError(response.data.message); return; }
-        if (typeof response.data.historyToken === 'string') {
-            bookingPast = [...bookingPast, response.data.historyToken].slice(-50);
-            bookingFuture = [];
-            retainBookingHistory();
-        }
+        rememberScheduleChange(response.data.historyToken);
         await refreshBookingSchedule();
     } catch (_) {
         Craft.cp.displayError(Craft.t('calendar', 'Could not move booking.'));
