@@ -11,8 +11,6 @@ use craft\events\BatchElementActionEvent;
 use craft\events\MultiElementActionEvent;
 use craft\services\Elements;
 use Solspace\Calendar\Calendar;
-use Solspace\Calendar\Console\Controllers\Fix\ContentFixMigration;
-use Solspace\Calendar\Console\Controllers\Fix\TitleFixMigration;
 use Solspace\Calendar\Elements\Db\EventQuery;
 use Solspace\Calendar\Elements\Event;
 use yii\console\ExitCode;
@@ -67,10 +65,6 @@ class EventsController extends Controller
 
     public function options($actionID): array
     {
-        if ('fix-titles' === $actionID) {
-            return [];
-        }
-
         $options = parent::options($actionID);
         $options[] = 'elementId';
         $options[] = 'uid';
@@ -86,30 +80,6 @@ class EventsController extends Controller
         }
 
         return $options;
-    }
-
-    public function actionFixTitles()
-    {
-        $this->stdout('Fixing event titles...'.\PHP_EOL, Console::FG_YELLOW);
-
-        $migration = new TitleFixMigration();
-        $migration->run();
-
-        $this->stdout('Event titles fixed.'.\PHP_EOL, Console::FG_YELLOW);
-
-        return ExitCode::OK;
-    }
-
-    public function actionFixContents()
-    {
-        $this->stdout('Fixing event contents...'.\PHP_EOL, Console::FG_YELLOW);
-
-        $migration = new ContentFixMigration();
-        $migration->run();
-
-        $this->stdout('Event contents fixed.'.\PHP_EOL, Console::FG_YELLOW);
-
-        return ExitCode::OK;
     }
 
     public function actionResave(): int

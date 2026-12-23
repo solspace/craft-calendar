@@ -44,13 +44,13 @@ class EventsControllerTest extends TestCase
         \Yii::$app = $this->previousApp;
     }
 
-    public function testCalendarOptionIsOnlyAvailableForResave(): void
+    public function testResaveOptionsAndRemovedMigrationActions(): void
     {
         $controller = $this->makeController();
 
         self::assertContains('calendar', $controller->options('resave'));
-        self::assertNotContains('calendar', $controller->options('fix-titles'));
-        self::assertNotContains('calendar', $controller->options('fix-contents'));
+        self::assertFalse(method_exists($controller, 'actionFixTitles'));
+        self::assertFalse(method_exists($controller, 'actionFixContents'));
     }
 
     /**
