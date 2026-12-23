@@ -1881,4 +1881,6 @@ return [
     'In Trash' => 'In Trash',
     'Delivered' => 'Delivered',
     'Bounced' => 'Bounced',
+    'Most recent activity' => 'Most recent activity',
+    'First recorded activity' => 'First recorded activity',
 ];

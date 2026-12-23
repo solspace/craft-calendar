@@ -1852,4 +1852,6 @@ return [
     'In Trash' => 'Atkritnē',
     'Delivered' => 'Piegādāts',
     'Bounced' => 'Atgriezts',
+    'Most recent activity' => 'Jaunākā darbība',
+    'First recorded activity' => 'Pirmā reģistrētā darbība',
 ];

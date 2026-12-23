@@ -1879,4 +1879,6 @@ return [
     'In Trash' => 'In prullenbak',
     'Delivered' => 'Afgeleverd',
     'Bounced' => 'Geweigerd',
+    'Most recent activity' => 'Meest recente activiteit',
+    'First recorded activity' => 'Eerste geregistreerde activiteit',
 ];

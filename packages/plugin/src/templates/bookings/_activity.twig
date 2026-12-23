@@ -28,6 +28,9 @@
 <aside class="booking-activity" aria-labelledby="booking-activity-heading">
     <h2 id="booking-activity-heading"><span aria-hidden="true">{{ iconSvg('clock') }}</span>{{ 'Activity'|t('calendar') }}</h2>
     {% if activity %}
+        {% if activity|length > 1 %}
+            <p class="booking-activity-endpoint light">{{ 'Most recent activity'|t('calendar') }}</p>
+        {% endif %}
         <ol class="booking-activity-list">
             {% for entry in activity %}
                 {% set email = entry.type == 'email' %}
@@ -43,17 +46,20 @@
                 <li class="booking-activity-entry">
                     <span class="booking-activity-mark" data-tone="{{ failed ? 'failed' : (email or entry.type == 'confirmed' ? 'positive' : 'neutral') }}" aria-hidden="true">{{ iconSvg(icon) }}</span>
                     <div class="booking-activity-body">
-                        <time class="light" datetime="{{ entry.dateCreated|date('c', 'UTC') }}">{{ entry.dateCreated|datetime('short') }}</time>
+                        <time class="light" datetime="{{ entry.dateCreated|date('c', 'UTC') }}">{{ '{date} at {time}'|t('calendar', {
+                            date: entry.dateCreated|date('medium'),
+                            time: entry.dateCreated|time(bookingTimeFormat)|calendarTimeLabel,
+                        }) }}</time>
                         {% if email %}
                             <strong>{{ notificationLabels[entry.data.notification] ?? 'Booking email'|t('calendar') }}</strong>
                             {% set audience = entry.data.audience == 'admin' ? 'Staff'|t('calendar') : 'Guest'|t('calendar') %}
-                            <span class="light">{{ audience }} · {{ {
+                            <span class="light">{{ audience }} · <span{% if failed %} class="booking-activity-failed-status"{% endif %}>{{ {
                                 sent: 'Sent'|t('calendar'),
                                 delivered: 'Delivered'|t('calendar'),
                                 bounced: 'Bounced'|t('calendar'),
                                 failed: 'Send failed'|t('calendar'),
                                 queueFailed: 'Could not queue'|t('calendar'),
-                            }[entry.data.outcome] }}</span>
+                            }[entry.data.outcome] }}</span></span>
                         {% else %}
                             <strong>{{ labels[entry.type] ?? 'Booking updated'|t('calendar') }}</strong>
                             <span class="light">{{ entry.data.actor ?: ({
@@ -74,6 +80,9 @@
                 </li>
             {% endfor %}
         </ol>
+        {% if activity|length > 1 %}
+            <p class="booking-activity-endpoint light">{{ 'First recorded activity'|t('calendar') }}</p>
+        {% endif %}
     {% else %}
         <p class="light">{{ 'No activity recorded yet.'|t('calendar') }}</p>
     {% endif %}
@@ -86,10 +95,12 @@
     .booking-detail-with-activity { grid-template-columns:minmax(0, 60rem) minmax(15rem, 19rem); }
 }
 .booking-activity {
+    --booking-activity-danger-color:light-dark(var(--red-800, #991b1b), var(--red-300, #fca5a5));
+    --booking-activity-divider:color-mix(in srgb,var(--border-hairline) 75%,transparent);
     min-width:0;
     border:1px solid var(--border-hairline);
     border-radius:8px;
-    background:var(--secondary-pane-bg, var(--pane-bg));
+    background:color-mix(in srgb,var(--secondary-pane-bg, var(--pane-bg)) 65%,var(--pane-bg));
     padding:16px;
     overflow-wrap:anywhere;
 }
@@ -99,6 +110,19 @@
 .booking-activity h2 span { color:var(--light-text-color); }
 .booking-activity > p { margin:12px 0 0; }
 .booking-activity-list { list-style:none; margin:16px 0 0; padding:0; }
+.booking-activity-endpoint {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    font-weight:600;
+}
+.booking-activity-endpoint::after {
+    content:"";
+    flex:1;
+    border-block-start:1px solid var(--booking-activity-divider);
+}
+.booking-activity-endpoint + .booking-activity-list { margin-block-start:10px; }
 .booking-activity-entry { position:relative; display:grid; grid-template-columns:28px minmax(0, 1fr); gap:10px; align-items:start; }
 .booking-activity-entry:not(:last-child) { padding-block-end:16px; }
 .booking-activity-entry:not(:last-child)::before {
@@ -106,12 +130,17 @@
     position:absolute;
     inset-block:28px 0;
     inset-inline-start:13px;
-    border-inline-start:1px solid var(--border-hairline);
+    border-inline-start:1px solid var(--booking-activity-divider);
 }
 .booking-activity-mark { width:28px; height:28px; border-radius:50%; background:var(--pane-bg); color:var(--light-text-color); }
 .booking-activity-mark[data-tone="positive"] { background:light-dark(#e4f7ed,#16352a); color:light-dark(#146444,#8bddb5); }
-.booking-activity-mark[data-tone="failed"] { background:light-dark(#fff0e8,#432b21); color:light-dark(#9a421a,#ffb588); }
+.booking-activity-mark[data-tone="failed"] {
+    background:light-dark(var(--red-100, #fee2e2), #451a1a);
+    color:var(--booking-activity-danger-color);
+}
+.booking-activity-failed-status { color:var(--booking-activity-danger-color); font-weight:700; }
 .booking-activity-body { display:grid; gap:2px; line-height:1.45; }
+.booking-activity-body > strong { font-weight:600; }
 .booking-activity-body time, .booking-activity-body > .light { font-size:12px; }
 .booking-activity-slots { display:grid; gap:2px; margin:7px 0 0; font-size:12px; }
 .booking-activity-slots dt { color:var(--light-text-color); }

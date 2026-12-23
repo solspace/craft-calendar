@@ -1879,4 +1879,6 @@ return [
     'In Trash' => 'Dans la corbeille',
     'Delivered' => 'Distribué',
     'Bounced' => 'Rejeté',
+    'Most recent activity' => 'Activité la plus récente',
+    'First recorded activity' => 'Première activité enregistrée',
 ];
