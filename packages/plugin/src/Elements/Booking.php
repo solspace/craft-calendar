@@ -12,6 +12,7 @@ use craft\models\FieldLayout;
 use Solspace\Calendar\Bundles\Mcp\BookingPrivacy;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Db\BookingQuery;
+use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Solspace\Calendar\Models\CalendarModel;
 use yii\web\ForbiddenHttpException;
 
@@ -197,6 +198,7 @@ class Booking extends Element
             $this->cancellationReasonIcon = $previous['cancellationReasonIcon'];
         }
         Db::upsert(self::TABLE, $this->getRecordData());
+        BookingActivity::recordSave($this, $previous ?: null, $user, $source, $restoringSpamRequest);
         parent::afterSave($isNew);
         if (!$restoringSpamRequest) {
             Calendar::getInstance()->bookings->scheduleNotification($this, $previous ?: null);
@@ -217,11 +219,21 @@ class Booking extends Element
         return parent::beforeRestore();
     }
 
+    public function afterDelete(): void
+    {
+        if (!$this->hardDelete) {
+            BookingActivity::recordLifecycle($this, 'trashed', $this->activityUser());
+        }
+
+        parent::afterDelete();
+    }
+
     public function afterRestore(): void
     {
         // Craft restores elements without calling afterSave(), inside its restore transaction.
         Calendar::getInstance()->bookings->assertSaveAllowed($this, true);
         Db::update(self::TABLE, ['buffer' => $this->buffer], ['id' => $this->id]);
+        BookingActivity::recordLifecycle($this, 'restored', $this->activityUser());
         parent::afterRestore();
         Calendar::getInstance()->bookings->scheduleNotification($this, $this->getRecordData(), true);
     }
@@ -316,6 +328,11 @@ class Booking extends Element
             [['notes'], 'string', 'max' => 10000],
             [['bookingStatus'], 'in', 'range' => array_keys(self::statusOptions())],
         ]);
+    }
+
+    private function activityUser(): ?User
+    {
+        return \Craft::$app->getRequest()->getIsConsoleRequest() ? null : \Craft::$app->getUser()->getIdentity();
     }
 
     private function requireCpBookingAction(string $action): void

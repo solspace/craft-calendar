@@ -2,6 +2,7 @@
 
 namespace Solspace\Tests\Unit\Calendar\Elements;
 
+use craft\console\Request;
 use craft\db\Connection;
 use craft\helpers\Db;
 use PHPUnit\Framework\TestCase;
@@ -38,6 +39,7 @@ class BookingRestoreTest extends TestCase
         $this->db->createCommand('CREATE TABLE elements (id INTEGER PRIMARY KEY, dateDeleted TEXT)')->execute();
         $this->db->createCommand('CREATE TABLE calendar_calendars (id INTEGER PRIMARY KEY, type TEXT, scheduling TEXT)')->execute();
         $this->db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY REFERENCES elements(id) ON DELETE CASCADE, calendarId INTEGER, startDate TEXT, endDate TEXT, customerName TEXT, customerEmail TEXT, notes TEXT, bookingStatus TEXT, declineReasonLabel TEXT, declineReasonMessage TEXT, declineReasonIcon TEXT, cancellationReasonLabel TEXT, cancellationReasonMessage TEXT, cancellationReasonIcon TEXT, buffer INTEGER, statusChangedAt TEXT, statusChangedById INTEGER, statusChangedByName TEXT, statusChangeSource TEXT)')->execute();
+        $this->db->createCommand('CREATE TABLE calendar_booking_activity (id INTEGER PRIMARY KEY, bookingId INTEGER REFERENCES calendar_bookings(id) ON DELETE CASCADE, type TEXT, data TEXT, dateCreated TEXT, dateUpdated TEXT, uid TEXT)')->execute();
         $settings = (new SchedulingSettings(['timezone' => 'America/Winnipeg', 'buffer' => 15]))->toArray();
         $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'booking', 'scheduling' => json_encode($settings)])->execute();
         $this->db->createCommand()->insert('elements', ['id' => 42, 'dateDeleted' => '2026-10-11 12:00:00'])->execute();
@@ -60,6 +62,11 @@ class BookingRestoreTest extends TestCase
             public function getDb(): Connection
             {
                 return $this->db;
+            }
+
+            public function getRequest(): Request
+            {
+                return new Request();
             }
 
             public function getI18n(): object

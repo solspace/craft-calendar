@@ -14,6 +14,7 @@
 ### Added
 
 - Added **Booking calendars** in Calendar Pro for guest and staff bookings, with weekly availability, exceptions, booking rules, and approval workflows. The Bookings area includes a request queue for reviewing or proposing alternate times and a schedule for creating and rescheduling bookings.
+- Added a staff-only timeline on each booking’s detail page for booking changes and notification outcomes.
 - Added global and per-calendar booking permissions, bulk status changes, and a Trash view with restoration. Calendar Pro includes six booking dashboard widgets for requests, upcoming bookings, activity, and availability.
 - Added customizable staff and requester booking emails, with separate templates and triggers. Public booking forms support optional Turnstile, hCaptcha, or reCAPTCHA and can be rendered with the reusable `bookingForm()` helper.
 - Added **Custom Occurrences** to edit or cancel one date in a repeating event. Use **This and following** to split the series from a selected date while keeping the original event’s ID, URL, and relations on the later portion.

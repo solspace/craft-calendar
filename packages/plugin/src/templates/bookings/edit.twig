@@ -19,6 +19,8 @@
 {{ actionInput('calendar/bookings/save') }}{{ csrfInput() }}{{ redirectInput('calendar/bookings') }}
 {% if booking.id %}{{ hiddenInput('bookingId', booking.id) }}{% endif %}
 {{ hiddenInput('statusReason', statusReason ?? '', {id: 'booking-status-reason'}) }}
+<div class="booking-detail-container">
+<div class="booking-detail-layout{{ booking.id ? ' booking-detail-with-activity' }}">
 <div class="booking-editor">
 <fieldset class="booking-permission-fields"{{ not canSaveBooking ? ' disabled' }}>
 {% include 'calendar/bookings/_status-card' %}
@@ -84,6 +86,11 @@
     }) }}
 </div>
 </fieldset>
+</div>
+{% if booking.id %}
+    {% include 'calendar/bookings/_activity' %}
+{% endif %}
+</div>
 </div>
 {% endblock %}
 {% js %}

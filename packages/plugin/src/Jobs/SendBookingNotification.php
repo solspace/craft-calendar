@@ -6,6 +6,7 @@ use craft\mail\Mailer;
 use craft\mail\Message;
 use craft\queue\BaseJob;
 use Solspace\Calendar\Calendar;
+use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use yii\log\Logger;
 use yii\mail\MailEvent;
@@ -23,8 +24,30 @@ class SendBookingNotification extends BaseJob
     public array $cc = [];
     public array $bcc = [];
     public bool $staffNotesExcluded = false;
+    public ?int $bookingId = null;
+    public string $activityAudience = '';
+    public string $activityNotification = '';
 
     public function execute($queue): void
+    {
+        $outcome = 'failed';
+
+        try {
+            $this->sendNotification();
+            $outcome = 'sent';
+        } finally {
+            if (null !== $this->bookingId) {
+                BookingActivity::recordEmail($this->bookingId, $this->activityAudience, $this->activityNotification, $outcome);
+            }
+        }
+    }
+
+    protected function defaultDescription(): ?string
+    {
+        return Calendar::t('Send booking notification');
+    }
+
+    private function sendNotification(): void
     {
         if (!$this->staffNotesExcluded) {
             throw new \RuntimeException('This booking notification was queued before staff notes were excluded. Review the booking in the control panel before contacting its recipients.');
@@ -63,11 +86,6 @@ class SendBookingNotification extends BaseJob
                 $mailer->off(Mailer::EVENT_BEFORE_SEND, $senderOverride);
             }
         }
-    }
-
-    protected function defaultDescription(): ?string
-    {
-        return Calendar::t('Send booking notification');
     }
 
     private function deliveryFailure(MessageInterface $message, float $startedAt): \RuntimeException

@@ -3,11 +3,13 @@
 namespace Solspace\Tests\Unit\Calendar\Jobs;
 
 use craft\config\GeneralConfig;
+use craft\db\Connection;
 use craft\mail\Mailer;
 use craft\mail\Message;
 use craft\web\View;
 use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Jobs\SendBookingNotification;
+use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Symfony\Component\Mailer\Exception\TransportException;
 use yii\console\ErrorHandler;
 use yii\log\Logger;
@@ -64,12 +66,18 @@ class SendBookingNotificationTest extends TestCase
         \Craft::$app = new class($this->mailer, $this->config, $view) {
             public string $language = 'en-US';
             public array $loadedModules = [];
+            public ?Connection $db = null;
 
             public function __construct(private $mailer, private $general, private $view) {}
 
             public function getMailer()
             {
                 return $this->mailer;
+            }
+
+            public function getDb(): ?Connection
+            {
+                return $this->db;
             }
 
             public function getConfig()
@@ -235,6 +243,35 @@ class SendBookingNotificationTest extends TestCase
         $job->execute(null);
         self::assertSame('<p>Booking request</p>', $this->mailer->sent->getSymfonyEmail()->getHtmlBody());
         self::assertSame("Booking request\nDate: 2026-10-13", $this->mailer->sent->getSymfonyEmail()->getTextBody());
+    }
+
+    public function testFailedAndSuccessfulAttemptsAreRecordedOnTheBooking(): void
+    {
+        if (!\extension_loaded('pdo_sqlite')) {
+            self::markTestSkipped('Requires PDO SQLite.');
+        }
+        $db = new Connection(['dsn' => 'sqlite::memory:']);
+        \Craft::$app->db = $db;
+        $db->createCommand('CREATE TABLE calendar_booking_activity (id INTEGER PRIMARY KEY, bookingId INTEGER, type TEXT, data TEXT, dateCreated TEXT, dateUpdated TEXT, uid TEXT)')->execute();
+        $job = $this->job();
+        $job->bookingId = 42;
+        $job->activityAudience = 'requester';
+        $job->activityNotification = 'requested';
+        $this->mailer->failure = new TransportException('Private transport diagnostics');
+
+        try {
+            $job->execute(null);
+            self::fail('Failed delivery must remain a failed queue job.');
+        } catch (\RuntimeException) {
+            self::assertSame('failed', BookingActivity::forBooking(42)[0]['data']['outcome']);
+        }
+
+        $this->mailer->failure = null;
+        $job->execute(null);
+        $rows = BookingActivity::forBooking(42);
+        self::assertSame(['sent', 'failed'], array_column(array_column($rows, 'data'), 'outcome'));
+        self::assertSame(['audience' => 'requester', 'notification' => 'requested', 'outcome' => 'sent'], $rows[0]['data']);
+        self::assertSame([], BookingActivity::forBooking(43));
     }
 
     public function testCancelledDeliveryDoesNotReuseAnEarlierWorkersError(): void

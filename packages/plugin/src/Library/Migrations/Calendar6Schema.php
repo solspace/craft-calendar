@@ -4,6 +4,7 @@ namespace Solspace\Calendar\Library\Migrations;
 
 use craft\base\Field;
 use Solspace\Calendar\Bundles\Occurrences\OccurrenceCodeGenerator;
+use Solspace\Calendar\Library\Scheduling\BookingActivity;
 
 abstract class Calendar6Schema extends StreamlinedInstallMigration
 {
@@ -61,6 +62,8 @@ abstract class Calendar6Schema extends StreamlinedInstallMigration
                 ->addForeignKey('calendarId', 'calendar_calendars', 'id', ForeignKey::CASCADE)
                 ->addForeignKey('statusChangedById', 'users', 'id', ForeignKey::SET_NULL)
                 ->addIndex(['calendarId', 'bookingStatus', 'startDate']),
+
+            $this->bookingActivityTable(),
 
             (new Table('calendar_booking_spam'))
                 ->addField('id', $this->primaryKey())
@@ -238,5 +241,17 @@ abstract class Calendar6Schema extends StreamlinedInstallMigration
                     ForeignKey::CASCADE,
                 ),
         ];
+    }
+
+    protected function bookingActivityTable(): Table
+    {
+        return (new Table(BookingActivity::TABLE_NAME))
+            ->addField('id', $this->primaryKey())
+            ->addField('bookingId', $this->integer()->notNull())
+            ->addField('type', $this->string(32)->notNull())
+            ->addField('data', $this->text()->notNull())
+            ->addForeignKey('bookingId', 'calendar_bookings', 'id', ForeignKey::CASCADE)
+            ->addIndex(['bookingId', 'id'])
+        ;
     }
 }

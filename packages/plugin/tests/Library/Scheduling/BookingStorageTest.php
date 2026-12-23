@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Controllers\BookingsController;
 use Solspace\Calendar\Elements\Booking;
+use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
 use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
@@ -40,7 +41,7 @@ class BookingStorageTest extends TestCase
     private mixed $previousPlugin;
     private mixed $previousDb;
     private object $queue;
-    private array $tables = ['calendar_bookings', 'calendar_events', 'calendar_calendars', 'elements', 'calendar_booking_rate_limits'];
+    private array $tables = ['calendar_booking_activity', 'calendar_bookings', 'calendar_events', 'calendar_calendars', 'elements', 'calendar_booking_rate_limits'];
 
     protected function setUp(): void
     {
@@ -94,6 +95,11 @@ class BookingStorageTest extends TestCase
         ])->execute();
         $this->db->createCommand()->createTable('calendar_booking_rate_limits', [
             'id' => 'varchar(64) PRIMARY KEY', 'attempts' => 'integer NOT NULL DEFAULT 0', 'expiresAt' => 'datetime',
+            'dateCreated' => 'datetime', 'dateUpdated' => 'datetime', 'uid' => 'string',
+        ])->execute();
+        $this->db->createCommand()->createTable('calendar_booking_activity', [
+            'id' => 'pk',
+            'bookingId' => 'integer', 'type' => 'string', 'data' => 'text',
             'dateCreated' => 'datetime', 'dateUpdated' => 'datetime', 'uid' => 'string',
         ])->execute();
         $calendar = new CalendarModel(['id' => 1, 'name' => 'Room', 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC']]);
@@ -181,6 +187,22 @@ class BookingStorageTest extends TestCase
             $stored = $this->db->createCommand('SELECT * FROM calendar_bookings WHERE id = :id', [':id' => $booking->id])->queryOne();
             self::assertSame($expectedStatus, $stored['bookingStatus']);
             self::assertSame(Db::prepareDateForDb($newStart), $stored['startDate']);
+            $activity = BookingActivity::forBooking($booking->id);
+            self::assertCount(1, $activity);
+            self::assertSame($requireApproval ? 'requestedNewTime' : 'rescheduled', $activity[0]['type']);
+            self::assertSame('customer', $activity[0]['data']['source']);
+            self::assertSame($start->format(\DATE_ATOM), $activity[0]['data']['previous']['start']);
+            self::assertSame($newStart->format(\DATE_ATOM), $activity[0]['data']['current']['start']);
+
+            if ($requireApproval) {
+                \Craft::$app->notificationTemplates['requester'] = ['events' => [Booking::REQUESTED]];
+                $service->manageCustomerBooking('test', 'reschedule', BookingManagement::snapshot($updated), '', $newStart->modify('+30 minutes'));
+                self::assertCount(1, $this->queue->jobs);
+                self::assertSame($booking->id, $this->queue->jobs[0]->bookingId);
+                self::assertSame('requested', $this->queue->jobs[0]->activityNotification);
+                self::assertStringContainsString('Status: Requested', $this->queue->jobs[0]->body);
+                \Craft::$app->notificationTemplates['requester'] = ['enabled' => false];
+            }
         }
     }
 
@@ -364,6 +386,7 @@ class BookingStorageTest extends TestCase
         $booking->afterSave(false);
         $transaction->rollBack();
         self::assertSame([], $this->queue->jobs);
+        self::assertSame([], BookingActivity::forBooking(1));
         $transaction = $this->db->beginTransaction();
         $inner = $this->db->beginTransaction();
         $booking->afterSave(false);
@@ -380,6 +403,8 @@ class BookingStorageTest extends TestCase
         $transaction->commit();
         self::assertCount(1, $this->queue->jobs);
         self::assertStringContainsString('Status: Confirmed', $this->queue->jobs[0]->body);
+        self::assertSame(['confirmed'], array_column(BookingActivity::forBooking(1), 'type'));
+        self::assertSame([], BookingActivity::forBooking(2));
     }
 
     public function testSeparateAudienceTemplatesAreRenderedAndQueuedOnlyAfterCommit(): void
@@ -552,6 +577,7 @@ class BookingStorageTest extends TestCase
         $transaction->commit();
         self::assertCount(1, $this->queue->jobs);
         self::assertStringContainsString('Status: Confirmed', $this->queue->jobs[0]->body);
+        self::assertSame(['confirmed', 'createdRequest'], array_column(BookingActivity::forBooking(3), 'type'));
     }
 
     public function testAutoConfirmationAndRestoreUseTheirOwnTriggersWithoutDuplicateMail(): void

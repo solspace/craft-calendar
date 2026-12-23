@@ -23,6 +23,7 @@ use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Jobs\SendBookingNotification;
 use Solspace\Calendar\Library\Helpers\DateFormatHelper;
 use Solspace\Calendar\Library\Scheduling\Availability;
+use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
 use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Library\Scheduling\BookingNotifications;
@@ -595,13 +596,15 @@ class BookingsService extends Component
                 return true;
             }
 
-            $booking->applyTrashStatus($reason, \Craft::$app->getUser()->getIdentity());
+            $user = \Craft::$app->getUser()->getIdentity();
+            $booking->applyTrashStatus($reason, $user);
             $statusFields = [
                 'bookingStatus', 'statusChangedAt', 'statusChangedById', 'statusChangedByName', 'statusChangeSource',
                 'declineReasonLabel', 'declineReasonMessage', 'declineReasonIcon',
                 'cancellationReasonLabel', 'cancellationReasonMessage', 'cancellationReasonIcon',
             ];
             Db::update(Booking::TABLE, array_intersect_key($booking->getRecordData(), array_flip($statusFields)), ['id' => $booking->id]);
+            BookingActivity::recordSave($booking, $previous, $user, $user ? 'user' : 'system');
             if ($sendEmail && '' !== trim($booking->customerEmail)) {
                 $this->scheduleNotification($booking, $previous, trashed: true);
             }
@@ -636,6 +639,9 @@ class BookingsService extends Component
                     $record = $snapshot->getRecordData();
                     $previous = $context['previous'];
                     $events = BookingNotifications::events($record, $previous, $context['restored']);
+                    if ($snapshot->customerManaged && Booking::REQUESTED === $snapshot->bookingStatus && ['changed'] === $events) {
+                        $events[] = Booking::REQUESTED;
+                    }
                     $rescheduled = ['changed'] === $events && \in_array($snapshot->bookingStatus, [Booking::REQUESTED, Booking::CONFIRMED], true);
                     $confirmedWithChanges = Booking::REQUESTED === ($previous['bookingStatus'] ?? null)
                         && \in_array(Booking::CONFIRMED, $events, true)
@@ -698,9 +704,6 @@ class BookingsService extends Component
         $settings = $calendar->getSchedulingSettings();
         $templates = BookingNotificationSettings::fromProjectConfig();
         $recipients = ['requester' => $booking->customerEmail];
-        if ($booking->customerManaged && Booking::REQUESTED === $booking->bookingStatus && ['changed'] === $events) {
-            $recipients = [];
-        }
         if (!$requesterOnly && ($staffEmails = $settings->getNotificationEmails())) {
             $recipients['admin'] = \count($staffEmails) === 1 ? $staffEmails[0] : $staffEmails;
         }
@@ -709,10 +712,22 @@ class BookingsService extends Component
                 continue;
             }
 
+            $notification = null !== $previous && ['changed'] === $events ? 'rescheduled' : $booking->bookingStatus;
+
             try {
                 $message = BookingNotifications::renderForBooking($booking, $calendar, $audience, $templates, $previous);
-                Queue::push(new SendBookingNotification(['recipient' => $recipient, 'staffNotesExcluded' => true] + $templates->getDeliverySettings($audience) + $message));
+                $job = new SendBookingNotification([
+                    'recipient' => $recipient,
+                    'staffNotesExcluded' => true,
+                    'bookingId' => $booking->id,
+                    'activityAudience' => $audience,
+                    'activityNotification' => $notification,
+                ] + $templates->getDeliverySettings($audience) + $message);
+                if (null === Queue::push($job)) {
+                    BookingActivity::recordEmail($booking->id, $audience, $notification, 'queueFailed');
+                }
             } catch (\Throwable $exception) {
+                BookingActivity::recordEmail($booking->id, $audience, $notification, 'queueFailed');
                 \Craft::error('Could not queue booking notification: '.$exception->getMessage(), __METHOD__);
             }
         }

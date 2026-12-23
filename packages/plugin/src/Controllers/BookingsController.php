@@ -13,6 +13,7 @@ use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Library\Helpers\DateFormatHelper;
 use Solspace\Calendar\Library\Helpers\TimezoneHelper;
 use Solspace\Calendar\Library\Scheduling\Availability;
+use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
 use Solspace\Calendar\Library\Scheduling\BookingHistory;
 use Solspace\Calendar\Library\Scheduling\BookingManagement;
@@ -399,6 +400,7 @@ class BookingsController extends BaseController
 
     public function actionEdit(?int $bookingId = null): Response
     {
+        $this->requireCpRequest();
         $calendars = $this->manageableCalendars($bookingId ? 'view' : 'create');
         $booking = $bookingId ? Booking::find()->id($bookingId)->one() : new Booking();
         if (!$booking) {
@@ -1152,7 +1154,18 @@ class BookingsController extends BaseController
         $service = Calendar::getInstance()->bookings;
         $canEdit = $service->can($booking->getCalendar(), $booking->id ? 'edit' : 'create');
 
-        return $this->renderTemplate('calendar/bookings/edit', $this->variables() + $this->statusReasonPreferences() + ['booking' => $booking, 'originalStatus' => $originalStatus ?? $booking->bookingStatus, 'statusReason' => $statusReason, 'saveFailed' => $saveFailed, 'fieldLayout' => $booking->getFieldLayout(), 'canSaveBooking' => $canEdit, 'canChooseTime' => $canEdit && (!$booking->id || $service->can($booking->getCalendar(), 'reschedule')), 'canChangeStatus' => $canEdit && $service->can($booking->getCalendar(), 'status'), 'canDeleteBooking' => $booking->id && $service->can($booking->getCalendar(), 'delete')]);
+        return $this->renderTemplate('calendar/bookings/edit', $this->variables() + $this->statusReasonPreferences() + [
+            'booking' => $booking,
+            'activity' => $booking->id ? BookingActivity::forBooking($booking->id) : [],
+            'originalStatus' => $originalStatus ?? $booking->bookingStatus,
+            'statusReason' => $statusReason,
+            'saveFailed' => $saveFailed,
+            'fieldLayout' => $booking->getFieldLayout(),
+            'canSaveBooking' => $canEdit,
+            'canChooseTime' => $canEdit && (!$booking->id || $service->can($booking->getCalendar(), 'reschedule')),
+            'canChangeStatus' => $canEdit && $service->can($booking->getCalendar(), 'status'),
+            'canDeleteBooking' => $booking->id && $service->can($booking->getCalendar(), 'delete'),
+        ]);
     }
 
     private function statusReasonPreferences(): array
