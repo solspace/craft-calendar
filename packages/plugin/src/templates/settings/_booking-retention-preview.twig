@@ -1,54 +1,70 @@
-{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\BookingDatePickerBundle') %}
-{% import '_includes/forms' as forms %}
-
 <section id="booking-retention-preview" aria-labelledby="booking-retention-preview-heading" data-url="{{ cpUrl('calendar/settings/bookings') }}">
     <h3 id="booking-retention-preview-heading">{{ 'Retention Preview'|t('calendar') }}</h3>
-    <div class="flex flex-wrap">
-        <div>
-            <label class="visually-hidden" for="retention-preview-cutoff">{{ 'Cutoff Date'|t('calendar') }}</label>
-            {{ forms.text({
-                id: 'retention-preview-cutoff',
-                type: 'date',
-                inputAttributes: {data: {'calendar-booking-date': true}},
-                max: 'now'|date('Y-m-d', 'UTC'),
-                describedBy: 'retention-preview-help',
-            }) }}
-        </div>
-        <button type="button" class="btn" data-preview>{{ 'Preview Bookings'|t('calendar') }}</button>
-    </div>
-    <p id="retention-preview-help" class="light">{{ 'Uses midnight UTC at the start of the selected date. The preview leaves bookings and settings unchanged.'|t('calendar') }}</p>
+    <p id="retention-preview-help" class="light">{{ 'See which bookings the retention command would erase using the period entered above. The preview leaves bookings and settings unchanged.'|t('calendar') }}</p>
+    <button type="button" class="btn" data-preview aria-describedby="retention-preview-help">{{ 'Preview Bookings'|t('calendar') }}</button>
     <p class="error" role="alert" data-preview-error hidden>{{ 'The retention preview couldn’t load. Try again.'|t('calendar') }}</p>
     <div data-preview-results></div>
 </section>
 
+{% css %}
+    {% include 'calendar/bookings/_status-colors-css' %}
+    #booking-retention-preview {
+        padding: 16px;
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-lg,6px);
+        background: var(--secondary-pane-bg,var(--pane-bg));
+    }
+
+    #retention-preview-help { max-inline-size: 105ch; margin: 4px 0 12px; }
+    #booking-retention-preview [data-preview-results]:not(:empty) { border-block-start: 1px solid var(--border-hairline); margin-block-start: 16px; padding-block-start: 12px; }
+    #booking-retention-preview [data-preview-summary] { margin: 0 0 8px; font-weight: 600; }
+    #booking-retention-preview [data-preview-summary]:last-child { margin-block-end: 0; }
+    .retention-preview-table {
+        overflow-x: auto;
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-lg,6px);
+        background: var(--pane-bg);
+    }
+    .retention-preview-table th, .retention-preview-table td { padding: 10px 12px; text-align: start; vertical-align: middle; }
+    .retention-preview-table thead th { background: var(--secondary-pane-bg,var(--gray-100)); white-space: nowrap; }
+    .retention-preview-table tbody tr > * { border-block-start: 1px solid var(--border-hairline); }
+    .retention-preview-table tbody tr:nth-child(even) { background: color-mix(in srgb,var(--secondary-pane-bg,var(--gray-100)) 45%,var(--pane-bg)); }
+    .retention-preview-customer { min-inline-size: 11rem; overflow-wrap: anywhere; }
+    .retention-preview-detail { display: block; font-size: 12px; font-weight: 400; margin-block-start: 2px; }
+    .retention-preview-timestamp { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .retention-preview-status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .retention-preview-status .status { flex: none; margin: 0; }
+    #booking-retention-preview .buttons { margin-block-start: 10px; }
+{% endcss %}
+
 {% js %}
     (() => {
         const preview = document.getElementById('booking-retention-preview');
-        const cutoff = preview.querySelector('#retention-preview-cutoff');
+        const period = document.getElementById('bookingRetentionDays');
         const button = preview.querySelector('[data-preview]');
         const results = preview.querySelector('[data-preview-results]');
         const error = preview.querySelector('[data-preview-error]');
+        let previewedAt;
 
-        async function loadPreview(page) {
-            if (button.disabled) {
-                return;
-            }
-            cutoff.setCustomValidity(cutoff.value ? '' : Craft.t('calendar', 'Choose a valid cutoff date no later than today (UTC).'));
-            if (!cutoff.reportValidity()) {
+        async function loadPreview(page, referenceTime) {
+            if (button.disabled || period.disabled || !period.reportValidity()) {
                 return;
             }
 
+            const days = period.valueAsNumber;
             button.disabled = true;
-            cutoff.disabled = true;
             results.setAttribute('aria-busy', 'true');
             error.hidden = true;
             try {
                 const form = new URLSearchParams({
                     action: 'calendar/settings/preview-booking-retention',
-                    cutoff: cutoff.value,
+                    days,
                     page,
                     [Craft.csrfTokenName]: Craft.csrfTokenValue,
                 });
+                if (referenceTime) {
+                    form.set('previewedAt', referenceTime);
+                }
                 const response = await fetch(preview.dataset.url, {
                     method: 'POST',
                     headers: {Accept: 'application/json'},
@@ -58,33 +74,30 @@
                     throw new Error();
                 }
                 const data = await response.json();
+                if (period.valueAsNumber !== days || period.disabled) {
+                    return;
+                }
+                previewedAt = data.previewedAt;
                 results.innerHTML = data.html;
                 results.querySelector('[data-preview-summary]').focus();
             } catch {
-                error.hidden = false;
+                error.hidden = period.valueAsNumber !== days || period.disabled;
             } finally {
                 results.removeAttribute('aria-busy');
-                cutoff.disabled = false;
                 button.disabled = false;
             }
         }
 
-        cutoff.addEventListener('input', () => {
-            cutoff.setCustomValidity('');
+        period.addEventListener('input', () => {
+            previewedAt = undefined;
             results.replaceChildren();
             error.hidden = true;
-        });
-        cutoff.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                loadPreview(1);
-            }
         });
         button.addEventListener('click', () => loadPreview(1));
         results.addEventListener('click', (event) => {
             const page = event.target.closest('[data-preview-page]');
             if (page) {
-                loadPreview(page.dataset.previewPage);
+                loadPreview(page.dataset.previewPage, previewedAt);
             }
         });
     })();

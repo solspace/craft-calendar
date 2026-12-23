@@ -39,7 +39,7 @@
         {{ forms.textField({
             fieldClass: 'calendar-booking-label-field',
             label: "Resource Label (Plural)"|t('calendar'),
-            instructions: "The name for multiple booking calendars, such as Massage Therapists or Dining Halls. For Staff, use Staff in both fields. Leave blank to use Calendars."|t('calendar'),
+            instructions: "The name for multiple booking calendars, such as Massage Therapists or Dining Halls. Leave blank to use Calendars."|t('calendar'),
             placeholder: "Calendars"|t('calendar'),
             id: 'bookingResourceLabelPlural',
             name: 'settings[bookingResourceLabelPlural]',
@@ -111,33 +111,89 @@
 
         <hr>
         <h2>{{ 'Booking Retention'|t('calendar') }}</h2>
-        {{ forms.textField({
-            label: 'Retention period in days'|t('calendar'),
-            instructions: 'Count from the later of the booking end or last update. Run the booking retention command on a schedule to erase expired records. Set to 0 to disable retention.'|t('calendar'),
-            id: 'bookingRetentionDays',
-            name: 'settings[bookingRetentionDays]',
-            value: settings.bookingRetentionDays,
-            type: 'number',
-            min: 0,
-            max: 36500,
-            step: 1,
-            errors: settings.getErrors('bookingRetentionDays'),
+        {% set retentionEnabled = settings.getBookingRetentionDays() > 0 or settings.hasErrors('bookingRetentionDays') %}
+        {{ forms.lightswitchField({
+            label: 'Enable booking retention'|t('calendar'),
+            instructions: 'Run the booking retention command on a schedule to erase expired records.'|t('calendar'),
+            id: 'booking-retention-enabled',
+            on: retentionEnabled,
+            containerAttributes: {aria: {controls: 'booking-retention-options'}},
         }) }}
+        {{ hiddenInput('settings[bookingRetentionDays]', 0, {id: 'booking-retention-disabled-value', disabled: retentionEnabled}) }}
 
-        {% if currentUser.admin %}
-            {% include 'calendar/settings/_booking-retention-preview' %}
-        {% endif %}
+        <div id="booking-retention-options"{{ not retentionEnabled ? ' hidden' }}>
+            {{ forms.textField({
+                label: 'Retention period'|t('calendar'),
+                instructions: 'The retention period starts when the booking ends. If the booking is updated after it ends, the period starts again from that update.'|t('calendar'),
+                id: 'bookingRetentionDays',
+                name: 'settings[bookingRetentionDays]',
+                value: retentionEnabled ? settings.bookingRetentionDays : '',
+                type: 'number',
+                unit: 'days'|t('calendar'),
+                min: 1,
+                max: 36500,
+                step: 1,
+                inputAttributes: {disabled: not retentionEnabled},
+                required: true,
+                errors: settings.getErrors('bookingRetentionDays'),
+            }) }}
+
+            {% if currentUser.admin %}
+                {% include 'calendar/settings/_booking-retention-preview' %}
+            {% endif %}
+        </div>
     </form>
 
 {% endblock %}
+
+{% js %}
+    (() => {
+        const toggle = document.getElementById('booking-retention-enabled');
+        const options = document.getElementById('booking-retention-options');
+        const days = document.getElementById('bookingRetentionDays');
+        const disabledValue = document.getElementById('booking-retention-disabled-value');
+        $(toggle).on('change', () => {
+            const enabled = toggle.getAttribute('aria-checked') === 'true';
+            days.disabled = !enabled;
+            disabledValue.disabled = enabled;
+            options.hidden = !enabled;
+        });
+    })();
+{% endjs %}
 
 {% css %}
     .calendar-booking-label-field > .input {
         max-inline-size: min(100%, max(50%, 30rem));
     }
 
+    #bookingRetentionDays-field .input > .flex {
+        position: relative;
+        display: block;
+        inline-size: min(100%,14rem);
+    }
+
     #bookingRetentionDays {
-        max-inline-size: 8.25rem;
+        -moz-appearance: textfield;
+        appearance: textfield;
+        inline-size: 100%;
+        padding-inline-end: 6.5em;
+    }
+
+    #bookingRetentionDays::-webkit-inner-spin-button,
+    #bookingRetentionDays::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    #bookingRetentionDays-field .input .label {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: 12px;
+        display: flex;
+        align-items: center;
+        margin: 0;
+        font-size: 13px;
+        pointer-events: none;
     }
 
     :is(#booking-decline-reasons, #booking-cancellation-reasons) .icon-picker {

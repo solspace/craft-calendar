@@ -170,7 +170,12 @@ final class BookingData
             return [];
         }
 
-        return self::ids(self::expired($now->setTimezone(new \DateTimeZone('UTC'))->modify('-'.$days.' days'))->limit(self::BATCH_SIZE), 'b.id');
+        return self::ids(self::expired(self::retentionCutoff($days, $now))->limit(self::BATCH_SIZE), 'b.id');
+    }
+
+    public static function retentionCutoff(int $days, \DateTimeImmutable $now): \DateTimeImmutable
+    {
+        return $now->setTimezone(new \DateTimeZone('UTC'))->modify('-'.$days.' days');
     }
 
     public static function preview(\DateTimeImmutable $cutoff): iterable
@@ -178,9 +183,14 @@ final class BookingData
         return self::previewQuery($cutoff)->each();
     }
 
-    public static function previewPage(\DateTimeImmutable $cutoff, int $offset, int $limit): array
+    public static function previewPage(\DateTimeImmutable $cutoff, int $offset, int $limit, bool $includeDetails = false): array
     {
-        return self::previewQuery($cutoff)->offset($offset)->limit($limit)->all();
+        $query = self::previewQuery($cutoff);
+        if ($includeDetails) {
+            $query->addSelect(['b.customerName', 'b.customerEmail', 'b.startDate', 'calendarName' => 'c.name']);
+        }
+
+        return $query->offset($offset)->limit($limit)->all();
     }
 
     public static function previewCount(\DateTimeImmutable $cutoff): int
@@ -207,7 +217,7 @@ final class BookingData
         $erased = $skipped = 0;
         foreach (self::expiredIds($days, $now) as $id) {
             $deleted = BookingSelection::locked([$id], static function () use ($id, $days, $now): bool {
-                $cutoff = $now->setTimezone(new \DateTimeZone('UTC'))->modify('-'.$days.' days');
+                $cutoff = self::retentionCutoff($days, $now);
                 if (!self::expired($cutoff)->andWhere(['b.id' => $id])->exists()) {
                     return false;
                 }

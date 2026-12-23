@@ -130,24 +130,34 @@ class SettingsController extends BaseController
         $this->requireAdmin();
         Calendar::getInstance()->requirePro();
 
-        $cutoff = BookingData::previewCutoff($this->request->getBodyParam('cutoff'));
-        if (!$cutoff) {
-            throw new BadRequestHttpException(Calendar::t('Choose a valid cutoff date no later than today (UTC).'));
+        $days = filter_var($this->request->getBodyParam('days'), \FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => BookingData::MAX_RETENTION_DAYS],
+        ]);
+        if (false === $days) {
+            throw new BadRequestHttpException(Calendar::t('Enter a valid retention period in days.'));
         }
 
+        $now = new \DateTimeImmutable();
+        $previewedAt = filter_var($this->request->getBodyParam('previewedAt'), \FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => $now->getTimestamp()],
+        ]) ?: $now->getTimestamp();
+        $cutoff = BookingData::retentionCutoff($days, $now->setTimestamp($previewedAt));
         $pageSize = 25;
         $total = BookingData::previewCount($cutoff);
         $page = (int) filter_var($this->request->getBodyParam('page'), \FILTER_VALIDATE_INT);
         $page = min(max(1, $page), max(1, (int) ceil($total / $pageSize)));
         $offset = ($page - 1) * $pageSize;
-        $rows = BookingData::previewPage($cutoff, $offset, $pageSize);
+        $rows = BookingData::previewPage($cutoff, $offset, $pageSize, includeDetails: true);
+        $viewableCalendars = Calendar::getInstance()->bookings->getManageableCalendars();
 
         \Craft::$app->getResponse()->setNoCacheHeaders();
 
         return $this->asJson([
+            'previewedAt' => $previewedAt,
             'html' => $this->getView()->renderTemplate('calendar/settings/_booking-retention-results', [
                 'rows' => $rows,
-                'cutoff' => $cutoff->format('Y-m-d'),
+                'viewableCalendars' => $viewableCalendars,
+                'cutoff' => $cutoff->format('Y-m-d H:i:s'),
                 'total' => $total,
                 'offset' => $offset,
                 'page' => $page,

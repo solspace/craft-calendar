@@ -1,37 +1,59 @@
-<p tabindex="-1" data-preview-summary>
+{% set statusColors = {requested: 'booking-requested', confirmed: 'green', declined: 'red', cancelled: 'disabled'} %}
+<p id="retention-preview-summary" tabindex="-1" data-preview-summary>
     {% if total %}
-        {{ 'Showing {first}–{last} of {total} eligible bookings through {cutoff} (UTC).'|t('calendar', {
+        {{ 'Showing {first}–{last} of {total} eligible bookings as of {cutoff} UTC.'|t('calendar', {
             first: offset + 1,
             last: offset + rows|length,
             total,
             cutoff,
         }) }}
     {% else %}
-        {{ 'No bookings were eligible through {cutoff} (UTC).'|t('calendar', {cutoff}) }}
+        {{ 'No bookings were eligible as of {cutoff} UTC.'|t('calendar', {cutoff}) }}
     {% endif %}
 </p>
 {% if rows %}
-    <div class="tableview">
+    <div class="retention-preview-table" role="region" aria-labelledby="retention-preview-summary" tabindex="0">
         <table class="data fullwidth">
             <thead>
                 <tr>
-                    <th scope="col">{{ 'ID'|t('app') }}</th>
+                    <th scope="col">{{ 'Customer'|t('calendar') }}</th>
                     <th scope="col">{{ 'Calendar'|t('calendar') }}</th>
                     <th scope="col">{{ 'Status'|t('calendar') }}</th>
-                    <th scope="col">{{ 'Booking End (UTC)'|t('calendar') }}</th>
+                    <th scope="col">{{ 'Booking (UTC)'|t('calendar') }}</th>
                     <th scope="col">{{ 'Last Updated (UTC)'|t('calendar') }}</th>
                     <th scope="col">{{ 'In Trash'|t('calendar') }}</th>
+                    <th scope="col">{{ 'ID'|t('app') }}</th>
                 </tr>
             </thead>
             <tbody>
                 {% for booking in rows %}
                     <tr>
-                        <td>{{ booking.id }}</td>
-                        <td>{{ booking.calendarHandle ?? '#' ~ booking.calendarId }}</td>
-                        <td>{{ booking.bookingStatus|capitalize|t('calendar') }}</td>
-                        <td>{{ booking.endDate }}</td>
-                        <td>{{ booking.dateUpdated }}</td>
+                        <th scope="row" class="retention-preview-customer">
+                            {% if booking.dateDeleted is null and viewableCalendars[booking.calendarId] is defined %}
+                                <a href="{{ cpUrl('calendar/bookings/' ~ booking.id) }}" target="_blank" rel="noopener">{{ booking.customerName is not empty ? booking.customerName : '#' ~ booking.id }}</a>
+                            {% else %}
+                                <span>{{ booking.customerName is not empty ? booking.customerName : '—' }}</span>
+                            {% endif %}
+                            {% if booking.customerEmail is not empty %}<span class="light retention-preview-detail">{{ booking.customerEmail }}</span>{% endif %}
+                        </th>
+                        <td>{{ booking.calendarName ?? booking.calendarHandle ?? '#' ~ booking.calendarId }}</td>
+                        <td><span class="retention-preview-status"><span class="status {{ statusColors[booking.bookingStatus] ?? 'disabled' }}" aria-hidden="true"></span>{{ booking.bookingStatus|capitalize|t('calendar') }}</span></td>
+                        {% set start = booking.startDate ? date(booking.startDate ~ ' UTC') : null %}
+                        {% set end = date(booking.endDate ~ ' UTC') %}
+                        {% set updated = date(booking.dateUpdated ~ ' UTC') %}
+                        <td class="retention-preview-timestamp">
+                            {% if start and start|date('Y-m-d', 'UTC') != end|date('Y-m-d', 'UTC') %}
+                                {{ start|date('medium', 'UTC') }} –
+                            {% endif %}
+                            {{ end|date('medium', 'UTC') }}
+                            <span class="light retention-preview-detail">
+                                {% if start %}<time datetime="{{ start|atom }}">{{ start|time('short', 'UTC')|calendarTimeLabel }}</time> – {% endif %}
+                                <time datetime="{{ end|atom }}">{{ end|time('short', 'UTC')|calendarTimeLabel }}</time>
+                            </span>
+                        </td>
+                        <td class="retention-preview-timestamp"><time datetime="{{ updated|atom }}">{{ updated|date('medium', 'UTC') }}<span class="light retention-preview-detail">{{ updated|time('short', 'UTC')|calendarTimeLabel }}</span></time></td>
                         <td>{{ (booking.dateDeleted is not null ? 'Yes' : 'No')|t('calendar') }}</td>
+                        <td class="light">{{ booking.id }}</td>
                     </tr>
                 {% endfor %}
             </tbody>

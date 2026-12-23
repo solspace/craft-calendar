@@ -85,7 +85,7 @@ class BookingStorageTest extends TestCase
         }
         $this->db->createCommand()->createTable('elements', ['id' => 'integer PRIMARY KEY', 'dateDeleted' => 'datetime', 'dateUpdated' => 'datetime'])->execute();
         $this->db->createCommand()->createTable('calendar_events', ['id' => 'integer PRIMARY KEY', 'calendarId' => 'integer'])->execute();
-        $this->db->createCommand()->createTable('calendar_calendars', ['id' => 'integer PRIMARY KEY', 'handle' => 'string', 'type' => 'string', 'scheduling' => 'text'])->execute();
+        $this->db->createCommand()->createTable('calendar_calendars', ['id' => 'integer PRIMARY KEY', 'name' => 'string', 'handle' => 'string', 'type' => 'string', 'scheduling' => 'text'])->execute();
         $this->db->createCommand()->createTable('calendar_bookings', [
             'id' => 'integer PRIMARY KEY', 'calendarId' => 'integer',
             'customerSiteId' => 'integer', 'startDate' => 'datetime', 'endDate' => 'datetime',
@@ -105,7 +105,7 @@ class BookingStorageTest extends TestCase
             'dateCreated' => 'datetime', 'dateUpdated' => 'datetime', 'uid' => 'string',
         ])->execute();
         $calendar = new CalendarModel(['id' => 1, 'name' => 'Room', 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC']]);
-        $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'handle' => 'room', 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
+        $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'name' => 'Room', 'handle' => 'room', 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
         $calendars = $this->createMock(CalendarsService::class);
         $calendars->method('getCalendarById')->willReturn($calendar);
         $this->service = new class extends BookingsService {
@@ -287,6 +287,13 @@ class BookingStorageTest extends TestCase
         self::assertSame($old, $preview[0]['dateDeleted']);
         self::assertSame(1, BookingData::previewCount($cutoff));
         self::assertSame($preview, BookingData::previewPage($cutoff, 0, 1));
+        self::assertArrayNotHasKey('customerEmail', $preview[0]);
+        $detailed = BookingData::previewPage($cutoff, 0, 1, includeDetails: true);
+        self::assertSame('Room', $detailed[0]['calendarName']);
+        self::assertSame($this->booking(1)->customerName, $detailed[0]['customerName']);
+        self::assertSame('customer@example.test', $detailed[0]['customerEmail']);
+        self::assertNotEmpty($detailed[0]['startDate']);
+        self::assertSame($old, $detailed[0]['endDate']);
         self::assertSame([], BookingData::previewPage($cutoff, 1, 1));
         self::assertSame([1], BookingData::expiredIds(30, $now));
 
@@ -305,6 +312,25 @@ class BookingStorageTest extends TestCase
         self::assertNull(BookingData::previewCutoff('2021-02-29'));
         self::assertNull(BookingData::previewCutoff('2099-01-01'));
         self::assertNull(BookingData::previewCutoff(['2020-01-01']));
+    }
+
+    public function testRetentionPreviewPaginatesOneHundredEligibleBookings(): void
+    {
+        $now = new \DateTimeImmutable('2026-12-15T06:34:56-06:00');
+        $cutoff = BookingData::retentionCutoff(30, $now);
+        self::assertSame('2026-11-15T12:34:56+00:00', $cutoff->format(\DATE_ATOM));
+
+        $timestamp = $cutoff->format('Y-m-d H:i:s');
+        $this->db->createCommand()->update('elements', ['dateUpdated' => $timestamp], ['id' => [1, 2]])->execute();
+        $this->db->createCommand()->batchInsert('elements', ['id', 'dateUpdated'], array_map(static fn (int $id) => [$id, $timestamp], range(3, 100)))->execute();
+        $this->db->createCommand()->batchInsert('calendar_bookings', ['id', 'calendarId', 'endDate'], array_map(static fn (int $id) => [$id, 1, $timestamp], range(3, 100)))->execute();
+
+        self::assertSame(100, BookingData::previewCount($cutoff));
+        foreach ([0, 25, 50, 75] as $offset) {
+            $page = BookingData::previewPage($cutoff, $offset, 25);
+            self::assertSame(range($offset + 1, $offset + 25), array_map('intval', array_column($page, 'id')));
+        }
+        self::assertSame([], BookingData::previewPage($cutoff, 100, 25));
     }
 
     public function testPrivacyLookupGroupsBookingsAndQuarantineWithinTheRequestedCalendars(): void
