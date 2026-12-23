@@ -2,64 +2,206 @@
 
 {% import '_includes/forms' as forms %}
 
-{% set title = 'Booking Data Privacy'|t('calendar') %}
+{% set title = 'Customer Booking Data'|t('calendar') %}
 {% set bookingView = 'privacy' %}
 
+{% macro counts(bookingCount, spamCount) -%}
+    <span class="booking-privacy-counts">
+        <span>{{ '{count, plural, one{# booking record} other{# booking records}}'|t('calendar', {count: bookingCount}) }}</span>
+        <span>{{ '{count, plural, one{# spam request} other{# spam requests}}'|t('calendar', {count: spamCount}) }}</span>
+    </span>
+{%- endmacro %}
+
 {% block content %}
-    {% if resource is defined %}
-        <h2>{{ resource.name }}</h2>
-        <p>{{ email }}</p>
-        <p>{{ '{count, plural, one{# booking record} other{# booking records}}'|t('calendar', {count: bookingCount}) }} · {{ '{count, plural, one{# quarantined request} other{# quarantined requests}}'|t('calendar', {count: spamCount}) }}</p>
-        {% if bookingCount or spamCount %}
-            <form method="post">
-                {{ csrfInput() }}
-                {{ actionInput('calendar/booking-data/export') }}
-                {{ hiddenInput('calendarId', resource.id) }}
-                {{ hiddenInput('email', email) }}
-                <button type="submit" class="btn">{{ 'Download booking data'|t('calendar') }}</button>
-            </form>
-            {% if canErase %}
-                <hr>
-                <h2>{{ 'Permanently Erase Booking Data'|t('calendar') }}</h2>
-                <p>{{ 'Erasure removes the matching bookings, their Activity, and quarantined requests. It releases reserved times without sending email.'|t('calendar') }}</p>
-                <form method="post">
-                    {{ csrfInput() }}
-                    {{ actionInput('calendar/booking-data/erase') }}
-                    {{ hiddenInput('calendarId', resource.id) }}
-                    {{ hiddenInput('email', email) }}
-                    {{ hiddenInput('snapshot', snapshot) }}
-                    {{ forms.checkboxField({
-                        name: 'confirmErase',
-                        value: '1',
-                        label: 'I confirm that these records should be permanently erased.'|t('calendar'),
-                        inputAttributes: {required: true},
-                    }) }}
-                    <button type="submit" class="btn submit">{{ 'Erase booking data'|t('calendar') }}</button>
-                </form>
+    {% import _self as privacy %}
+    <div class="booking-privacy">
+        {% if resource is defined %}
+            <div class="booking-privacy-summary">
+                <div>
+                    <h2 class="booking-privacy-calendar">
+                        {% if color %}<span class="color-indicator" style="background-color:{{ color }}" aria-hidden="true"></span>{% endif %}
+                        <span>{{ resource.name }}</span>
+                    </h2>
+                    <p class="booking-privacy-email">
+                        <span class="booking-privacy-icon" aria-hidden="true">{{ iconSvg('envelope') }}</span>
+                        <span>{{ email }}</span>
+                    </p>
+                    <p class="light">{{ privacy.counts(bookingCount, spamCount) }}</p>
+                </div>
+                {% if bookingCount or spamCount %}
+                    <form method="post">
+                        {{ csrfInput() }}
+                        {{ actionInput('calendar/booking-data/export') }}
+                        {{ hiddenInput('calendarId', resource.id) }}
+                        {{ hiddenInput('email', email) }}
+                        <button type="submit" class="btn booking-privacy-download">
+                            <span class="booking-privacy-icon" aria-hidden="true">{{ iconSvg('download') }}</span>
+                            <span>{{ 'Download booking data'|t('calendar') }}</span>
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+            {% if canErase and (bookingCount or spamCount) %}
+                <section class="booking-privacy-erase" aria-labelledby="booking-privacy-erase-heading">
+                    <h2 id="booking-privacy-erase-heading">
+                        <span class="booking-privacy-icon" data-icon="alert" aria-hidden="true"></span>
+                        <span>{{ 'Permanently Erase Booking Data'|t('calendar') }}</span>
+                    </h2>
+                    <p>{{ 'Erasure removes the matching bookings, their Activity, and spam requests. It releases reserved times without sending email.'|t('calendar') }}</p>
+                    <form method="post">
+                        {{ csrfInput() }}
+                        {{ actionInput('calendar/booking-data/erase') }}
+                        {{ hiddenInput('calendarId', resource.id) }}
+                        {{ hiddenInput('email', email) }}
+                        {{ hiddenInput('snapshot', snapshot) }}
+                        {{ forms.checkboxField({
+                            name: 'confirmErase',
+                            value: '1',
+                            label: 'I confirm that these records should be permanently erased.'|t('calendar'),
+                            inputAttributes: {required: true},
+                        }) }}
+                        <button type="submit" class="btn submit">{{ 'Erase booking data'|t('calendar') }}</button>
+                    </form>
+                </section>
             {% endif %}
+            <div class="booking-privacy-footer">
+                {% if lookupFilter is not null %}
+                    <form method="post">
+                        {{ csrfInput() }}
+                        {{ actionInput('calendar/booking-data/lookup') }}
+                        {{ hiddenInput('calendarId', lookupFilter) }}
+                        {{ hiddenInput('email', email) }}
+                        <button type="submit" class="btn">{{ 'Back to results'|t('calendar') }}</button>
+                    </form>
+                {% endif %}
+                <a href="{{ cpUrl('calendar/bookings/privacy') }}">{{ 'Look up another email address'|t('calendar') }}</a>
+            </div>
+        {% elseif calendarOptions %}
+            <p>{{ 'Verify the customer’s identity before sharing or erasing booking data.'|t('calendar') }}</p>
+            <form method="post" class="booking-privacy-lookup">
+                {{ csrfInput() }}
+                {{ actionInput('calendar/booking-data/lookup') }}
+                {{ forms.selectizeField({
+                    label: 'Calendar'|t('calendar'),
+                    id: 'booking-privacy-calendar',
+                    name: 'calendarId',
+                    options: [{value: 'all', label: 'All accessible calendars'|t('calendar'), icon: 'calendar'}]|merge(calendarOptions),
+                    value: calendarFilter ?? 'all',
+                    selectizeOptions: {dropdownClass: 'selectize-dropdown calendar-choice-dropdown booking-privacy-calendar-dropdown', searchField: ['text']},
+                    required: true,
+                }) }}
+                {{ forms.textField({
+                    label: 'Customer Email'|t('calendar'),
+                    name: 'email',
+                    type: 'email',
+                    maxlength: 255,
+                    value: email ?? '',
+                    required: true,
+                }) }}
+                <button type="submit" class="btn">{{ 'Review booking data'|t('calendar') }}</button>
+            </form>
+            {% if matches is defined %}
+                <section class="booking-privacy-results" aria-labelledby="booking-privacy-results-heading">
+                    <h2 id="booking-privacy-results-heading">{{ 'Matching calendars'|t('calendar') }}</h2>
+                    {% if matches %}
+                        <ul class="booking-privacy-matches">
+                            {% for calendar in matches %}
+                                <li>
+                                    <div>
+                                        <h3 class="booking-privacy-calendar">
+                                            {% if calendar.color is defined %}<span class="color-indicator" style="background-color:{{ calendar.color }}" aria-hidden="true"></span>{% endif %}
+                                            <span>{{ calendar.label }}</span>
+                                        </h3>
+                                        <p class="light">{{ privacy.counts(calendar.bookingCount, calendar.spamCount) }}</p>
+                                    </div>
+                                    <form method="post">
+                                        {{ csrfInput() }}
+                                        {{ actionInput('calendar/booking-data/review') }}
+                                        {{ hiddenInput('calendarId', calendar.value) }}
+                                        {{ hiddenInput('lookupFilter', calendarFilter) }}
+                                        {{ hiddenInput('email', email) }}
+                                        <button type="submit" class="btn" aria-label="{{ 'Review booking data for {calendar}'|t('calendar', {calendar: calendar.label}) }}">{{ 'Review booking data'|t('calendar') }}</button>
+                                    </form>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="light">{{ 'No matches found.'|t('calendar') }}</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+        {% else %}
+            <p>{{ 'No booking calendars are available for privacy requests.'|t('calendar') }}</p>
         {% endif %}
-        <p><a href="{{ cpUrl('calendar/bookings/privacy') }}">{{ 'Look up another email address'|t('calendar') }}</a></p>
-    {% elseif calendarOptions %}
-        <p>{{ 'Verify the customer’s identity before sharing or erasing booking data.'|t('calendar') }}</p>
-        <form method="post">
-            {{ csrfInput() }}
-            {{ actionInput('calendar/booking-data/review') }}
-            {{ forms.selectField({
-                label: 'Calendar'|t('calendar'),
-                name: 'calendarId',
-                options: calendarOptions,
-                required: true,
-            }) }}
-            {{ forms.textField({
-                label: 'Customer Email'|t('calendar'),
-                name: 'email',
-                type: 'email',
-                maxlength: 255,
-                required: true,
-            }) }}
-            <button type="submit" class="btn submit">{{ 'Review booking data'|t('calendar') }}</button>
-        </form>
-    {% else %}
-        <p>{{ 'No booking calendars are available for privacy requests.'|t('calendar') }}</p>
-    {% endif %}
+    </div>
 {% endblock %}
+
+{% css %}
+    .booking-privacy { max-inline-size:760px; }
+    .booking-privacy-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px; }
+    .booking-privacy-summary > div { flex:1 1 260px; min-inline-size:0; }
+    .booking-privacy-summary h2 { margin:0 0 4px; }
+    .booking-privacy-summary p { margin:0; }
+    .booking-privacy-email {
+        display:flex;
+        align-items:center;
+        gap:4px;
+        color:var(--light-text-color);
+        font-size:13px;
+        overflow-wrap:anywhere;
+    }
+    .booking-privacy-summary .light { margin-block-start:6px; font-size:13px; }
+    .booking-privacy-counts { display:flex; flex-wrap:wrap; gap:4px 6px; }
+    .booking-privacy-counts > span {
+        padding:1px 7px;
+        border:1px solid var(--border-hairline);
+        border-radius:999px;
+        line-height:1.5;
+    }
+    .booking-privacy-download { display:inline-flex; align-items:center; gap:8px; }
+    .booking-privacy-icon { display:grid; flex:0 0 16px; place-items:center; inline-size:16px; block-size:16px; font-size:14px; line-height:1; }
+    .booking-privacy-icon svg { inline-size:14px; block-size:14px; fill:currentColor; }
+    .booking-privacy-email .booking-privacy-icon { flex-basis:14px; inline-size:14px; }
+    .booking-privacy-email .booking-privacy-icon svg { inline-size:12px; block-size:12px; }
+    .booking-privacy-erase {
+        --erase-color:light-dark(var(--fg-error,#ad2020),#ffa6a2);
+        margin-block-start:28px;
+        padding:16px;
+        border:1px solid color-mix(in srgb,var(--erase-color) 24%,var(--pane-bg,#fff));
+        border-radius:var(--radius-lg,6px);
+        background:color-mix(in srgb,var(--erase-color) 5%,var(--pane-bg,#fff));
+    }
+    #booking-privacy-erase-heading { display:flex; align-items:center; gap:8px; margin:0; color:var(--erase-color); font-size:15px; }
+    #booking-privacy-erase-heading .booking-privacy-icon { --icon-color:var(--erase-color); }
+    .booking-privacy-erase p { max-inline-size:68ch; margin:6px 0 12px; }
+    .booking-privacy-erase .field { margin:0 0 12px; }
+    .booking-privacy-footer { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin:16px 0 0; }
+    .booking-privacy-erase + .booking-privacy-footer { margin-block-start:24px; }
+    .booking-privacy-lookup { max-inline-size:420px; }
+    .booking-privacy-lookup .selectize,
+    .booking-privacy-lookup .selectize-control { inline-size:100%; }
+    .booking-privacy-lookup .selectize-input .item > .flex,
+    .booking-privacy-calendar-dropdown .option > .flex { align-items:center; gap:6px; }
+    .booking-privacy-lookup .color.small,
+    .booking-privacy-calendar-dropdown .color.small { flex:0 0 10px; inline-size:10px; block-size:10px; margin:0; }
+    .booking-privacy-calendar { display:flex; align-items:center; gap:8px; overflow-wrap:anywhere; }
+    .booking-privacy-calendar .color-indicator { flex:0 0 10px; inline-size:10px; block-size:10px; margin:0; border-radius:50%; box-shadow:inset 0 0 0 1px rgb(0 0 0 / 15%); }
+    .booking-privacy-results { margin-block-start:24px; padding-block-start:16px; border-block-start:1px solid var(--border-hairline); }
+    .booking-privacy-results h2 { margin:0 0 10px; }
+    .booking-privacy-matches { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+    .booking-privacy-matches li {
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        flex-wrap:wrap;
+        gap:8px 16px;
+        padding:12px 14px;
+        border:1px solid var(--border-hairline);
+        border-radius:var(--radius-lg,6px);
+        background:color-mix(in srgb,var(--secondary-pane-bg) 70%,var(--pane-bg));
+    }
+    .booking-privacy-matches h3,
+    .booking-privacy-matches p { margin:0; }
+    .booking-privacy-matches p { font-size:13px; margin-block-start:5px; }
+    .booking-privacy-matches h3:has(.color-indicator) + p { margin-inline-start:18px; }
+{% endcss %}

@@ -15,11 +15,41 @@ class BookingDataController extends BaseController
 {
     public function actionIndex(): Response
     {
-        $user = $this->staff();
-        $calendars = array_filter(Calendar::getInstance()->calendars->getAllCalendars(), static fn (CalendarModel $calendar) => BookingData::canAccess($user, $calendar));
+        return $this->screen($this->lookupVariables($this->accessibleCalendars($this->staff())));
+    }
 
-        return $this->screen([
-            'calendarOptions' => array_values(array_map(static fn (CalendarModel $calendar): array => ['label' => $calendar->name, 'value' => $calendar->id], $calendars)),
+    public function actionLookup(): Response
+    {
+        $user = $this->staff();
+        $this->requirePostRequest();
+        $email = $this->customerEmail();
+        $filter = $this->request->getBodyParam('calendarId');
+        $calendars = $this->accessibleCalendars($user);
+        $calendarIds = array_keys($calendars);
+
+        if ('all' !== $filter) {
+            $id = filter_var($filter, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (false === $id) {
+                throw new BadRequestHttpException(Calendar::t('Choose a booking calendar and enter a valid email address.'));
+            }
+            if (!isset($calendars[$id])) {
+                throw new ForbiddenHttpException();
+            }
+            $calendarIds = [$id];
+        }
+
+        $counts = BookingData::lookup($calendarIds, $email);
+        $matches = [];
+        foreach ($calendars as $id => $calendar) {
+            if (isset($counts[$id])) {
+                $matches[] = $this->calendarOption($calendar) + $counts[$id];
+            }
+        }
+
+        return $this->screen($this->lookupVariables($calendars) + [
+            'email' => $email,
+            'calendarFilter' => $filter,
+            'matches' => $matches,
         ]);
     }
 
@@ -30,11 +60,17 @@ class BookingDataController extends BaseController
 
         return $this->screen([
             'resource' => $resource,
+            'color' => $this->calendarOption($resource)['color'] ?? null,
             'email' => $email,
             'bookingCount' => \count($selection['bookings']),
             'spamCount' => \count($selection['quarantine']),
             'snapshot' => BookingData::snapshot($selection),
             'canErase' => BookingData::canAccess($user, $resource, erase: true),
+            'lookupFilter' => match ($this->request->getBodyParam('lookupFilter')) {
+                'all' => 'all',
+                (string) $resource->id => $resource->id,
+                default => null,
+            },
         ]);
     }
 
@@ -81,16 +117,46 @@ class BookingDataController extends BaseController
         $user = $this->staff();
         $this->requirePostRequest();
         $id = filter_var($this->request->getBodyParam('calendarId'), \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $email = $this->request->getBodyParam('email');
-        if (false === $id || !\is_string($email) || \strlen($email) > 255 || !filter_var(trim($email), \FILTER_VALIDATE_EMAIL)) {
+        if (false === $id) {
             throw new BadRequestHttpException(Calendar::t('Choose a booking calendar and enter a valid email address.'));
         }
+        $email = $this->customerEmail();
         $resource = Calendar::getInstance()->calendars->getCalendarById($id);
         if (!$resource || !BookingData::canAccess($user, $resource, $erase)) {
             throw new ForbiddenHttpException();
         }
 
-        return [$resource, mb_strtolower(trim($email)), $user];
+        return [$resource, $email, $user];
+    }
+
+    private function customerEmail(): string
+    {
+        $email = $this->request->getBodyParam('email');
+        if (!\is_string($email) || \strlen($email) > 255 || !filter_var(trim($email), \FILTER_VALIDATE_EMAIL)) {
+            throw new BadRequestHttpException(Calendar::t('Choose a booking calendar and enter a valid email address.'));
+        }
+
+        return mb_strtolower(trim($email));
+    }
+
+    private function accessibleCalendars(User $user): array
+    {
+        return array_filter(Calendar::getInstance()->calendars->getAllCalendars(), static fn (CalendarModel $calendar) => BookingData::canAccess($user, $calendar));
+    }
+
+    private function lookupVariables(array $calendars): array
+    {
+        return ['calendarOptions' => array_values(array_map($this->calendarOption(...), $calendars))];
+    }
+
+    private function calendarOption(CalendarModel $calendar): array
+    {
+        $option = ['label' => $calendar->name, 'value' => $calendar->id];
+        if ($calendar->color && preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/iD', $calendar->color)) {
+            $option['color'] = $calendar->color;
+        }
+
+        return $option;
     }
 
     private function screen(array $variables): Response

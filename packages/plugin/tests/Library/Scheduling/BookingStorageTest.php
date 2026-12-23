@@ -307,6 +307,35 @@ class BookingStorageTest extends TestCase
         self::assertNull(BookingData::previewCutoff(['2020-01-01']));
     }
 
+    public function testPrivacyLookupGroupsBookingsAndQuarantineWithinTheRequestedCalendars(): void
+    {
+        $this->tables[] = 'calendar_booking_spam';
+        $this->db->createCommand('DROP TABLE IF EXISTS calendar_booking_spam')->execute();
+        $this->db->createCommand()->createTable('calendar_booking_spam', [
+            'id' => 'integer PRIMARY KEY', 'calendarId' => 'integer', 'customerEmail' => 'string',
+        ])->execute();
+        $this->db->createCommand()->update('calendar_bookings', ['calendarId' => 2, 'customerEmail' => 'Customer@example.test'], ['id' => 2])->execute();
+        $this->db->createCommand()->update('elements', ['dateDeleted' => '2026-10-01 09:00:00'], ['id' => 2])->execute();
+        $this->db->createCommand()->batchInsert('calendar_booking_spam', ['id', 'calendarId', 'customerEmail'], [
+            [1, 1, 'customer@example.test'],
+            [2, 3, 'customer@example.test'],
+            [3, 4, 'customer@example.test'],
+            [4, 1, 'other@example.test'],
+        ])->execute();
+
+        self::assertSame([], BookingData::lookup([], 'customer@example.test'));
+        self::assertSame([], BookingData::lookup([1, 2, 3], 'missing@example.test'));
+        $results = BookingData::lookup([1, 2, 3], 'customer@example.test');
+        ksort($results);
+        self::assertSame([
+            1 => ['bookingCount' => 1, 'spamCount' => 1],
+            2 => ['bookingCount' => 1, 'spamCount' => 0],
+            3 => ['bookingCount' => 0, 'spamCount' => 1],
+        ], $results);
+        self::assertSame([2 => $results[2]], BookingData::lookup([2], 'customer@example.test'));
+        self::assertSame(['bookings' => [1], 'quarantine' => [1]], BookingData::selection(1, 'customer@example.test'));
+    }
+
     public function testPublicRequestsCannotSaveOrNotifyWithoutCaptchaVerification(): void
     {
         $request = $this->createMock(Request::class);

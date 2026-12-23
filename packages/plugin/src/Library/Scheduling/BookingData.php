@@ -57,6 +57,32 @@ final class BookingData
         ];
     }
 
+    /** @return array<int, array{bookingCount: int, spamCount: int}> */
+    public static function lookup(array $calendarIds, string $email): array
+    {
+        if (!$calendarIds) {
+            return [];
+        }
+
+        $matches = [];
+        foreach (['b' => [self::bookings(), 'bookingCount'], 'q' => [self::quarantine(), 'spamCount']] as $alias => [$query, $count]) {
+            $rows = $query->select([$alias.'.calendarId', $alias.'.customerEmail'])
+                ->where(self::customer($calendarIds, $email, $alias))
+                ->each()
+            ;
+            foreach ($rows as $row) {
+                if (mb_strtolower($row['customerEmail']) !== $email) {
+                    continue;
+                }
+                $id = (int) $row['calendarId'];
+                $matches[$id] ??= ['bookingCount' => 0, 'spamCount' => 0];
+                ++$matches[$id][$count];
+            }
+        }
+
+        return $matches;
+    }
+
     public static function snapshot(array $selection): string
     {
         return hash('sha256', json_encode($selection, \JSON_THROW_ON_ERROR));
@@ -252,7 +278,7 @@ final class BookingData
         return array_map('intval', array_column($matches, 'id'));
     }
 
-    private static function customer(int $calendarId, string $email, string $alias = ''): array
+    private static function customer(array|int $calendarId, string $email, string $alias = ''): array
     {
         $prefix = '' === $alias ? '' : $alias.'.';
 
