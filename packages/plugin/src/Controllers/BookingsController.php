@@ -289,12 +289,14 @@ class BookingsController extends BaseController
                 throw new BadRequestHttpException();
             }
         }
+        $now = new \DateTimeImmutable();
         $variables = $this->variables();
         $variables += [
             'booking' => $booking,
             'proposedStart' => $proposedStart,
             'bookingDateRules' => $this->staffPickerRules($variables['calendars']),
-            'unavailable' => isset(Calendar::getInstance()->bookings->unavailableRequestIds([$booking], $calendars)[$id]),
+            'unavailable' => isset(Calendar::getInstance()->bookings->unavailableRequestIds([$booking], $calendars, now: $now)[$id]),
+            'timePassed' => $booking->startDate && $booking->startDate < $now,
             'requesterDeclineEmailEnabled' => BookingNotificationSettings::fromProjectConfig()->shouldSend('requester', [Booking::DECLINED]),
             'declineReasonOptions' => Calendar::getInstance()->getSettings()->getBookingDeclineReasonOptions(),
         ];
@@ -503,7 +505,7 @@ class BookingsController extends BaseController
         }
         \Craft::$app->session->setError(Calendar::t('Could not save booking.'));
 
-        return $this->renderEdit($booking, $previous['bookingStatus'] ?? Booking::REQUESTED, $statusReason, saveFailed: true);
+        return $this->renderEdit($booking, $previous, $statusReason, saveFailed: true);
     }
 
     public function actionSetStatus(): Response
@@ -708,6 +710,7 @@ class BookingsController extends BaseController
             throw new BadRequestHttpException();
         }
         $bookingId = (int) $request->getQueryParam('bookingId');
+        $booking = null;
         $duration = null;
         if ($bookingId) {
             $booking = Booking::find()->id($bookingId)->one();
@@ -722,11 +725,24 @@ class BookingsController extends BaseController
         $settings = $calendar->getSchedulingSettings();
         $includeBooked = filter_var($request->getQueryParam('includeBooked', false), \FILTER_VALIDATE_BOOLEAN);
         $timezone = $settings->timezone;
+        $formatter = clone \Craft::$app->getFormatter();
+        $formatter->timeZone = $timezone;
+        $zone = new \DateTimeZone($timezone);
+        $now = new \DateTimeImmutable('now', $zone);
+        $pastDate = $date < $now->format('Y-m-d');
+        $slots = Calendar::getInstance()->bookings->availableSlots($calendar, $date, false, $bookingId ?: null, $duration, $includeBooked, $now);
+        foreach ($slots as &$slot) {
+            $slot['timezoneAbbreviation'] = TimezoneHelper::abbreviation($slot['start'], $timezone);
+        }
+        unset($slot);
 
         return $this->asJson([
-            'slots' => Calendar::getInstance()->bookings->availableSlots($calendar, $date, false, $bookingId ?: null, $duration, $includeBooked),
+            'slots' => $slots,
             'timezone' => $timezone,
-            'closures' => $includeBooked ? array_map(static fn (array $gap) => [
+            'dateLabel' => $formatter->asDate((new \DateTimeImmutable($date, $zone))->getTimestamp(), 'medium'),
+            'pastDate' => $pastDate,
+            'originalTimePassed' => ($booking?->startDate ?? $now) < $now,
+            'closures' => $includeBooked && !$pastDate ? array_map(static fn (array $gap) => [
                 'start' => $gap['start']->format(\DATE_ATOM),
                 'label' => Calendar::t('Closed {time}', ['time' => DateFormatHelper::formatTimeRange($gap['start'], $gap['end'], $timezone)]),
             ], Availability::openingGaps($settings->toArray(), $date)) : [],
@@ -1160,7 +1176,7 @@ class BookingsController extends BaseController
         return Booking::DECLINED === $status || Booking::CANCELLED === $status;
     }
 
-    private function renderEdit(Booking $booking, ?string $originalStatus = null, string $statusReason = '', bool $saveFailed = false): Response
+    private function renderEdit(Booking $booking, ?array $previous = null, string $statusReason = '', bool $saveFailed = false): Response
     {
         $service = Calendar::getInstance()->bookings;
         $canEdit = $service->can($booking->getCalendar(), $booking->id ? 'edit' : 'create');
@@ -1171,7 +1187,8 @@ class BookingsController extends BaseController
             'booking' => $booking,
             'bookingDateRules' => $this->staffPickerRules($variables['calendars']),
             'activity' => $booking->id ? BookingActivity::forBooking($booking->id) : [],
-            'originalStatus' => $originalStatus ?? $booking->bookingStatus,
+            'originalStatus' => $previous['bookingStatus'] ?? ($saveFailed ? Booking::REQUESTED : $booking->bookingStatus),
+            'previous' => $previous,
             'statusReason' => $statusReason,
             'saveFailed' => $saveFailed,
             'fieldLayout' => $booking->getFieldLayout(),

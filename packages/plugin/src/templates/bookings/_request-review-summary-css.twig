@@ -36,7 +36,7 @@ form:has(> .request-review-content):focus-visible {
 .request-summary-calendar .color-indicator { flex-shrink:0; margin:0; }
 .request-review-section { margin-block:20px; }
 .request-review-section > h3, .request-review-section-heading > h3 { margin:0 0 12px; font-size:14px; font-weight:600; }
-.request-review-notes { padding:16px 20px; background:var(--gray-050,#f4f6f9); border-inline-start:3px solid var(--gray-200,#d8dee5); border-radius:5px; }
+{% include 'calendar/bookings/_staff-notes-css' %}
 .request-notes { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
 .request-review-fields { padding:20px; border:1px solid var(--hairline-color,#d8dee5); border-radius:6px; }
 .request-review-fields > h3 { padding-bottom:14px; border-bottom:1px solid var(--hairline-color,#d8dee5); margin-bottom:20px; }
@@ -48,7 +48,8 @@ form:has(> .request-review-content):focus-visible {
 .request-review-reschedule { padding:18px 20px; border:1px solid var(--hairline-color,#d8dee5); border-radius:6px; }
 .request-review-slot-message { margin-top:14px; font-size:13px; }
 .request-review-slot-message:empty { display:none; }
-.request-review-slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr)); gap:8px; margin-top:16px; }
+.request-review-slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(max(min(100%,176px),calc((100% - 32px) / 5)),1fr)); gap:8px; margin-top:16px; }
+{% include 'calendar/bookings/_selected-slot-css' %}
 .request-review-slots:empty { display:none; }
 .request-review-slots .btn { min-width:0; width:100%; min-height:34px; height:auto; padding:7px 10px; box-sizing:border-box; justify-content:center; font-size:12px; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; text-align:center; }
 @container request-review (max-width:600px) {

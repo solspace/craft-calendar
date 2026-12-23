@@ -5,6 +5,14 @@
 {% set selectedSubnavItem = 'bookings' %}
 {% set fullPageForm = true %}
 {% set timezone = calendars[booking.calendarId].schedulingSettings.timezone %}
+{% set previous = previous ?? null %}
+{% set savedCalendarId = previous.calendarId ?? booking.calendarId %}
+{% set savedTimezone = calendars[savedCalendarId].schedulingSettings.timezone %}
+{% set savedStart = previous ? date(previous.startDate, 'UTC') : booking.startDate %}
+{% set savedEnd = previous ? date(previous.endDate, 'UTC') : booking.endDate %}
+{% set savedTimeLabel = savedStart and savedEnd ? savedStart|time(bookingTimeFormat, savedTimezone)|calendarTimeLabel ~ ' – ' ~ savedEnd|time(bookingTimeFormat, savedTimezone)|calendarTimeLabel : '' %}
+{% set expiredRequest = booking.id and originalStatus == 'requested' and savedStart and savedStart|date('U') < 'now'|date('U') %}
+{% set showTimeChange = booking.id and originalStatus == 'confirmed' and canChooseTime and savedStart and savedEnd %}
 {% block actionButton %}
     {% if canDeleteBooking %}<button type="button" class="btn" id="booking-delete">{{ 'Delete'|t('app') }}</button>{% endif %}
     {% if canSaveBooking %}
@@ -24,14 +32,14 @@
 <div class="booking-editor">
 <fieldset class="booking-permission-fields"{{ not canSaveBooking ? ' disabled' }}>
 {% include 'calendar/bookings/_status-card' %}
-{% if booking.id and booking.bookingStatus == 'requested' and booking.startDate and booking.endDate %}
-<section id="booking-unavailable-request" class="booking-unavailable-request" role="status" aria-live="polite" hidden>
+{% if booking.id and originalStatus == 'requested' and savedStart and savedEnd %}
+<section id="booking-unavailable-request" class="booking-unavailable-request" role="status" aria-live="polite"{{ not expiredRequest ? ' hidden' }}>
     <span data-icon="alert" aria-hidden="true"></span>
     <div>
-        <strong>{{ 'The requested time is no longer available.'|t('calendar') }}</strong>
-        {% set startTimezone = booking.startDate|calendarTimezoneAbbreviation(timezone) %}
-        {% set endTimezone = booking.endDate|calendarTimezoneAbbreviation(timezone) %}
-        <p title="{{ timezone }}">{{ 'Requested time: {date}, {time} {timezone}'|t('calendar', {date: booking.startDate|date('medium', timezone), time: booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel ~ ' - ' ~ booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel, timezone: startTimezone == endTimezone ? startTimezone : startTimezone ~ ' → ' ~ endTimezone}) }}</p>
+        <strong>{{ (expiredRequest ? 'Time has passed' : 'The requested time is no longer available.')|t('calendar') }}</strong>
+        {% set startTimezone = savedStart|calendarTimezoneAbbreviation(savedTimezone) %}
+        {% set endTimezone = savedEnd|calendarTimezoneAbbreviation(savedTimezone) %}
+        <p title="{{ savedTimezone }}">{{ 'Requested time: {date}, {time} {timezone}'|t('calendar', {date: savedStart|date('medium', savedTimezone), time: savedTimeLabel, timezone: startTimezone == endTimezone ? startTimezone : startTimezone ~ ' → ' ~ endTimezone}) }}</p>
         <p>{{ 'Choose another available time and contact the customer to confirm the alternative, or decline or cancel the request.'|t('calendar') }}</p>
     </div>
 </section>
@@ -50,9 +58,32 @@
 <div class="field" id="booking-slots-field">
     <div class="heading"><label id="booking-slots-label">{{ 'Available Times'|t('calendar') }} <span class="required" aria-hidden="true"></span></label></div>
     <div class="booking-slots-options">{{ forms.checkbox({id: 'booking-include-booked', label: 'Show unavailable time slots'|t('calendar'), checked: true}) }}</div>
-    <p class="light" id="booking-slots-message" role="status" aria-live="polite"></p>
+    <p id="booking-slots-message" role="status" aria-live="polite">
+        <span data-icon="info" aria-hidden="true"></span>
+        <span data-booking-slots-message></span>
+    </p>
     <button type="button" class="btn" id="booking-slots-retry" hidden>{{ 'Try again'|t('calendar') }}</button>
     <div id="booking-slots" role="group" aria-labelledby="booking-slots-label"></div>
+    {% if showTimeChange %}
+        <section id="booking-time-change" class="booking-time-change" aria-labelledby="booking-time-change-heading" role="status" hidden>
+            <div class="booking-time-change-heading">
+                <strong id="booking-time-change-heading" class="booking-time-change-label"><span aria-hidden="true">{{ iconSvg('clock') }}</span><span data-change-title>{{ 'Time changed'|t('calendar') }}</span></strong>
+                <span class="booking-time-change-hint">{{ 'Save to apply.'|t('calendar') }}</span>
+            </div>
+            <dl class="booking-time-change-times">
+                <div>
+                    <dt class="light" data-current-label>{{ 'Current time'|t('calendar') }}</dt>
+                    <dd>{{ '{date} at {time}'|t('calendar', {date: savedStart|date('medium', savedTimezone), time: savedTimeLabel}) }}</dd>
+                    <dd class="light booking-time-change-resource" data-current-resource hidden></dd>
+                </div>
+                <div class="booking-time-change-new">
+                    <dt data-new-label>{{ 'New time'|t('calendar') }}</dt>
+                    <dd data-new-time></dd>
+                    <dd class="booking-time-change-resource" data-new-resource hidden></dd>
+                </div>
+            </dl>
+        </section>
+    {% endif %}
     <p class="light booking-confirmation-note">{{ 'Requested times are reserved only after confirmation.'|t('calendar') }}</p>
     {{ forms.errorList(booking.getErrors('startDate')) }}
     {{ forms.errorList(booking.getErrors('endDate')) }}
@@ -68,10 +99,7 @@
 </div>
 {% for tab in fieldLayout.tabs %}<h2>{{ tab.name }}</h2>{% for field in tab.elements %}{{ field.formHtml(booking, not canSaveBooking)|raw }}{% endfor %}{% endfor %}
 {% set staffNotesBadge %}
-    <span id="booking-notes-access" class="booking-staff-notes-badge">
-        <span aria-hidden="true">{{ iconSvg('lock') }}</span>
-        {{ 'Staff only'|t('calendar') }}
-    </span>
+    {% include 'calendar/bookings/_staff-notes-badge' with {id: 'booking-notes-access'} only %}
 {% endset %}
 <div class="booking-staff-notes">
     {{ forms.textareaField({
@@ -131,7 +159,8 @@ document.querySelectorAll('.booking-editor input.range[type="range"]').forEach(r
     if (number?.value === '') number.value = range.value;
 });
 const bookingSlots = document.getElementById('booking-slots');
-const bookingSlotsMessage = document.getElementById('booking-slots-message');
+const bookingSlotsStatus = document.getElementById('booking-slots-message');
+const bookingSlotsMessage = bookingSlotsStatus.querySelector('[data-booking-slots-message]');
 const bookingSlotsRetry = document.getElementById('booking-slots-retry');
 const bookingIncludeBooked = document.getElementById('booking-include-booked');
 const bookingSlotReasons = {{ {
@@ -141,6 +170,17 @@ const bookingSlotReasons = {{ {
     unavailable: 'Unavailable'|t('calendar')
 }|json_encode(15)|raw }};
 const bookingUnavailableRequest = document.getElementById('booking-unavailable-request');
+const timeHasPassedLabel = {{ 'Time has passed'|t('calendar')|json_encode(15)|raw }};
+let expiredRequest = {{ expiredRequest ? 'true' : 'false' }};
+const bookingTimeChange = document.getElementById('booking-time-change');
+const bookingChangeLabels = {{ {
+    timeChanged: 'Time changed'|t('calendar'),
+    bookingChanged: 'Booking changed'|t('calendar'),
+    currentTime: 'Current time'|t('calendar'),
+    newTime: 'New time'|t('calendar'),
+    currentBooking: 'Current booking'|t('calendar'),
+    newBooking: 'New booking'|t('calendar'),
+}|json_encode(15)|raw }};
 const bookingStart = document.querySelector('[name="startDate"]');
 const bookingEnd = document.querySelector('[name="endDate"]');
 const bookingStatusSelect = document.getElementById('booking-status');
@@ -214,22 +254,64 @@ $(bookingStatusCard).on('change', '#booking-status', async () => {
     if (savedReason) savedReason.hidden = status !== savedStatus;
     updatePendingReason();
 });
-const originalBookingTime = {calendarId: bookingCalendar.value, start: bookingStart.value, end: bookingEnd.value, label: {{ (booking.startDate and booking.endDate ? (booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel ~ ' - ' ~ booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel) : '')|json_encode|raw }}};
+const originalBookingTime = {{ {
+    calendarId: savedCalendarId ~ '',
+    date: savedStart ? savedStart|date('Y-m-d', savedTimezone) : '',
+    start: savedStart ? savedStart|date('c', savedTimezone) : '',
+    end: savedEnd ? savedEnd|date('c', savedTimezone) : '',
+    label: savedTimeLabel,
+}|json_encode(15)|raw }};
 {% include 'calendar/bookings/_status-relative-js' %}
 let bookingSlotsRequest = 0;
 let bookingSlotsLoading = false;
 let bookingSlotSelected = false;
+let preferredBookingTime = {start: bookingStart.value, end: bookingEnd.value};
 function bookingTimesMatch(first, second) {
     return Date.parse(first.start) === Date.parse(second.start) && Date.parse(first.end) === Date.parse(second.end);
 }
-function chooseBookingSlot(slot, button) {
+function updateTimeChange(slot, dateLabel) {
+    if (!bookingTimeChange) return;
+    const calendarChanged = originalBookingTime.calendarId !== bookingCalendar.value;
+    const dateChanged = originalBookingTime.date !== bookingDate.value;
+    bookingTimeChange.hidden = !slot || (!calendarChanged && !dateChanged && bookingTimesMatch(slot, originalBookingTime));
+    if (bookingTimeChange.hidden) return;
+
+    bookingTimeChange.querySelector('[data-change-title]').textContent = calendarChanged ? bookingChangeLabels.bookingChanged : bookingChangeLabels.timeChanged;
+    bookingTimeChange.querySelector('[data-current-label]').textContent = calendarChanged ? bookingChangeLabels.currentBooking : bookingChangeLabels.currentTime;
+    bookingTimeChange.querySelector('[data-new-label]').textContent = calendarChanged ? bookingChangeLabels.newBooking : bookingChangeLabels.newTime;
+
+    const newTime = bookingTimeChange.querySelector('[data-new-time]');
+    const time = document.createElement('span');
+    time.textContent = slot.label.replace(' - ', ' – ');
+    time.classList.toggle('booking-change-highlight', time.textContent !== originalBookingTime.label || (!calendarChanged && !dateChanged && !bookingTimesMatch(slot, originalBookingTime)));
+    const date = document.createElement('span');
+    date.textContent = dateLabel;
+    date.classList.toggle('booking-change-highlight', dateChanged);
+    const pattern = Craft.t('calendar', '{date} at {time}', {date: '{date}', time: '{time}'});
+    newTime.replaceChildren(...pattern.split(/(\{date\}|\{time\})/).map(part => {
+        if (part === '{date}') return date;
+        return part === '{time}' ? time : part;
+    }));
+
+    const currentResource = bookingTimeChange.querySelector('[data-current-resource]');
+    const newResource = bookingTimeChange.querySelector('[data-new-resource]');
+    currentResource.hidden = newResource.hidden = !calendarChanged;
+    currentResource.textContent = bookingResourceNames[originalBookingTime.calendarId] ?? '';
+    const room = document.createElement('span');
+    room.className = 'booking-change-highlight';
+    room.textContent = bookingResourceNames[bookingCalendar.value] ?? '';
+    newResource.replaceChildren(room);
+}
+function chooseBookingSlot(slot, button, dateLabel) {
     if (slot.available === false || button.disabled) return;
     // Equivalent API timestamps may use another offset. Keep the form's original
     // strings so initializing the picker doesn't count as an unsaved edit.
     if (bookingCalendar.value === originalBookingTime.calendarId && bookingTimesMatch(slot, originalBookingTime)) slot = originalBookingTime;
     bookingStart.value = slot.start;
     bookingEnd.value = slot.end;
+    preferredBookingTime = slot;
     bookingSlotSelected = true;
+    updateTimeChange(slot, dateLabel);
     bookingStart.dispatchEvent(new Event('change', {bubbles: true}));
     bookingEnd.dispatchEvent(new Event('change', {bubbles: true}));
     bookingSlots.querySelectorAll('button').forEach(item => {
@@ -237,7 +319,7 @@ function chooseBookingSlot(slot, button) {
         item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
     });
 }
-async function loadBookingSlots(resetSelection = false) {
+async function loadBookingSlots(resetSelection = false, keepSelection = false) {
     {% if not canChooseTime %}
     bookingSlotSelected = true;
     bookingSlotsMessage.textContent = originalBookingTime.label;
@@ -247,12 +329,14 @@ async function loadBookingSlots(resetSelection = false) {
     bookingSlotsLoading = true;
     bookingSlotSelected = false;
     bookingSlotsRetry.hidden = true;
+    bookingSlotsStatus.classList.remove('booking-slots-notice');
+    updateTimeChange();
     bookingSlots.replaceChildren();
     if (resetSelection) {
+        if (!keepSelection) preferredBookingTime = null;
         bookingStart.value = '';
         bookingEnd.value = '';
     }
-    const selectedTime = {start: bookingStart.value, end: bookingEnd.value};
     const timezoneCaption = document.getElementById('booking-timezone');
     timezoneCaption.textContent = Craft.t('calendar', 'Times shown in {timezone}.', {timezone: bookingTimezoneNames[bookingCalendar.value]});
     timezoneCaption.title = bookingTimezones[bookingCalendar.value];
@@ -265,16 +349,27 @@ async function loadBookingSlots(resetSelection = false) {
     try {
         const response = await Craft.sendActionRequest('GET', 'calendar/bookings/available-slots', {params: {calendarId: bookingCalendar.value, date: bookingDate.value, bookingId: {{ booking.id ?? 0 }}, includeBooked: true}});
         if (request !== bookingSlotsRequest) return;
-        const slots = response.data.slots;
-        const original = originalBookingTime.calendarId === bookingCalendar.value && originalBookingTime.start.slice(0, 10) === bookingDate.value ? originalBookingTime : null;
+        let slots = response.data.slots;
+        const original = originalBookingTime.calendarId === bookingCalendar.value && originalBookingTime.date === bookingDate.value ? originalBookingTime : null;
+        const savedTimeHasStarted = original && Date.parse(original.start) < Date.now();
         {% if booking.id %}
         const originalAvailable = original && slots.some(slot => slot.available !== false && bookingTimesMatch(slot, original));
-        if (original && bookingUnavailableRequest) bookingUnavailableRequest.hidden = !!originalAvailable;
-        if (original && !originalAvailable && !bookingUnavailableRequest && !slots.some(slot => bookingTimesMatch(slot, original))) {
+        expiredRequest = savedStatus === 'requested' && response.data.originalTimePassed;
+        if (bookingUnavailableRequest && (expiredRequest || original)) {
+            bookingUnavailableRequest.hidden = !expiredRequest && !!originalAvailable;
+            if (expiredRequest) bookingUnavailableRequest.querySelector('strong').textContent = timeHasPassedLabel;
+        }
+        if (original && expiredRequest) {
+            slots = slots.filter(slot => !bookingTimesMatch(slot, original));
+            slots.unshift({...original, available: false, expiredRequest: true});
+        } else if (original && !originalAvailable && (savedTimeHasStarted || !bookingUnavailableRequest) && !slots.some(slot => bookingTimesMatch(slot, original))) {
             slots.unshift({start: original.start, end: original.end, label: Craft.t('calendar', 'Current booking time: {time}', {time: original.label})});
         }
         {% endif %}
-        bookingSlotsMessage.textContent = slots.some(slot => slot.available !== false) ? Craft.t('calendar', 'Choose an available time.') : Craft.t('calendar', 'No times are available on this date.');
+        bookingSlotsStatus.classList.toggle('booking-slots-notice', response.data.pastDate);
+        bookingSlotsMessage.textContent = response.data.pastDate
+            ? Craft.t('calendar', 'Past dates aren’t available for new booking times.')
+            : (slots.some(slot => slot.available !== false) ? Craft.t('calendar', 'Choose an available time.') : Craft.t('calendar', 'No times are available on this date.'));
         const closures = response.data.closures ?? [];
         const entries = closures.length
             ? [...slots, ...closures.map(closure => ({...closure, closed: true}))].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
@@ -291,8 +386,16 @@ async function loadBookingSlots(resetSelection = false) {
             button.type = 'button';
             button.className = 'btn booking-slot';
             button.textContent = slot.label;
-            button.setAttribute('aria-pressed', 'false');
-            if (slot.available === false) {
+            if (slot.expiredRequest) {
+                button.disabled = true;
+                const state = document.createElement('span');
+                state.className = 'request-availability request-warning booking-slot-expired';
+                const icon = document.createElement('span');
+                icon.dataset.icon = 'alert';
+                icon.setAttribute('aria-hidden', 'true');
+                state.append(icon, timeHasPassedLabel);
+                button.append(' ', state);
+            } else if (slot.available === false) {
                 const reason = slot.unavailableReason ?? 'unavailable';
                 button.disabled = true;
                 button.dataset.unavailable = reason;
@@ -302,10 +405,11 @@ async function loadBookingSlots(resetSelection = false) {
                 label.textContent = bookingSlotReasons[reason] ?? bookingSlotReasons.unavailable;
                 button.append(label);
             } else {
-                button.addEventListener('click', () => chooseBookingSlot(slot, button));
+                button.setAttribute('aria-pressed', 'false');
+                button.addEventListener('click', () => chooseBookingSlot(slot, button, response.data.dateLabel));
             }
             bookingSlots.append(button);
-            if (bookingTimesMatch(slot, selectedTime)) chooseBookingSlot(slot, button);
+            if (preferredBookingTime && bookingTimesMatch(slot, preferredBookingTime)) chooseBookingSlot(slot, button, response.data.dateLabel);
         });
     } catch (_) {
         if (request === bookingSlotsRequest) {
@@ -318,7 +422,7 @@ async function loadBookingSlots(resetSelection = false) {
 }
 $(bookingCalendar.form).on('change', '#booking-calendar', () => {
     updatePendingReason();
-    loadBookingSlots(true);
+    loadBookingSlots(true, !!bookingTimeChange);
 });
 bookingDate.addEventListener('change', () => loadBookingSlots(true));
 bookingSlotsRetry.addEventListener('click', () => loadBookingSlots());
@@ -333,11 +437,11 @@ bookingDate.form.addEventListener('submit', event => {
     }
     // A request can be released without moving it to a new time. Keep its saved
     // timestamps on load so an unavailable request doesn't become an unsaved edit.
-    const releasingOriginal = {{ booking.id ? 'true' : 'false' }} && ['declined', 'cancelled'].includes(bookingStatusSelect.value)
+    const keepingOriginal = {{ booking.id ? 'true' : 'false' }} && (['declined', 'cancelled'].includes(selectedStatus) || (expiredRequest && selectedStatus === 'requested'))
         && originalBookingTime.calendarId === bookingCalendar.value
         && originalBookingTime.start.slice(0, 10) === bookingDate.value
         && bookingTimesMatch({start: bookingStart.value, end: bookingEnd.value}, originalBookingTime);
-    if (bookingSlotsLoading || !bookingStart.value || !bookingEnd.value || (!bookingSlotSelected && !releasingOriginal)) {
+    if (bookingSlotsLoading || !bookingStart.value || !bookingEnd.value || (!bookingSlotSelected && !keepingOriginal)) {
         event.preventDefault();
         event.stopImmediatePropagation();
         bookingSlotsMessage.textContent = Craft.t('calendar', 'Choose an available time.');
@@ -472,27 +576,7 @@ loadBookingSlots();
 .booking-picker-controls .field { margin-bottom:0; }
 .booking-contact-grid { margin-bottom:22px; }
 .booking-contact-grid > .field { margin-bottom:0; }
-.booking-staff-notes {
-    margin-block-start:24px;
-    padding:16px;
-    border:1px solid var(--border-hairline,#e4e9ef);
-    border-radius:var(--radius-lg,5px);
-    background:var(--secondary-pane-bg,#f7f8fa);
-}
-.booking-staff-notes .field { margin:0; }
-.booking-staff-notes .heading { align-items:center; gap:8px; }
-.booking-staff-notes-badge {
-    display:inline-flex;
-    align-items:center;
-    gap:5px;
-    padding:2px 7px;
-    border:1px solid var(--border-hairline,#e4e9ef);
-    border-radius:999px;
-    color:var(--light-text-color,#596673);
-    font-size:11px;
-    line-height:1.3;
-}
-.booking-staff-notes-badge svg { display:block; width:10px; height:10px; fill:currentColor; }
+{% include 'calendar/bookings/_staff-notes-css' %}
 .booking-date-control input { width:100%; box-sizing:border-box; }
 .booking-calendar-control .select.selectize { min-width:min(100%,180px); }
 .booking-picker-controls .booking-calendar-control .select.selectize > .selectize-control.single > .selectize-input {
@@ -505,12 +589,34 @@ loadBookingSlots();
 .booking-calendar-control .selectize-input .item > .flex, .booking-room-dropdown .option > .flex { gap:8px; align-items:center; }
 .booking-calendar-control .selectize-input .color.small, .booking-room-dropdown .color.small { width:10px; height:10px; flex:0 0 10px; margin:0; }
 #booking-timezone { margin:8px 0 0; font-size:12px; line-height:1.5; }
-#booking-slots-message { margin:6px 0 12px; font-size:12px; line-height:1.5; }
+#booking-slots-message { margin:6px 0 12px; color:var(--light-text-color); font-size:12px; line-height:1.5; }
+#booking-slots-message > [data-icon] { display:none; }
+#booking-slots-message.booking-slots-notice {
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    padding:10px 12px;
+    border:1px solid var(--border-notice);
+    border-radius:var(--medium-border-radius, 6px);
+    background:var(--bg-notice);
+    color:var(--fg-notice);
+    font-size:14px;
+}
+#booking-slots-message.booking-slots-notice > [data-icon] {
+    display:flex;
+    align-items:center;
+    flex:none;
+    block-size:1lh;
+}
 .booking-slots-options { margin:10px 0; }
-#booking-slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(148px, 1fr)); gap:8px; }
+#booking-slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(max(min(100%, 176px), calc((100% - 32px) / 5)), 1fr)); gap:8px; }
 #booking-slots .booking-slot { min-width:0; width:100%; min-height:34px; height:auto; padding:7px 10px; box-sizing:border-box; justify-content:center; font-size:12px; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; text-align:center; }
+{% include 'calendar/bookings/_selected-slot-css' %}
 #booking-slots .booking-slot:disabled { flex-direction:column; gap:2px; background:var(--gray-050,#f3f6fa); color:var(--light-text-color,#596673); box-shadow:inset 0 0 0 1px var(--border-hairline,#e4e9ef); cursor:not-allowed; opacity:1; }
 #booking-slots .booking-slot[hidden] { display:none !important; }
+{% include 'calendar/bookings/_request-availability-css' %}
+.booking-slot-expired { gap:5px; color:var(--fg-warning,light-dark(#854d0e,#e4b36a)); font-size:11px; font-weight:600; }
+.booking-slot-expired [data-icon] { --icon-color:currentColor; width:1em; height:1em; flex:0 0 1em; font-size:inherit; }
 .booking-slot-reason { font-size:10px; line-height:1.2; }
 #booking-slots .booking-slot:is([data-unavailable="overlap"],[data-unavailable="buffer"]) {
     background-image:repeating-linear-gradient(
@@ -534,6 +640,27 @@ loadBookingSlots();
     line-height:1.5;
 }
 .booking-slot-closure::after { content:""; flex:1; border-block-start:1px solid var(--border-hairline,#e4e9ef); }
+.booking-time-change { margin-block-start:16px; }
+.booking-time-change-heading { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-block-end:8px; }
+.booking-time-change-label {
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:3px 8px;
+    border-radius:var(--small-border-radius,5px);
+    background:light-dark(var(--amber-100,#fef3c7),rgb(251 191 36 / 15%));
+    color:light-dark(#915400,var(--amber-300,#fcd34d));
+}
+.booking-time-change-label svg { display:block; width:14px; height:14px; fill:currentColor; color:light-dark(var(--amber-600,#d97706),var(--amber-400,#fbbf24)); }
+.booking-time-change-hint { font-size:12px; color:light-dark(#915400,var(--amber-300,#fcd34d)); }
+{% include 'calendar/bookings/_booking-time-comparison-css' %}
+.booking-change-highlight {
+    padding:1px 4px;
+    border-radius:var(--small-border-radius,5px);
+    background:light-dark(#d1fae5,rgb(110 231 183 / 18%));
+    font-weight:700;
+    box-decoration-break:clone;
+}
 :root[data-dark-mode="dark"] #booking-slots .booking-slot:enabled:not(.active) {
     --button-bg:color-mix(in srgb,var(--text-color,#c9d1d9) 12%,var(--pane-bg,#161b22));
     --button-bg--hover:color-mix(in srgb,var(--text-color,#c9d1d9) 18%,var(--pane-bg,#161b22));
@@ -544,6 +671,5 @@ loadBookingSlots();
 .booking-editor hr { margin:26px 0; }
 @media (max-width:600px) {
     .booking-picker-controls, .booking-contact-grid { grid-template-columns:minmax(0, 1fr); gap:18px; }
-    #booking-slots { grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); }
 }
 {% endcss %}

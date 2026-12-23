@@ -1,0 +1,16 @@
+:is(#booking-slots .booking-slot, .request-review-slots .btn)[aria-pressed="true"]:enabled,
+:is(.calendar-booking-form, .calendar-manage) .booking-time-option:has(input:checked) {
+    gap:6px;
+    background:light-dark(#46576b,#b9c7d6);
+    border-color:transparent;
+    color:light-dark(#fff,#182631);
+    font-weight:600;
+}
+:is(#booking-slots .booking-slot, .request-review-slots .btn)[aria-pressed="true"]:enabled::before,
+:is(.calendar-booking-form, .calendar-manage) .booking-time-option:has(input:checked)::before {
+    content:"";
+    flex:0 0 12px;
+    height:12px;
+    background:currentColor;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m1.5 6 3 3 6-6' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}

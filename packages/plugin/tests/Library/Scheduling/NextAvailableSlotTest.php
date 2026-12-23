@@ -106,14 +106,17 @@ class NextAvailableSlotTest extends TestCase
             'hours' => [['day' => 1, 'start' => '08:00', 'end' => '10:00']],
         ]]);
         $service->occupied = [['start' => '2026-10-12T08:30:00Z', 'end' => '2026-10-12T09:00:00Z', 'buffer' => 15]];
-        $slots = $service->availableSlots($calendar, '2026-10-12', false, 42, 60, true);
+        $now = new \DateTimeImmutable('2026-10-12T08:00:00Z');
+        $slots = $service->availableSlots($calendar, '2026-10-12', false, 42, 60, true, $now);
         self::assertSame([false, false, false], array_column($slots, 'available'));
         self::assertSame('8:00am - 9:00am', $slots[0]['label']);
         self::assertSame([42], $service->exclusions);
         self::assertSame([['2026-10-12', null]], $service->reads);
-        self::assertSame([], $service->availableSlots($calendar, '2026-10-12', false, 42, 60));
+        self::assertSame([], $service->availableSlots($calendar, '2026-10-12', false, 42, 60, now: $now));
         $service->occupied = [];
-        self::assertSame([true, true, true], array_column($service->availableSlots($calendar, '2026-10-12', false, 42, 60, true), 'available'));
+        self::assertSame([true, true, true], array_column($service->availableSlots($calendar, '2026-10-12', false, 42, 60, true, $now), 'available'));
+        self::assertSame([], $service->availableSlots($calendar, '2026-10-12', false, now: $now->modify('+1 day')));
+        self::assertSame('2026-10-12T09:00:00+00:00', $service->availableSlots($calendar, '2026-10-12', false, now: $now->modify('+31 minutes'))[0]['start']);
     }
 
     private function service(): BookingsService

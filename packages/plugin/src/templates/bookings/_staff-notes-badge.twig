@@ -1,0 +1,4 @@
+<span{% if id is defined %} id="{{ id }}"{% endif %} class="booking-staff-notes-badge">
+    <span aria-hidden="true">{{ iconSvg('lock') }}</span>
+    {{ 'Staff only'|t('calendar') }}
+</span>

@@ -1,5 +1,6 @@
 {% import '_includes/forms' as forms %}
 {% set resourceLabels = craft.calendar.bookingResourceLabels %}
+{% set nowTimestamp = 'now'|date('U') %}
 <div class="request-pane calendar-index-pane"><div class="request-table-scroll"><table class="data fullwidth big request-table">
 <thead><tr>
 <th scope="col" class="checkbox-cell">{{ forms.checkbox({id: 'request-select-all', disabled: bookings is empty, inputAttributes: {data: {'request-select-all': true}, aria: {label: 'Select all requests on this page'|t('calendar')}}}) }}</th>
@@ -17,7 +18,7 @@
 <td>{% if permissions.status %}<button type="button" class="request-customer" data-request-review aria-haspopup="dialog">{{ booking.customerName }}</button>{% else %}<a href="{{ booking.cpEditUrl }}">{{ booking.customerName }}</a>{% endif %}<div class="light request-secondary">{{ booking.customerEmail }}</div></td>
 <td><span class="request-calendar"><span class="color-indicator" style="background:{{ calendar.color }}" aria-hidden="true"></span>{{ calendar.name }}</span></td>
 <td class="request-time">{{ booking.startDate|date('medium', timezone) }}<div>{{ booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }} – {{ booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }} <span class="light" title="{{ timezone }}">{{ booking.startDate|calendarTimezoneAbbreviation(timezone) }}</span></div></td>
-{% set submittedAge = max(0, 'now'|date('U') - booking.dateCreated|date('U')) %}
+{% set submittedAge = max(0, nowTimestamp - booking.dateCreated|date('U')) %}
 <td><time datetime="{{ booking.dateCreated|atom }}" title="{{ booking.dateCreated|date('medium') }} {{ booking.dateCreated|time(bookingTimeFormat)|calendarTimeLabel }}">
 {%- if submittedAge < 60 -%}
     {{ 'Just now'|t('calendar') }}
@@ -31,7 +32,15 @@
     {{ booking.dateCreated|date('medium') }}
 {%- endif -%}
 </time></td>
-<td><span class="request-availability {{ unavailable ? 'request-warning' }}"><span data-icon="{{ unavailable ? 'alert' : 'check' }}" aria-hidden="true"></span>{{ (unavailable ? 'Needs attention' : 'Available')|t('calendar') }}</span>{% if unavailable %}<div class="request-secondary request-warning-description">{{ 'The requested time is no longer available.'|t('calendar') }}</div>{% endif %}<div class="request-secondary request-warning-description" data-request-bulk-issue hidden></div></td>
+{% set secondsUntilStart = booking.startDate|date('U') - nowTimestamp %}
+{% set timePassed = unavailable and secondsUntilStart < 0 %}
+<td>
+    <span class="request-availability{{ unavailable ? ' request-warning' }}">
+        <span data-icon="{{ unavailable ? 'alert' : 'check' }}" aria-hidden="true"></span>{{ (timePassed ? 'Time has passed' : (unavailable ? 'Needs attention' : 'Available'))|t('calendar') }}
+    </span>
+    {% if unavailable and not timePassed %}<div class="request-secondary request-warning-description">{{ 'The requested time is no longer available.'|t('calendar') }}</div>{% endif %}
+    <div class="request-secondary request-warning-description" data-request-bulk-issue hidden></div>
+</td>
 <td>
     <div class="request-actions request-row-actions">
         {% if permissions.status %}

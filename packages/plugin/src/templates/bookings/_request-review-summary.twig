@@ -15,7 +15,10 @@
         <dd>
             <span class="request-summary-date">{{ booking.startDate|date('medium', timezone) }}</span><strong>{{ booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }} – {{ booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel }}</strong><span class="light request-summary-timezone" title="{{ timezone }}">{{ booking.startDate|calendarTimezoneAbbreviation(timezone) }}</span>
             {% if not spam %}
-                <span class="request-availability request-summary-availability{{ unavailable ? ' request-warning' }}"><span data-icon="{{ unavailable ? 'alert' : 'check' }}" aria-hidden="true"></span>{{ (unavailable ? 'Unavailable' : 'Available')|t('calendar') }}</span>
+                <span class="request-availability request-summary-availability{{ unavailable ? ' request-warning' }}" data-request-summary-availability>
+                    <span data-icon="{{ unavailable ? 'alert' : 'check' }}" aria-hidden="true"></span>
+                    <span data-request-availability-label>{{ ((timePassed ?? false) ? 'Time has passed' : (unavailable ? 'Unavailable' : 'Available'))|t('calendar') }}</span>
+                </span>
             {% endif %}
         </dd>
     </div>

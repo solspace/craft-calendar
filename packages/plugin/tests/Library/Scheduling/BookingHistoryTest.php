@@ -106,7 +106,7 @@ class BookingHistoryTest extends TestCase
         $service->method('save')->willReturnCallback(function (Booking $booking) use ($service): bool {
             try {
                 // Keep real server availability validation; mock Craft's element lifecycle only.
-                $service->assertSaveAllowed($booking);
+                $service->assertSaveAllowed($booking, now: new \DateTimeImmutable('2026-10-01T00:00:00Z'));
             } catch (BookingConflictException $exception) {
                 $booking->addError('startDate', $exception->getMessage());
 
@@ -119,7 +119,7 @@ class BookingHistoryTest extends TestCase
         $this->history = new class($service, $this) extends BookingHistory {
             public function __construct(BookingsService $service, private BookingHistoryTest $test)
             {
-                parent::__construct($service);
+                parent::__construct($service, new \DateTimeImmutable('2026-10-01T00:00:00Z'));
             }
 
             protected function booking(int $id): Booking

@@ -2,6 +2,7 @@
 
 namespace Solspace\Tests\Unit\Calendar\Controllers;
 
+use craft\i18n\Formatter;
 use craft\web\Request;
 use craft\web\Response;
 use PHPUnit\Framework\TestCase;
@@ -49,7 +50,16 @@ class BookingCalendarFilterTest extends TestCase
                 $request->method('getRequiredQueryParam')->willReturnCallback(static fn ($name) => 'calendarId' === $name ? $id : '2026-10-12');
                 $request->method('getQueryParam')->willReturnCallback(static fn ($name, $default = null) => 'includeBooked' === $name ? $include : $default);
                 $response = new Response(['charset' => 'UTF-8']);
-                \Craft::$app = (object) ['request' => $request, 'response' => $response, 'loadedModules' => []];
+                \Craft::$app = new class($request, $response) {
+                    public array $loadedModules = [];
+
+                    public function __construct(public Request $request, public Response $response) {}
+
+                    public function getFormatter(): Formatter
+                    {
+                        return new Formatter(['locale' => 'en-GB', 'timeZone' => 'America/Toronto', 'booleanFormat' => ['No', 'Yes'], 'nullDisplay' => '']);
+                    }
+                };
                 Calendar::setInstance($plugin);
                 $controller = $this->getMockBuilder(BookingsController::class)->disableOriginalConstructor()->onlyMethods(['asJson'])->getMock();
                 $controller->request = $request;
@@ -68,6 +78,7 @@ class BookingCalendarFilterTest extends TestCase
                 } else {
                     $result = $controller->actionAvailableSlots();
                     self::assertCount(filter_var($include, \FILTER_VALIDATE_BOOLEAN) ? 1 : 0, $result->data['slots']);
+                    self::assertSame('12 Oct 2026', $result->data['dateLabel']);
                     self::assertSame('no-store', $response->headers->get('Cache-Control'));
                 }
             }

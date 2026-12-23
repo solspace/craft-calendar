@@ -17,7 +17,7 @@ class BookingEditorPermissionsTemplateTest extends TestCase
         $twig = $fixture->environment();
         $twig->addFilter(new TwigFilter('datetime', static fn ($date) => $date->format('c')));
         $loader = $twig->getLoader();
-        foreach (['edit', '_status-card', '_status-meta', '_status-relative-js', '_confirm-delete-js', '_confirm-delete-css', '_date-picker-js', '_date-picker-css', '_status-colors-css', '_calendar-picker-css'] as $name) {
+        foreach (['edit', '_status-card', '_status-meta', '_status-relative-js', '_confirm-delete-js', '_confirm-delete-css', '_status-colors-css', '_calendar-picker-css', '_selected-slot-css', '_booking-time-comparison-css', '_staff-notes-css', '_staff-notes-badge'] as $name) {
             $loader->setTemplate('calendar/bookings/'.$name, str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents(__DIR__.'/../../../src/templates/bookings/'.$name.'.twig')));
         }
         $loader->setTemplate('calendar/bookings/_activity', str_replace(['{% css %}', '{% endcss %}'], ['<style>', '</style>'], file_get_contents(__DIR__.'/../../../src/templates/bookings/_activity.twig')));

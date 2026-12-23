@@ -70,18 +70,22 @@ class RequestQueueTemplateTest extends TestCase
             self::assertStringContainsString('First field value', $output);
             self::assertStringContainsString('Second field value', $output);
             self::assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $output);
-            self::assertSame($unavailable, str_contains($output, 'Choose another available time or decline this request.'));
             self::assertStringContainsString('name="originalEndDate" value="2026-10-12T14:30:00+00:00"', $output);
             self::assertStringContainsString('document.getElementById("cp-screen-demo")', $output);
             $dom = new \DOMDocument();
             @$dom->loadHTML($output);
             $xpath = new \DOMXPath($dom);
+            $warning = $xpath->query('//*[@data-request-warning]')->item(0);
+            self::assertSame(!$unavailable, str_contains($warning->getAttribute('class'), 'hidden'));
+            self::assertStringContainsString('Choose another available time or decline this request.', $warning->textContent);
             self::assertSame(3, $xpath->query('//dl[@class="request-summary"]/div')->length);
             $availability = $xpath->query('//*[contains(@class, "request-summary-availability")]')->item(0);
             self::assertSame($unavailable ? 'Unavailable' : 'Available', trim($availability->textContent));
             self::assertSame($unavailable ? 'alert' : 'check', $xpath->query('./span', $availability)->item(0)->getAttribute('data-icon'));
             self::assertSame('<script>Customer</script>', $xpath->query('//*[@class="request-review-customer"]/h2')->item(0)->textContent);
-            self::assertSame(1, $xpath->query('//section[contains(@class, "request-review-notes")]')->length);
+            $notes = $xpath->query('//section[contains(@class, "request-review-fields")]/following-sibling::section[contains(@class, "booking-staff-notes")]');
+            self::assertSame(1, $notes->length);
+            self::assertStringContainsString('Staff only', $notes->item(0)->textContent);
             self::assertSame(2, $xpath->query('//section[contains(@class, "request-review-fields")]//div[@class="flex-fields"]')->length);
             $alternative = $xpath->query('//button[@data-request-alternative]')->item(0);
             self::assertSame('cp-screen-demo-time-picker', $alternative->getAttribute('aria-controls'));
@@ -211,7 +215,7 @@ class RequestQueueTemplateTest extends TestCase
     {
         $root = __DIR__.'/../../../src/templates/';
         $templates = [];
-        foreach (['requests', '_requests-list', '_requests-js', '_requests-css', '_request-availability-css', '_confirm-booking-decision-js', '_booking-decision-css', '_request-review', '_request-review-summary', '_request-review-summary-css', '_spam-review', '_calendar-picker', '_calendar-picker-js', '_calendar-picker-css', '_status-colors-css', '_decline-button-css', '_nav'] as $name) {
+        foreach (['requests', '_requests-list', '_requests-js', '_requests-css', '_request-availability-css', '_confirm-booking-decision-js', '_booking-decision-css', '_request-review', '_request-review-summary', '_request-review-summary-css', '_selected-slot-css', '_booking-time-comparison-css', '_staff-notes-css', '_staff-notes-badge', '_review-staff-notes', '_spam-review', '_calendar-picker', '_calendar-picker-js', '_calendar-picker-css', '_status-colors-css', '_decline-button-css', '_nav'] as $name) {
             $templates['calendar/bookings/'.$name] = str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents($root.'bookings/'.$name.'.twig'));
         }
         foreach (['_index-table-css', '_index-page-range'] as $name) {

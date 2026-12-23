@@ -108,7 +108,12 @@ class BookingStorageTest extends TestCase
         $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'handle' => 'room', 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
         $calendars = $this->createMock(CalendarsService::class);
         $calendars->method('getCalendarById')->willReturn($calendar);
-        $this->service = new BookingsService();
+        $this->service = new class extends BookingsService {
+            public function assertSaveAllowed(Booking $booking, bool $restoring = false, ?\DateTimeImmutable $now = null): void
+            {
+                parent::assertSaveAllowed($booking, $restoring, $now ?? new \DateTimeImmutable('2026-10-01T00:00:00Z'));
+            }
+        };
         $plugin = (new \ReflectionClass(Calendar::class))->newInstanceWithoutConstructor();
         $plugin->edition = Calendar::EDITION_PRO;
         $plugin->setComponents(['calendars' => $calendars, 'bookings' => $this->service]);
@@ -245,6 +250,20 @@ class BookingStorageTest extends TestCase
             $this->service->assertSaveAllowed($cancelled);
             self::assertSame(Booking::CANCELLED, $cancelled->bookingStatus);
         }
+    }
+
+    public function testPastSlotsRejectNewTimesButKeepExistingHistoricalBookingsEditable(): void
+    {
+        $now = new \DateTimeImmutable('2026-10-13T00:00:00Z');
+        $booking = $this->booking(1);
+        $booking->notes = 'Updated historical notes';
+        $this->service->assertSaveAllowed($booking, now: $now);
+
+        $booking->startDate = $booking->startDate->modify('+1 hour');
+        $booking->endDate = $booking->endDate->modify('+1 hour');
+        $this->expectException(BookingConflictException::class);
+        $this->expectExceptionMessage('Choose a time that hasn’t already started.');
+        $this->service->assertSaveAllowed($booking, now: $now);
     }
 
     public function testRetentionStartsAfterBothTheBookingEndAndLastUpdate(): void
@@ -727,24 +746,25 @@ class BookingStorageTest extends TestCase
 
     public function testRequestWarningsFollowCommittedReservationsAndIgnoreTrashAndOtherCalendars(): void
     {
+        $now = new \DateTimeImmutable('2026-10-01T00:00:00Z');
         $calendar = new CalendarModel(['id' => 1, 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC']]);
         $request = $this->booking(1);
-        self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
+        self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar], now: $now));
         $this->db->createCommand()->update('calendar_bookings', ['bookingStatus' => Booking::CONFIRMED, 'buffer' => 15], ['id' => 2])->execute();
-        self::assertSame([1 => true], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
+        self::assertSame([1 => true], $this->service->unavailableRequestIds([$request], [1 => $calendar], now: $now));
         $request->startDate = new \DateTimeImmutable('2026-10-12T09:30:00Z');
         $request->endDate = new \DateTimeImmutable('2026-10-12T10:00:00Z');
-        self::assertSame([1 => true], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
+        self::assertSame([1 => true], $this->service->unavailableRequestIds([$request], [1 => $calendar], now: $now));
         $request->startDate = new \DateTimeImmutable('2026-10-12T09:45:00Z');
         $request->endDate = new \DateTimeImmutable('2026-10-12T10:15:00Z');
-        self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
+        self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar], now: $now));
         $request = $this->booking(1);
         $this->db->createCommand()->update('elements', ['dateDeleted' => '2026-10-11 00:00:00'], ['id' => 2])->execute();
-        self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
+        self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar], now: $now));
         $this->db->createCommand()->update('elements', ['dateDeleted' => null], ['id' => 2])->execute();
         $this->db->createCommand()->insert('calendar_calendars', ['id' => 2, 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
         $this->db->createCommand()->update('calendar_bookings', ['calendarId' => 2], ['id' => 2])->execute();
-        self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar]));
+        self::assertSame([], $this->service->unavailableRequestIds([$request], [1 => $calendar], now: $now));
     }
 
     private function connect(): void

@@ -17,7 +17,7 @@ class BookingHistory
 {
     private const TTL = 7200;
 
-    public function __construct(private BookingsService $bookings) {}
+    public function __construct(private BookingsService $bookings, private ?\DateTimeImmutable $moderationTime = null) {}
 
     public function move(int $id, \DateTimeImmutable $start): ?string
     {
@@ -117,6 +117,10 @@ class BookingHistory
             if (Booking::REQUESTED !== $booking->bookingStatus || array_diff_assoc($expected, $before)) {
                 throw new \RuntimeException(Calendar::t('This request has changed. Reload the requests queue before reviewing it again.'));
             }
+            $requestedTime = $start ?? $booking->startDate;
+            if (Booking::CONFIRMED === $status && $requestedTime && $requestedTime < ($this->moderationTime ?? new \DateTimeImmutable())) {
+                throw new \RuntimeException(Calendar::t('Choose a time that hasn’t already started.'));
+            }
             if (Booking::CONFIRMED === $status && $calendarId !== null) {
                 $booking->calendarId = $calendarId;
             }
@@ -179,9 +183,10 @@ class BookingHistory
         }
 
         if (Booking::CONFIRMED === $status) {
-            $unavailableIds = $this->bookings->unavailableRequestIds($bookings, $calendars);
+            $now = $this->moderationTime ?? new \DateTimeImmutable();
+            $unavailableIds = $this->bookings->unavailableRequestIds($bookings, $calendars, now: $now);
             foreach ($unavailableIds as $id => $flag) {
-                $skipped[$id] = $unavailable;
+                $skipped[$id] = ($bookings[$id]->startDate ?? $now) < $now ? Calendar::t('Time has passed') : $unavailable;
             }
             // When selected requests compete for the same time, leave both for review.
             $windows = [];

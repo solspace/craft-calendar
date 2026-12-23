@@ -1,0 +1,9 @@
+{% if booking.notes %}
+    <section class="booking-staff-notes">
+        <div class="heading">
+            <h3>{{ 'Notes'|t('calendar') }}</h3>
+            {% include 'calendar/bookings/_staff-notes-badge' only %}
+        </div>
+        <div class="request-notes">{{ booking.notes }}</div>
+    </section>
+{% endif %}

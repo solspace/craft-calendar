@@ -14,13 +14,17 @@
 <input type="hidden" name="calendarId" value="{{ booking.calendarId }}" data-request-calendar-target>
 <div class="request-review-content">
     {% include 'calendar/bookings/_request-review-summary' with {spam: false} %}
-    {% if unavailable %}
-        <div class="request-review-warning"><span data-icon="alert" aria-hidden="true"></span><div><strong>{{ 'The requested time is no longer available.'|t('calendar') }}</strong><p>{{ (bookingPermissions[booking.calendarId].reschedule ? 'Choose another available time or decline this request.' : 'The requested time cannot be confirmed. Contact a scheduler or decline this request.')|t('calendar') }}</p></div></div>
-    {% endif %}
+    <div class="request-review-warning{{ not unavailable ? ' hidden' }}" data-request-warning>
+        <span data-icon="alert" aria-hidden="true"></span>
+        <div>
+            <strong>{{ ((timePassed ?? false) ? 'Time has passed' : 'The requested time is no longer available.')|t('calendar') }}</strong>
+            <p>{{ (bookingPermissions[booking.calendarId].reschedule ? 'Choose another available time or decline this request.' : 'The requested time cannot be confirmed. Contact a scheduler or decline this request.')|t('calendar') }}</p>
+        </div>
+    </div>
     <section class="request-review-section request-review-reschedule">
         <div class="request-review-section-heading">
             <h3>{{ 'Availability'|t('calendar') }}</h3>
-            <button type="button" class="btn small{{ choosingTime or not bookingPermissions[booking.calendarId].reschedule ? ' hidden' }}" data-request-alternative aria-expanded="{{ choosingTime ? 'true' : 'false' }}" aria-controls="{{ containerId }}-time-picker">{{ 'Choose another time'|t('calendar') }}</button>
+            <button type="button" class="btn{{ choosingTime or not bookingPermissions[booking.calendarId].reschedule ? ' hidden' }}" data-request-alternative aria-expanded="{{ choosingTime ? 'true' : 'false' }}" aria-controls="{{ containerId }}-time-picker">{{ 'Choose another time'|t('calendar') }}</button>
         </div>
         <p class="light request-review-help">{{ 'Requested times are reserved only after confirmation.'|t('calendar') }}</p>
         <div id="{{ containerId }}-time-picker" data-request-time-picker class="{{ not choosingTime or not bookingPermissions[booking.calendarId].reschedule ? 'hidden' }}">
@@ -47,18 +51,29 @@
                     </div>
                 </div>
                 {{ forms.textField({id: containerId ~ '-date', label: 'Date'|t('calendar'), type: 'date', value: (proposedStart ?? booking.startDate)|date('Y-m-d', timezone), inputAttributes: {data: {'request-date': true, 'calendar-booking-date': true, 'booking-date-rules': (bookingDateRules ?? null)|json_encode, 'booking-date-resource': '[data-request-calendar]'}}}) }}
-                {% if not unavailable %}<button type="button" class="btn small" data-request-original>{{ 'Keep requested time'|t('calendar') }}</button>{% endif %}
+                <button type="button" class="btn{{ unavailable ? ' hidden' }}" data-request-original>{{ 'Keep requested time'|t('calendar') }}</button>
             </div>
             <div class="light request-review-slot-message" role="status" aria-live="polite" data-request-slot-message></div>
             <div class="request-review-slots" data-request-slots></div>
+            <div class="request-review-comparison" data-request-comparison role="status" hidden>
+                <dl class="booking-time-change-times">
+                    <div>
+                        <dt class="light">{{ 'Original request'|t('calendar') }}</dt>
+                        <dd>{{ '{date} at {time}'|t('calendar', {
+                            date: booking.startDate|date('medium', timezone),
+                            time: (booking.startDate|time(bookingTimeFormat, timezone)|calendarTimeLabel) ~ ' – ' ~ (booking.endDate|time(bookingTimeFormat, timezone)|calendarTimeLabel) ~ ' (' ~ (booking.startDate|calendarTimezoneAbbreviation(timezone)) ~ ')',
+                        }) }}</dd>
+                        <dd class="light booking-time-change-resource">{{ calendar.name }}</dd>
+                    </div>
+                    <div class="booking-time-change-new">
+                        <dt>{{ 'Proposed time'|t('calendar') }}</dt>
+                        <dd data-request-proposed-time></dd>
+                        <dd class="booking-time-change-resource" data-request-proposed-room></dd>
+                    </div>
+                </dl>
+            </div>
         </div>
     </section>
-    {% if booking.notes %}
-        <section class="request-review-section request-review-notes">
-            <h3>{{ 'Notes'|t('calendar') }}</h3>
-            <div class="request-notes">{{ booking.notes }}</div>
-        </section>
-    {% endif %}
     {% if booking.fieldLayout %}
         {% set fieldForm = booking.fieldLayout.createForm(booking, true) %}
         {% if fieldForm.tabs|length %}
@@ -71,6 +86,7 @@
             </section>
         {% endif %}
     {% endif %}
+    {% include 'calendar/bookings/_review-staff-notes' %}
     <div class="request-review-actions">
         <button type="button" class="btn booking-decline-btn" data-request-decline aria-haspopup="dialog">{{ 'Decline Request'|t('calendar') }}</button>
         <a class="btn" href="{{ booking.cpEditUrl }}">{{ (bookingPermissions[booking.calendarId].edit ? 'Edit booking' : 'View Booking')|t('calendar') }}</a>
@@ -79,6 +95,8 @@
 {% css %}
 {% include 'calendar/bookings/_status-colors-css' %}
 {% include 'calendar/bookings/_request-review-summary-css' %}
+{% include 'calendar/bookings/_booking-time-comparison-css' %}
+.request-review-comparison { margin-block-start:16px; }
 .request-review-section-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 .request-review-section-heading h3 { margin:0; }
 .request-review-help { margin:8px 0 0; font-size:12px; line-height:1.5; }
@@ -92,12 +110,7 @@
 .request-calendar-menu { width:280px; max-width:calc(100vw - 32px); box-sizing:border-box; }
 .request-calendar-option-label { display:inline-flex; align-items:center; gap:9px; max-width:100%; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; }
 .request-calendar-menu .sel { font-weight:600; }
-.request-review-date-controls > .btn { margin-bottom:1px; }
-.request-review-slots .btn[aria-pressed="true"] {
-    background:light-dark(#def6e7,rgb(51 208 116 / 22%));
-    color:light-dark(#14633e,#8ce5b3);
-    box-shadow:inset 0 0 0 1px light-dark(#94d5ad,rgb(51 208 116 / 40%));
-}
+.request-review-date-controls [data-request-date] { height:34px; }
 .request-review-slots .btn:disabled {
     display:inline-flex;
     flex-direction:column;
@@ -177,9 +190,16 @@
     });
     const slots = form.querySelector('[data-request-slots]');
     const message = form.querySelector('[data-request-slot-message]');
+    const summary = form.querySelector('[data-request-summary-availability]');
+    const warning = form.querySelector('[data-request-warning]');
+    const keepRequested = form.querySelector('[data-request-original]');
+    const comparison = form.querySelector('[data-request-comparison]');
+    const proposedTime = comparison.querySelector('[data-request-proposed-time]');
+    const proposedRoom = comparison.querySelector('[data-request-proposed-room]');
     let revision = 0, controller = null;
     let selectedProposal = '';
-    const unavailable = {{ unavailable ? 'true' : 'false' }};
+    let unavailable = {{ unavailable ? 'true' : 'false' }};
+    let timePassed = {{ (timePassed ?? false) ? 'true' : 'false' }};
     const canReschedule = {{ bookingPermissions[booking.calendarId].reschedule ? 'true' : 'false' }};
     const originalSlot = {{ {
         start: booking.startDate|atom,
@@ -194,11 +214,28 @@
         alternative.classList.toggle('hidden', expanded || !canReschedule);
         alternative.setAttribute('aria-expanded', String(expanded));
     }
+    function updateOriginalAvailability() {
+        const label = timePassed ? Craft.t('calendar', 'Time has passed') : Craft.t('calendar', 'Unavailable');
+        summary.classList.toggle('request-warning', unavailable);
+        summary.firstElementChild.dataset.icon = unavailable ? 'alert' : 'check';
+        summary.querySelector('[data-request-availability-label]').textContent = unavailable ? label : Craft.t('calendar', 'Available');
+        warning.classList.toggle('hidden', !unavailable);
+        warning.querySelector('strong').textContent = timePassed ? label : Craft.t('calendar', 'The requested time is no longer available.');
+        keepRequested.classList.toggle('hidden', unavailable);
+    }
+    function updateComparison(slot, dateLabel) {
+        comparison.hidden = !slot || (calendarPicker.value === originalSlot.calendar && Date.parse(slot.start) === Date.parse(originalSlot.start));
+        if (comparison.hidden) return;
+        const time = slot.label.replace(' - ', ' – ');
+        proposedTime.textContent = Craft.t('calendar', '{date} at {time}', {date: dateLabel, time: time + ' (' + slot.timezoneAbbreviation + ')'});
+        proposedRoom.textContent = calendarLabel.textContent;
+    }
     async function loadSlots(preferredStart = null) {
         if (!canReschedule) return;
         controller?.abort(); controller = new AbortController();
         const signal = controller.signal, current = ++revision;
         selectedProposal = '';
+        updateComparison();
         start.value = ''; calendarTarget.value = calendarPicker.value; sync(); slots.replaceChildren();
         if (!date.value || !date.checkValidity()) {
             message.textContent = date.validationMessage || {{ 'Choose a date to see available times.'|t('calendar')|json_encode|raw }};
@@ -209,10 +246,16 @@
             const response = await Craft.sendActionRequest('GET', 'calendar/bookings/available-slots', {params: {calendarId: calendarPicker.value, bookingId: {{ booking.id }}, date: date.value}, signal});
             if (signal.aborted || revision !== current || !form.isConnected) return;
             const available = response.data.slots.filter(slot => slot.available !== false);
-            const showUnavailableOriginal = calendarPicker.value === originalSlot.calendar && date.value === originalSlot.date
-                && !available.some(slot => Date.parse(slot.start) === Date.parse(originalSlot.start));
+            const checkingOriginal = calendarPicker.value === originalSlot.calendar && date.value === originalSlot.date;
+            timePassed = response.data.originalTimePassed;
+            if (timePassed || checkingOriginal) {
+                unavailable = timePassed || !available.some(slot => Date.parse(slot.start) === Date.parse(originalSlot.start));
+                updateOriginalAvailability();
+            }
+            const showUnavailableOriginal = checkingOriginal && unavailable;
             const preferredSlot = preferredStart && available.find(slot => Date.parse(slot.start) === Date.parse(preferredStart));
             selectedProposal = preferredSlot ? preferredSlot.start : '';
+            updateComparison(preferredSlot, response.data.dateLabel);
             if (!available.length) {
                 message.textContent = Craft.t('calendar', 'No available times for this date.');
             } else if (preferredStart && !preferredSlot) {
@@ -235,7 +278,7 @@
                     warningIcon.dataset.icon = 'alert';
                     warningIcon.setAttribute('aria-hidden', 'true');
                     const label = document.createElement('span');
-                    label.textContent = {{ 'Unavailable'|t('calendar')|json_encode|raw }};
+                    label.textContent = timePassed ? Craft.t('calendar', 'Time has passed') : Craft.t('calendar', 'Unavailable');
                     state.append(warningIcon, label);
                     button.append(' ', state);
                 } else {
@@ -243,6 +286,7 @@
                     button.addEventListener('click', () => {
                         selectedProposal = '';
                         start.value = slot.start;
+                        updateComparison(slot, response.data.dateLabel);
                         slots.querySelectorAll('button[aria-pressed]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
                         sync();
                         screen.$saveBtn.find('.label').text(Craft.t('calendar', 'Confirm Booking'));
@@ -270,7 +314,17 @@
         screen.$saveBtn.prop('disabled', false);
         screen.handleSubmit(new Event('submit', {cancelable: true}));
     });
-    form.querySelector('[data-request-original]')?.addEventListener('click', () => { controller?.abort(); ++revision; selectedProposal = ''; start.value = ''; calendarPicker.value = {{ booking.calendarId }}; calendarTarget.value = calendarPicker.value; syncCalendarMenu(); picker.classList.add('hidden'); sync(); alternative.focus(); });
+    keepRequested.addEventListener('click', () => {
+        controller?.abort(); ++revision;
+        selectedProposal = ''; start.value = '';
+        calendarPicker.value = {{ booking.calendarId }};
+        calendarTarget.value = calendarPicker.value;
+        syncCalendarMenu();
+        picker.classList.add('hidden');
+        updateComparison();
+        sync();
+        alternative.focus();
+    });
     const submit = screen.submit;
     screen.submit = function() {
         if (screen.$saveBtn.prop('disabled')) return;

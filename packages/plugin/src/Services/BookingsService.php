@@ -197,7 +197,7 @@ class BookingsService extends Component
         return $fields;
     }
 
-    public function availableSlots(CalendarModel $calendar, string $date, bool $public = true, ?int $except = null, ?int $duration = null, bool $includeBooked = false): array
+    public function availableSlots(CalendarModel $calendar, string $date, bool $public = true, ?int $except = null, ?int $duration = null, bool $includeBooked = false, ?\DateTimeImmutable $now = null): array
     {
         if (!Calendar::getInstance()->isPro() || !$calendar->getIsScheduling() || ($public && !isset($this->getPublicCalendars()[$calendar->id]))) {
             return [];
@@ -208,11 +208,12 @@ class BookingsService extends Component
             $settings['duration'] = $duration;
         }
 
-        if (!Availability::slots($settings, $date, [], null, $public, true)) {
+        $now ??= new \DateTimeImmutable();
+        if (!Availability::slots($settings, $date, [], $now, $public, firstOnly: true, notBefore: $now)) {
             return [];
         }
 
-        $slots = Availability::slots($settings, $date, $this->busy($calendar->id, $public ? null : $except, false, $date, $settings['timezone']), public: $public, includeBooked: $includeBooked);
+        $slots = Availability::slots($settings, $date, $this->busy($calendar->id, $public ? null : $except, false, $date, $settings['timezone']), $now, $public, notBefore: $now, includeBooked: $includeBooked);
         foreach ($slots as &$slot) {
             $slot['label'] = DateFormatHelper::formatTimeRange(new \DateTimeImmutable($slot['start']), new \DateTimeImmutable($slot['end']), $settings['timezone']);
         }
@@ -361,7 +362,7 @@ class BookingsService extends Component
     }
 
     /** Read-only warnings use the same staff availability rules as the booking editor. */
-    public function unavailableRequestIds(array $bookings, array $calendars, bool $batchDates = false): array
+    public function unavailableRequestIds(array $bookings, array $calendars, bool $batchDates = false, ?\DateTimeImmutable $now = null): array
     {
         $requests = [];
         foreach ($bookings as $booking) {
@@ -370,10 +371,10 @@ class BookingsService extends Component
             }
         }
 
-        return $this->unavailableRequestTimes($requests, $calendars, $batchDates);
+        return $this->unavailableRequestTimes($requests, $calendars, $batchDates, notBefore: $now ?? new \DateTimeImmutable());
     }
 
-    public function unavailableRequestTimes(array $bookings, array $calendars, bool $batchDates = false): array
+    public function unavailableRequestTimes(array $bookings, array $calendars, bool $batchDates = false, ?\DateTimeImmutable $notBefore = null): array
     {
         $unavailable = [];
         $busy = [];
@@ -381,7 +382,7 @@ class BookingsService extends Component
         $ranges = [];
         if ($batchDates) {
             foreach ($bookings as $booking) {
-                if (!$booking['startDate'] || !isset($calendars[$booking['calendarId']])) {
+                if (!$booking['startDate'] || ($notBefore && $booking['startDate'] < $notBefore) || !isset($calendars[$booking['calendarId']])) {
                     continue;
                 }
                 $zone = $calendars[$booking['calendarId']]->getSchedulingSettings()->timezone;
@@ -395,7 +396,7 @@ class BookingsService extends Component
                 continue;
             }
             $seconds = $booking['startDate'] && $booking['endDate'] ? $booking['endDate']->getTimestamp() - $booking['startDate']->getTimestamp() : 0;
-            if ($seconds <= 0 || $seconds > 86400 || $seconds % 60) {
+            if ($seconds <= 0 || $seconds > 86400 || $seconds % 60 || ($notBefore && $booking['startDate'] < $notBefore)) {
                 $unavailable[$booking['id']] = true;
 
                 continue;
@@ -409,7 +410,7 @@ class BookingsService extends Component
                 $rangeKey = $batchDates ? $booking['calendarId'].':'.substr($date, 0, 7) : $date;
                 $range = $batchDates ? $ranges[$rangeKey] : [$date, null];
                 $occupied = $settings['allowOverlap'] ? [] : ($busy[$booking['calendarId']][$rangeKey] ??= $this->busy($booking['calendarId'], null, false, $range[0], $settings['timezone'], $range[1]));
-                $slots = Availability::slots($settings, $date, $occupied, null, false);
+                $slots = Availability::slots($settings, $date, $occupied, public: false, notBefore: $notBefore);
                 $starts[$key] = array_fill_keys(array_map(static fn ($slot) => (new \DateTimeImmutable($slot['start']))->getTimestamp(), $slots), true);
             }
             if (!isset($starts[$key][$booking['startDate']->getTimestamp()])) {
@@ -490,7 +491,7 @@ class BookingsService extends Component
     }
 
     /** Every element save, including native saves, must pass this inside its transaction. */
-    public function assertSaveAllowed(Booking $booking, bool $restoring = false): void
+    public function assertSaveAllowed(Booking $booking, bool $restoring = false, ?\DateTimeImmutable $now = null): void
     {
         Calendar::getInstance()->requirePro();
 
@@ -508,6 +509,12 @@ class BookingsService extends Component
         }
         if (!\in_array($booking->bookingStatus, array_keys(Booking::statusOptions()), true)) {
             throw new BookingConflictException(Calendar::t('Choose a valid booking status.'));
+        }
+        if ($booking->startDate < ($now ?? new \DateTimeImmutable())) {
+            $timing = array_intersect_key($booking->getRecordData(), array_flip(['calendarId', 'startDate', 'endDate']));
+            if (!$booking->id || !(new Query())->from(Booking::TABLE)->where(['id' => $booking->id] + $timing)->exists($db)) {
+                throw new BookingConflictException(Calendar::t('Choose a time that hasn’t already started.'));
+            }
         }
         if ($booking->restoringDeclinedRequest && $booking->id && Booking::REQUESTED === $booking->bookingStatus) {
             $timing = array_intersect_key($booking->getRecordData(), array_flip(['id', 'calendarId', 'startDate', 'endDate']));

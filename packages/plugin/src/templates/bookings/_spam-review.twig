@@ -28,12 +28,6 @@
         <h3>{{ 'Spam reason'|t('calendar') }}</h3>
         <p>{{ booking.reason }}</p>
     </section>
-    {% if booking.notes %}
-        <section class="request-review-section request-review-notes">
-            <h3>{{ 'Notes'|t('calendar') }}</h3>
-            <div class="request-notes">{{ booking.notes }}</div>
-        </section>
-    {% endif %}
     {% set fieldValues = booking.fields|filter((value, uid) => publicFields[uid] is defined and value is not empty) %}
     {% if fieldValues %}
         <section class="request-review-section request-review-fields">
@@ -46,6 +40,7 @@
             </dl>
         </section>
     {% endif %}
+    {% include 'calendar/bookings/_review-staff-notes' %}
 </div>
 {% css %}
 {% include 'calendar/bookings/_request-review-summary-css' %}
