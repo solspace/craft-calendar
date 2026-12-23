@@ -816,7 +816,10 @@ class BookingsController extends BaseController
             ]);
 
             return $this->renderTemplate('calendar/bookings/manage', [
-                'managementForm' => new Markup($service->renderCustomerManagement($request->getQueryParam('bookingKey')), 'UTF-8'),
+                'managementForm' => new Markup($service->renderCustomerManagement(
+                    $request->getQueryParam('bookingKey'),
+                    ['showActionChooser' => true],
+                ), 'UTF-8'),
             ], View::TEMPLATE_MODE_CP);
         }
 

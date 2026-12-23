@@ -54,6 +54,45 @@
             display: none;
         }
 
+        .calendar-manage-page .calendar-manage-chooser-label {
+            margin: 0 0 6px;
+            font-size: .9rem;
+            font-weight: 600;
+        }
+
+        .calendar-manage-page .calendar-manage-choices {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .calendar-manage-page .calendar-manage-choices label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 44px;
+            box-sizing: border-box;
+            padding: 6px 12px;
+            border: 1px solid #adadaa;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .calendar-manage-page .calendar-manage-choices input {
+            margin: 0;
+            accent-color: #343433;
+        }
+
+        .calendar-manage-page .calendar-manage-choices label:has(input:checked) {
+            border-color: #646462;
+            background: #f1f1ef;
+        }
+
+        .calendar-manage-page .calendar-manage-choices label:has(input:focus-visible) {
+            outline: 2px solid #343433;
+            outline-offset: 2px;
+        }
+
         .calendar-manage-page .calendar-manage form {
             margin-top: 14px;
             padding: clamp(12px, 3.5vw, 20px);
