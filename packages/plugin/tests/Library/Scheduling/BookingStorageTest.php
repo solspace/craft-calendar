@@ -85,7 +85,7 @@ class BookingStorageTest extends TestCase
         }
         $this->db->createCommand()->createTable('elements', ['id' => 'integer PRIMARY KEY', 'dateDeleted' => 'datetime', 'dateUpdated' => 'datetime'])->execute();
         $this->db->createCommand()->createTable('calendar_events', ['id' => 'integer PRIMARY KEY', 'calendarId' => 'integer'])->execute();
-        $this->db->createCommand()->createTable('calendar_calendars', ['id' => 'integer PRIMARY KEY', 'type' => 'string', 'scheduling' => 'text'])->execute();
+        $this->db->createCommand()->createTable('calendar_calendars', ['id' => 'integer PRIMARY KEY', 'handle' => 'string', 'type' => 'string', 'scheduling' => 'text'])->execute();
         $this->db->createCommand()->createTable('calendar_bookings', [
             'id' => 'integer PRIMARY KEY', 'calendarId' => 'integer',
             'customerSiteId' => 'integer', 'startDate' => 'datetime', 'endDate' => 'datetime',
@@ -105,7 +105,7 @@ class BookingStorageTest extends TestCase
             'dateCreated' => 'datetime', 'dateUpdated' => 'datetime', 'uid' => 'string',
         ])->execute();
         $calendar = new CalendarModel(['id' => 1, 'name' => 'Room', 'type' => CalendarModel::TYPE_BOOKING, 'scheduling' => ['timezone' => 'UTC']]);
-        $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
+        $this->db->createCommand()->insert('calendar_calendars', ['id' => 1, 'handle' => 'room', 'type' => 'booking', 'scheduling' => json_encode($calendar->getSchedulingSettings()->toArray())])->execute();
         $calendars = $this->createMock(CalendarsService::class);
         $calendars->method('getCalendarById')->willReturn($calendar);
         $this->service = new BookingsService();
@@ -259,8 +259,18 @@ class BookingStorageTest extends TestCase
         self::assertSame([], BookingData::expiredIds(0, $now));
         self::assertSame([1], BookingData::expiredIds(30, $now));
 
+        $cutoff = new \DateTimeImmutable($old, new \DateTimeZone('UTC'));
+        $preview = iterator_to_array(BookingData::preview($cutoff));
+        self::assertSame([1], array_map('intval', array_column($preview, 'id')));
+        self::assertSame('room', $preview[0]['calendarHandle']);
+        self::assertSame($old, $preview[0]['endDate']);
+        self::assertSame($old, $preview[0]['dateUpdated']);
+        self::assertSame($old, $preview[0]['dateDeleted']);
+        self::assertSame([1], BookingData::expiredIds(30, $now));
+
         $this->db->createCommand()->update('calendar_bookings', ['endDate' => $recent], ['id' => 1])->execute();
         self::assertSame([], BookingData::expiredIds(30, $now));
+        self::assertSame([], iterator_to_array(BookingData::preview($cutoff)));
 
         self::assertSame(0, (new SettingsModel())->getBookingRetentionDays());
         self::assertSame(30, (new SettingsModel(['bookingRetentionDays' => '0030']))->getBookingRetentionDays());

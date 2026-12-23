@@ -42,7 +42,13 @@ Grant **Create Bookings**, **Update Bookings**, **Delete Bookings**, or **Restor
 
 Booking retention is disabled until an administrator sets a retention period in **Calendar → Settings → Bookings → Settings**. A booking is eligible once its end time and last update both predate the cutoff. The policy covers bookings in Trash and permanently deletes eligible records and their Activity. Spam follows the separate 30-day quarantine policy.
 
-Preview a batch without deleting anything:
+List all eligible bookings using a one-time cutoff, even while retention is disabled. Calendar compares the booking end and last update to midnight UTC at the start of the supplied date. The preview leaves bookings and settings untouched.
+
+```sh
+php craft calendar/booking-data/preview --cutoff=2026-11-23
+```
+
+Count eligible bookings in the next batch using the saved retention period:
 
 ```sh
 php craft calendar/booking-data/prune --dryRun=1

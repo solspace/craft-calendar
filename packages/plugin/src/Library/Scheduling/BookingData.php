@@ -9,6 +9,7 @@ use craft\helpers\Db;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Models\CalendarModel;
+use Solspace\Calendar\Records\CalendarRecord;
 use yii\db\Expression;
 use yii\web\ConflictHttpException;
 
@@ -144,6 +145,16 @@ final class BookingData
         }
 
         return self::ids(self::expired($now->setTimezone(new \DateTimeZone('UTC'))->modify('-'.$days.' days'))->limit(self::BATCH_SIZE), 'b.id');
+    }
+
+    public static function preview(\DateTimeImmutable $cutoff): iterable
+    {
+        return self::expired($cutoff)
+            ->select(['b.id', 'b.calendarId', 'calendarHandle' => 'c.handle', 'b.bookingStatus', 'b.endDate', 'e.dateUpdated', 'e.dateDeleted'])
+            ->leftJoin(['c' => CalendarRecord::TABLE], '[[c.id]] = [[b.calendarId]]')
+            ->orderBy(['b.id' => \SORT_ASC])
+            ->each()
+        ;
     }
 
     /** @return array{erased: int, skipped: int} */
