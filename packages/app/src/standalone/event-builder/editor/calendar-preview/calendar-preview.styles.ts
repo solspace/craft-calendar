@@ -111,7 +111,12 @@ export const CalendarPreviewWrapper = styled.div`
 
       .fc-prev-button,
       .fc-next-button {
-        padding: 0.3em 0;
+        display: inline-grid;
+        place-items: center;
+        inline-size: 30px;
+        block-size: 30px;
+        padding: 0;
+        font-size: 12px;
         outline: none !important;
         box-shadow: none !important;
         border: 0 !important;
@@ -123,12 +128,13 @@ export const CalendarPreviewWrapper = styled.div`
           background-color: var(--gray-150);
         }
 
-        &:active,
-        &:focus,
-        &:focus-visible {
+        &:focus {
           outline: none !important;
-          box-shadow: none !important;
-          border: 0 !important;
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--focus-ring-color, var(--link-color)) !important;
+          outline-offset: 2px;
         }
 
         &:active {

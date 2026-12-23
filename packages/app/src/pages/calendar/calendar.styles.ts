@@ -749,6 +749,38 @@ export const CalendarSearchWrapper = styled.div`
 `;
 
 export const CalendarWrapper = styled(CalendarBase)`
+  .fc {
+    --calendar-weekend-bg: light-dark(#f6f8fb, #1b222b);
+    --fc-today-bg-color: light-dark(#f8f8fa, #22272e);
+  }
+
+  && .fc-dayGridMonth-view .fc-col-header-cell,
+  && .fc-timeGridWeek-view .fc-col-header-cell:not(.fc-day-today) {
+    background-color: light-dark(#dce4ee, #354152);
+  }
+
+  && .fc-dayGridMonth-view {
+    .fc-daygrid-day:not(.fc-day-today) .fc-daygrid-day-number {
+      color: var(--text-color);
+    }
+
+    .fc-daygrid-day.fc-day-other:not(.fc-day-today) {
+      background-color: light-dark(#e9edf3, #202832);
+
+      .fc-daygrid-day-number {
+        opacity: 0.6;
+      }
+    }
+
+    .fc-daygrid-day.fc-day-other.fc-day-today {
+      background-color: var(--fc-today-bg-color);
+
+      .fc-daygrid-day-number {
+        color: #fff;
+      }
+    }
+  }
+
   .calendar-event-load-error {
     display: flex;
     flex-wrap: wrap;

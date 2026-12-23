@@ -22,8 +22,8 @@
       "_translations-CL8ZheTP.js"
     ]
   },
-  "_calendar.day-preview-BixfADay.js": {
-    "file": "assets/calendar.day-preview-BixfADay.js",
+  "_calendar.day-preview-B00smm9N.js": {
+    "file": "assets/calendar.day-preview-B00smm9N.js",
     "name": "calendar.day-preview",
     "imports": [
       "_translations-CL8ZheTP.js",
@@ -177,7 +177,7 @@
     "name": "translations"
   },
   "src/index.tsx": {
-    "file": "assets/overview-C3JpzXm1.js",
+    "file": "assets/overview-gyk2pEml.js",
     "name": "overview",
     "src": "src/index.tsx",
     "isEntry": true,
@@ -195,7 +195,7 @@
       "_calendar.events-C5eUsYZh.js",
       "_calendar.edited-occurrence-icon-BWhp-KH5.js",
       "_calendar.now-indicator-BzpgMqmV.js",
-      "_calendar.day-preview-BixfADay.js",
+      "_calendar.day-preview-B00smm9N.js",
       "_calendar-preview.operations-D0yLL2dh.js",
       "_components-BWRsZ4NF.js",
       "_ai-button-CXq_Ss-z.js"
@@ -215,7 +215,7 @@
     ]
   },
   "src/standalone/event-builder/index.tsx": {
-    "file": "assets/event-builder-BRIafzYm.js",
+    "file": "assets/event-builder-BHUkstzL.js",
     "name": "event-builder",
     "src": "src/standalone/event-builder/index.tsx",
     "isEntry": true,
@@ -266,7 +266,7 @@
     ]
   },
   "src/standalone/widgets/agenda/index.tsx": {
-    "file": "assets/widget-agenda-ni6bZGtf.js",
+    "file": "assets/widget-agenda-RvO9itfU.js",
     "name": "widget-agenda",
     "src": "src/standalone/widgets/agenda/index.tsx",
     "isEntry": true,
@@ -278,7 +278,7 @@
       "_calendar.event-content-BqlM6h1G.js",
       "_calendar.events-C5eUsYZh.js",
       "_calendar.now-indicator-BzpgMqmV.js",
-      "_calendar.day-preview-BixfADay.js",
+      "_calendar.day-preview-B00smm9N.js",
       "_loader-CCuPljGL.js"
     ]
   },
@@ -296,7 +296,7 @@
     ]
   },
   "src/standalone/widgets/mini/index.tsx": {
-    "file": "assets/widget-mini-DnM1NuWp.js",
+    "file": "assets/widget-mini-RtTaFee5.js",
     "name": "widget-mini",
     "src": "src/standalone/widgets/mini/index.tsx",
     "isEntry": true,
@@ -307,7 +307,7 @@
       "_mixins-BwkLGLSB.js",
       "_calendar.events-C5eUsYZh.js",
       "_calendar.now-indicator-BzpgMqmV.js",
-      "_calendar.day-preview-BixfADay.js",
+      "_calendar.day-preview-B00smm9N.js",
       "_loader-CCuPljGL.js"
     ]
   }

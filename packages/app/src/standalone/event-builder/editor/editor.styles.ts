@@ -59,6 +59,12 @@ export const DatePickersLightSwitchWrapper = styled.div`
     min-width: 0;
   }
 
+  > .field > .input:has(> .lightswitch) {
+    display: flex;
+    align-items: center;
+    min-block-size: 34px;
+  }
+
   @container calendar-event-controls (max-width: 550px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

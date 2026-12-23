@@ -547,7 +547,12 @@ import{a as e,c as t,d as n,i as r,l as i,o as a,r as o,s,t as c,u as l}from"./t
 
       .fc-prev-button,
       .fc-next-button {
-        padding: 0.3em 0;
+        display: inline-grid;
+        place-items: center;
+        inline-size: 30px;
+        block-size: 30px;
+        padding: 0;
+        font-size: 12px;
         outline: none !important;
         box-shadow: none !important;
         border: 0 !important;
@@ -559,12 +564,13 @@ import{a as e,c as t,d as n,i as r,l as i,o as a,r as o,s,t as c,u as l}from"./t
           background-color: var(--gray-150);
         }
 
-        &:active,
-        &:focus,
-        &:focus-visible {
+        &:focus {
           outline: none !important;
-          box-shadow: none !important;
-          border: 0 !important;
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--focus-ring-color, var(--link-color)) !important;
+          outline-offset: 2px;
         }
 
         &:active {
@@ -859,6 +865,12 @@ import{a as e,c as t,d as n,i as r,l as i,o as a,r as o,s,t as c,u as l}from"./t
   > .field {
     margin: 0;
     min-width: 0;
+  }
+
+  > .field > .input:has(> .lightswitch) {
+    display: flex;
+    align-items: center;
+    min-block-size: 34px;
   }
 
   @container calendar-event-controls (max-width: 550px) {

@@ -12,7 +12,9 @@ $isPro = $plugin->isPro();
 if ($settings->isCpFeatureEnabled('events', $isPro) && PermissionHelper::canAccessEvents()) {
     $subnav['overview'] = [
         'label' => Calendar::t('Events'),
-        'url' => 'calendar/overview',
+        // Craft checks both the selected subnav key and the URL. Dated views share the Calendar prefix.
+        'url' => 'calendar',
+        'linkAttributes' => ['href' => UrlHelper::cpUrl('calendar/overview')],
     ];
 
     $subnav['events'] = [
