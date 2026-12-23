@@ -252,6 +252,8 @@ class SendBookingNotificationTest extends TestCase
         }
         $db = new Connection(['dsn' => 'sqlite::memory:']);
         \Craft::$app->db = $db;
+        $db->createCommand('CREATE TABLE calendar_bookings (id INTEGER PRIMARY KEY)')->execute();
+        $db->createCommand()->insert('calendar_bookings', ['id' => 42])->execute();
         $db->createCommand('CREATE TABLE calendar_booking_activity (id INTEGER PRIMARY KEY, bookingId INTEGER, type TEXT, data TEXT, dateCreated TEXT, dateUpdated TEXT, uid TEXT)')->execute();
         $job = $this->job();
         $job->bookingId = 42;
@@ -272,6 +274,12 @@ class SendBookingNotificationTest extends TestCase
         self::assertSame(['sent', 'failed'], array_column(array_column($rows, 'data'), 'outcome'));
         self::assertSame(['audience' => 'requester', 'notification' => 'requested', 'outcome' => 'sent'], $rows[0]['data']);
         self::assertSame([], BookingActivity::forBooking(43));
+
+        $db->createCommand()->delete('calendar_bookings', ['id' => 42])->execute();
+        $sent = $this->mailer->sent;
+        $job->execute(null);
+        self::assertSame($sent, $this->mailer->sent);
+        self::assertCount(2, BookingActivity::forBooking(42));
     }
 
     public function testCancelledDeliveryDoesNotReuseAnEarlierWorkersError(): void

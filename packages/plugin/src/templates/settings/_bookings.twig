@@ -109,6 +109,21 @@
             }) }}
         {% endfor %}
 
+        <hr>
+        <h2>{{ 'Booking Retention'|t('calendar') }}</h2>
+        {{ forms.textField({
+            label: 'Retention period in days'|t('calendar'),
+            instructions: 'Count from the later of the booking end or last update. Run the booking retention command on a schedule to erase expired records. Set to 0 to disable retention.'|t('calendar'),
+            id: 'bookingRetentionDays',
+            name: 'settings[bookingRetentionDays]',
+            value: settings.bookingRetentionDays,
+            type: 'number',
+            min: 0,
+            max: 36500,
+            step: 1,
+            errors: settings.getErrors('bookingRetentionDays'),
+        }) }}
+
     </form>
 
 {% endblock %}

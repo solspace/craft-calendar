@@ -6,6 +6,7 @@ use craft\base\Model;
 use craft\helpers\App;
 use craft\services\Icons;
 use Solspace\Calendar\Calendar;
+use Solspace\Calendar\Library\Scheduling\BookingData;
 
 class SettingsModel extends Model
 {
@@ -116,6 +117,8 @@ class SettingsModel extends Model
     public bool $bookingCancellationReasonsEnabled = true;
 
     public ?array $bookingCancellationReasons = null;
+
+    public int|string $bookingRetentionDays = 0;
 
     public bool $showBookingRequestBadge = false;
     public ?string $bookingNavBadge = null;
@@ -275,6 +278,17 @@ class SettingsModel extends Model
     public function getBookingNavBadge(): string
     {
         return $this->bookingNavBadge ?? ($this->showBookingRequestBadge ? 'requests' : 'none');
+    }
+
+    public function getBookingRetentionDays(): int
+    {
+        $value = trim((string) $this->bookingRetentionDays);
+        if (!preg_match('/^\+?\d+$/D', $value)) {
+            return 0;
+        }
+        $days = (int) $value;
+
+        return $days <= BookingData::MAX_RETENTION_DAYS ? $days : 0;
     }
 
     public function getBookingScheduleLayout(mixed $requestedLayout = null): string
@@ -528,6 +542,7 @@ class SettingsModel extends Model
             [['cpFeatures'], 'validateCpFeatures', 'skipOnEmpty' => false],
             [['defaultBookingView'], 'in', 'range' => ['requests', 'bookings', 'schedule', 'spam'], 'skipOnEmpty' => false],
             [['defaultBookingScheduleLayout'], 'in', 'range' => ['combined', 'calendars'], 'skipOnEmpty' => false],
+            [['bookingRetentionDays'], 'integer', 'min' => 0, 'max' => BookingData::MAX_RETENTION_DAYS, 'skipOnEmpty' => false],
             [['showBookingRequestBadge'], 'boolean'],
             [['bookingNavBadge'], 'in', 'range' => ['events-today', 'requests', 'spam', 'both', 'none'], 'skipOnEmpty' => false, 'when' => static fn ($model) => null !== $model->bookingNavBadge],
             [['bookingDefaults'], 'validateBookingDefaults', 'skipOnEmpty' => false],

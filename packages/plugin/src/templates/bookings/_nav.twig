@@ -6,5 +6,8 @@
         <li><a href="{{ cpUrl('calendar/bookings') }}"{% if bookingView == 'list' %} class="sel" aria-current="page"{% endif %}>{{ craft.calendar.bookingLabel }}</a></li>
         <li><a href="{{ cpUrl('calendar/bookings/schedule') }}"{% if bookingView == 'schedule' %} class="sel" aria-current="page"{% endif %}>{{ 'Schedule'|t('calendar') }}</a></li>
         <li><a href="{{ cpUrl('calendar/bookings/spam') }}"{% if bookingView == 'spam' %} class="sel" aria-current="page"{% endif %}>{{ 'Spam'|t('calendar') }}{% if spamCount %} <span class="badge">{{ spamCount }}</span>{% endif %}</a></li>
+        {% if currentUser.can is defined and currentUser.can('calendar-bookingData') %}
+            <li><a href="{{ cpUrl('calendar/bookings/privacy') }}"{% if bookingView == 'privacy' %} class="sel" aria-current="page"{% endif %}>{{ 'Privacy'|t('calendar') }}</a></li>
+        {% endif %}
     </ul>
 </nav>

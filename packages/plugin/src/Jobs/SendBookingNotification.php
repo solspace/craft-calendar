@@ -2,10 +2,12 @@
 
 namespace Solspace\Calendar\Jobs;
 
+use craft\db\Query;
 use craft\mail\Mailer;
 use craft\mail\Message;
 use craft\queue\BaseJob;
 use Solspace\Calendar\Calendar;
+use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use yii\log\Logger;
@@ -30,6 +32,10 @@ class SendBookingNotification extends BaseJob
 
     public function execute($queue): void
     {
+        // Soft-deleted bookings can still send an opted-in Trash email.
+        if (null !== $this->bookingId && !(new Query())->from(Booking::TABLE)->where(['id' => $this->bookingId])->exists()) {
+            return;
+        }
         $outcome = 'failed';
 
         try {

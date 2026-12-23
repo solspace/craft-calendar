@@ -3,6 +3,7 @@
 return [
     'calendar/bookings' => 'calendar/bookings/index',
     'calendar/bookings/requests' => 'calendar/bookings/requests',
+    'calendar/bookings/privacy' => 'calendar/booking-data/index',
     'calendar/bookings/spam' => 'calendar/bookings/spam',
     'calendar/bookings/schedule' => 'calendar/bookings/schedule',
     'calendar/bookings/new' => 'calendar/bookings/edit',

@@ -321,6 +321,9 @@ class SettingsController extends BaseController
         }
 
         $plugin = Calendar::getInstance();
+        if (\array_key_exists('bookingRetentionDays', $postData) && !\is_string($postData['bookingRetentionDays']) && !\is_int($postData['bookingRetentionDays'])) {
+            throw new BadRequestHttpException();
+        }
         if (isset($postData['bookingDefaults'])) {
             $defaults = (array) $postData['bookingDefaults'];
             if (!empty($defaults['allowOverlap']) && !\array_key_exists('buffer', $defaults)) {

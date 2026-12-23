@@ -38,6 +38,22 @@ Grant **Create Bookings**, **Update Bookings**, **Delete Bookings**, or **Restor
 
 `updateBooking` can change contact details, notes, time, resource, or status. Pass custom field input values as a JSON object in the `fields` string argument. To look up a booking in Trash, pass `trashed: true` to either booking query. Trash emails are opt-in via `sendEmail: true`. Other status changes use the configured booking notification rules.
 
+## Booking data retention and privacy requests
+
+Booking retention is disabled until an administrator sets a retention period in **Calendar → Settings → Bookings → Settings**. A booking is eligible once its end time and last update both predate the cutoff. The policy covers bookings in Trash and permanently deletes eligible records and their Activity. Spam follows the separate 30-day quarantine policy.
+
+Preview a batch without deleting anything:
+
+```sh
+php craft calendar/booking-data/prune --dryRun=1
+```
+
+Schedule `php craft calendar/booking-data/prune` to apply the policy. Each invocation processes up to 100 records.
+
+Staff with **Manage Booking Privacy Requests** can use **Bookings → Privacy** to find records by email on a calendar they can view. On multisite installs, staff need access to every site sharing that calendar. Staff can download booking records, custom fields, Activity, and quarantined requests as JSON for review. Erasure additionally requires permission to delete bookings on the calendar. It permanently deletes the reviewed records and releases any reserved times without sending email.
+
+Review downloads before sharing them. Calendar's erasure applies to Craft's booking data. Handle copies in email, exports, backups, and external systems according to your retention policy. Pending booking notification jobs skip bookings that have been erased. Their queued contents can remain until the queue clears them.
+
 ## Development
 
 Install the JavaScript dependencies with pnpm 11 or newer using `pnpm install --frozen-lockfile`. Use `pnpm build` for production assets, `pnpm lint` for JavaScript checks, and `pnpm --filter @cal/app test --run` for the application tests. `pnpm audit` checks the workspace dependencies for known vulnerabilities.

@@ -1,0 +1,65 @@
+{% extends 'calendar/layouts/_bookings' %}
+
+{% import '_includes/forms' as forms %}
+
+{% set title = 'Booking Data Privacy'|t('calendar') %}
+{% set bookingView = 'privacy' %}
+
+{% block content %}
+    {% if resource is defined %}
+        <h2>{{ resource.name }}</h2>
+        <p>{{ email }}</p>
+        <p>{{ '{count, plural, one{# booking record} other{# booking records}}'|t('calendar', {count: bookingCount}) }} · {{ '{count, plural, one{# quarantined request} other{# quarantined requests}}'|t('calendar', {count: spamCount}) }}</p>
+        {% if bookingCount or spamCount %}
+            <form method="post">
+                {{ csrfInput() }}
+                {{ actionInput('calendar/booking-data/export') }}
+                {{ hiddenInput('calendarId', resource.id) }}
+                {{ hiddenInput('email', email) }}
+                <button type="submit" class="btn">{{ 'Download booking data'|t('calendar') }}</button>
+            </form>
+            {% if canErase %}
+                <hr>
+                <h2>{{ 'Permanently Erase Booking Data'|t('calendar') }}</h2>
+                <p>{{ 'Erasure removes the matching bookings, their Activity, and quarantined requests. It releases reserved times without sending email.'|t('calendar') }}</p>
+                <form method="post">
+                    {{ csrfInput() }}
+                    {{ actionInput('calendar/booking-data/erase') }}
+                    {{ hiddenInput('calendarId', resource.id) }}
+                    {{ hiddenInput('email', email) }}
+                    {{ hiddenInput('snapshot', snapshot) }}
+                    {{ forms.checkboxField({
+                        name: 'confirmErase',
+                        value: '1',
+                        label: 'I confirm that these records should be permanently erased.'|t('calendar'),
+                        inputAttributes: {required: true},
+                    }) }}
+                    <button type="submit" class="btn submit">{{ 'Erase booking data'|t('calendar') }}</button>
+                </form>
+            {% endif %}
+        {% endif %}
+        <p><a href="{{ cpUrl('calendar/bookings/privacy') }}">{{ 'Look up another email address'|t('calendar') }}</a></p>
+    {% elseif calendarOptions %}
+        <p>{{ 'Verify the customer’s identity before sharing or erasing booking data.'|t('calendar') }}</p>
+        <form method="post">
+            {{ csrfInput() }}
+            {{ actionInput('calendar/booking-data/review') }}
+            {{ forms.selectField({
+                label: 'Calendar'|t('calendar'),
+                name: 'calendarId',
+                options: calendarOptions,
+                required: true,
+            }) }}
+            {{ forms.textField({
+                label: 'Customer Email'|t('calendar'),
+                name: 'email',
+                type: 'email',
+                maxlength: 255,
+                required: true,
+            }) }}
+            <button type="submit" class="btn submit">{{ 'Review booking data'|t('calendar') }}</button>
+        </form>
+    {% else %}
+        <p>{{ 'No booking calendars are available for privacy requests.'|t('calendar') }}</p>
+    {% endif %}
+{% endblock %}

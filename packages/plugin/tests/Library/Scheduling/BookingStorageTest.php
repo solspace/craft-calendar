@@ -15,6 +15,7 @@ use Solspace\Calendar\Controllers\BookingsController;
 use Solspace\Calendar\Elements\Booking;
 use Solspace\Calendar\Library\Scheduling\BookingActivity;
 use Solspace\Calendar\Library\Scheduling\BookingConflictException;
+use Solspace\Calendar\Library\Scheduling\BookingData;
 use Solspace\Calendar\Library\Scheduling\BookingManagement;
 use Solspace\Calendar\Library\Scheduling\BookingRateLimit;
 use Solspace\Calendar\Models\CalendarModel;
@@ -82,7 +83,7 @@ class BookingStorageTest extends TestCase
         foreach ($this->tables as $table) {
             $this->db->createCommand('DROP TABLE IF EXISTS '.$table)->execute();
         }
-        $this->db->createCommand()->createTable('elements', ['id' => 'integer PRIMARY KEY', 'dateDeleted' => 'datetime'])->execute();
+        $this->db->createCommand()->createTable('elements', ['id' => 'integer PRIMARY KEY', 'dateDeleted' => 'datetime', 'dateUpdated' => 'datetime'])->execute();
         $this->db->createCommand()->createTable('calendar_events', ['id' => 'integer PRIMARY KEY', 'calendarId' => 'integer'])->execute();
         $this->db->createCommand()->createTable('calendar_calendars', ['id' => 'integer PRIMARY KEY', 'type' => 'string', 'scheduling' => 'text'])->execute();
         $this->db->createCommand()->createTable('calendar_bookings', [
@@ -244,6 +245,26 @@ class BookingStorageTest extends TestCase
             $this->service->assertSaveAllowed($cancelled);
             self::assertSame(Booking::CANCELLED, $cancelled->bookingStatus);
         }
+    }
+
+    public function testRetentionStartsAfterBothTheBookingEndAndLastUpdate(): void
+    {
+        $now = new \DateTimeImmutable('2026-12-15T12:00:00Z');
+        $old = '2026-10-01 09:00:00';
+        $recent = '2026-12-14 09:00:00';
+        $this->db->createCommand()->update('calendar_bookings', ['endDate' => $old], ['id' => [1, 2]])->execute();
+        $this->db->createCommand()->update('elements', ['dateUpdated' => $old, 'dateDeleted' => $old], ['id' => 1])->execute();
+        $this->db->createCommand()->update('elements', ['dateUpdated' => $recent], ['id' => 2])->execute();
+
+        self::assertSame([], BookingData::expiredIds(0, $now));
+        self::assertSame([1], BookingData::expiredIds(30, $now));
+
+        $this->db->createCommand()->update('calendar_bookings', ['endDate' => $recent], ['id' => 1])->execute();
+        self::assertSame([], BookingData::expiredIds(30, $now));
+
+        self::assertSame(0, (new SettingsModel())->getBookingRetentionDays());
+        self::assertSame(30, (new SettingsModel(['bookingRetentionDays' => '0030']))->getBookingRetentionDays());
+        self::assertSame(0, (new SettingsModel(['bookingRetentionDays' => '1e3']))->getBookingRetentionDays());
     }
 
     public function testPublicRequestsCannotSaveOrNotifyWithoutCaptchaVerification(): void

@@ -127,6 +127,7 @@ class Calendar extends Plugin
     public const PERMISSION_BOOKINGS = 'calendar-bookingsManage';
     public const PERMISSION_BOOKINGS_INDIVIDUAL = 'calendar-bookingsManageIndividual';
     public const PERMISSION_BOOKINGS_ACCESS = 'calendar-bookingsAccess';
+    public const PERMISSION_BOOKING_DATA = 'calendar-bookingData';
     public const PERMISSION_BOOKINGS_VIEW = 'calendar-bookingsView';
     public const PERMISSION_BOOKINGS_BY_CALENDAR = 'calendar-bookingsByCalendar';
     public const BOOKING_PERMISSIONS = [
@@ -584,6 +585,7 @@ class Calendar extends Plugin
                             self::PERMISSION_BOOKINGS_VIEW => ['label' => self::t('View All Bookings'), 'info' => self::t('Grants view access to all booking calendars. Actions selected here apply to every calendar the user can view. To limit view access, leave this unchecked and use Booking Permissions by Calendar.'), 'nested' => $bookingActions],
                             self::PERMISSION_BOOKINGS_BY_CALENDAR => ['label' => self::t('Booking Permissions by Calendar'), 'info' => self::t('Grants view access and selected actions for specific calendars. These permissions add to global grants; they cannot restrict View All Bookings or actions granted there.'), 'nested' => $granularBookings],
                         ]],
+                        self::PERMISSION_BOOKING_DATA => ['label' => self::t('Manage Booking Privacy Requests')],
                         self::PERMISSION_CALENDARS => [
                             'label' => self::t('Access Calendars'),
                             'info' => self::t('View the calendar configuration list. Choose the actions below to grant changes.'),
@@ -634,7 +636,7 @@ class Calendar extends Plugin
                     ];
 
                     if ($this->isLite()) {
-                        unset($permissions[self::PERMISSION_BOOKINGS], $permissions[self::PERMISSION_BOOKINGS_INDIVIDUAL], $permissions[self::PERMISSION_BOOKINGS_ACCESS]);
+                        unset($permissions[self::PERMISSION_BOOKINGS], $permissions[self::PERMISSION_BOOKINGS_INDIVIDUAL], $permissions[self::PERMISSION_BOOKINGS_ACCESS], $permissions[self::PERMISSION_BOOKING_DATA]);
                     }
 
                     $event->permissions[] = [
