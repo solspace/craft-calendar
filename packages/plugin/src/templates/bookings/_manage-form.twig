@@ -1,3 +1,4 @@
+{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\BookingDatePickerBundle') %}
 {% css %}
     {% include 'calendar/bookings/_time-slots-css' %}
     .calendar-manage { max-inline-size:650px; margin-inline:auto; padding:clamp(16px, 4vw, 32px); border:1px solid #d5e0ed; border-radius:12px; background:#fff; color:#253449; }
@@ -61,7 +62,7 @@
                     {% endif %}
                     <div class="calendar-manage-reschedule-panels">
                         <div class="calendar-manage-times">
-                            <label>{{ 'Choose a date'|t('calendar') }}<input type="date" min="{{ firstDate }}" max="{{ lastDate }}" value="{{ firstDate }}" required></label>
+                            <label>{{ 'Choose a date'|t('calendar') }}<input type="date" data-calendar-booking-date data-booking-date-rules="{{ bookingDateRules|json_encode }}" data-today-label="{{ 'Today'|t('calendar') }}" min="{{ firstDate }}" max="{{ lastDate }}" value="{{ firstDate }}" required></label>
                             <fieldset class="booking-times">
                                 <legend>{{ 'Available times'|t('calendar') }}</legend>
                                 <p class="calendar-manage-feedback" data-management-feedback role="status"></p>

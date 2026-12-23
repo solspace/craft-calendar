@@ -1,3 +1,4 @@
+{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\BookingDatePickerBundle') %}
 {% import '_includes/forms' as forms %}
 
 <section id="booking-retention-preview" aria-labelledby="booking-retention-preview-heading" data-url="{{ cpUrl('calendar/settings/bookings') }}">
@@ -8,6 +9,7 @@
             {{ forms.text({
                 id: 'retention-preview-cutoff',
                 type: 'date',
+                inputAttributes: {data: {'calendar-booking-date': true}},
                 max: 'now'|date('Y-m-d', 'UTC'),
                 describedBy: 'retention-preview-help',
             }) }}

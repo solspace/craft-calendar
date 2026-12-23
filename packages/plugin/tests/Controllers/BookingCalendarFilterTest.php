@@ -208,6 +208,9 @@ class BookingCalendarFilterTest extends TestCase
             {% macro checkbox(config) %}<input id="{{ config.id }}" type="checkbox"{% if config.checked ?? false %} checked{% endif %}{% for name, value in config.inputAttributes.data %} data-{{ name }}="{{ value }}"{% endfor %}><label for="{{ config.id }}">{{ config.label ?? '' }}</label>{% endmacro %}
             TWIG;
         $twig = new Environment(new ArrayLoader($templates), ['strict_variables' => true]);
+        $twig->addGlobal('view', new class {
+            public function registerAssetBundle(string $bundle): void {}
+        });
         foreach ((new CalendarGlobalExtension())->getFilters() as $filter) {
             $twig->addFilter($filter);
         }

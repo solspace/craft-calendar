@@ -41,7 +41,7 @@ export const PickerButtonWrapper = styled.div`
   flex: 1;
 
   .react-datepicker-wrapper {
-    display: block;
+    display: inline-block;
   }
 
   .react-datepicker-popper {
@@ -54,20 +54,9 @@ export const PickerButtonWrapper = styled.div`
     display: none;
   }
 
-  .react-datepicker__day:not([aria-disabled="true"], .react-datepicker__day--selected) {
-    --available-date-fill: color-mix(
-      in srgb, var(--gray-300, #a9b5c4) 13%, var(--pane-bg, white)
-    );
-    background-color: var(--available-date-fill);
-    color: var(--gray-900, #263440);
-    font-weight: 600;
-
-    &:hover {
-      background-color: light-dark(
-        color-mix(in srgb, var(--available-date-fill), black 3%),
-        color-mix(in srgb, var(--available-date-fill), black 8%)
-      );
-    }
+  .react-datepicker__day[aria-disabled="true"] {
+    color: color-mix(in srgb, var(--gray-600, #596673) 55%, var(--pane-bg, white));
+    cursor: not-allowed;
   }
 `;
 

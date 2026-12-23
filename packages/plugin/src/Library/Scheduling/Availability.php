@@ -140,6 +140,39 @@ class Availability
             && (null === ($settings['availableUntil'] ?? null) || '' === $settings['availableUntil'] || self::validDate($settings['availableUntil']) && $date <= $settings['availableUntil']);
     }
 
+    /** Date-level rules for booking pickers. Slot availability is checked separately. */
+    public static function pickerRules(array $settings, bool $public = true, ?\DateTimeImmutable $now = null): array
+    {
+        $zone = new \DateTimeZone($settings['timezone']);
+        $now = ($now ?? new \DateTimeImmutable())->setTimezone($zone);
+        $earliest = $public ? $now->setTimestamp($now->getTimestamp() + (int) $settings['minimumNotice'] * 3600) : $now;
+        $minDate = max($earliest->format('Y-m-d'), $settings['availableFrom'] ?? '');
+        $maxDate = ($settings['availableUntil'] ?? '') ?: null;
+        if ($public) {
+            $advanceLimit = $now->modify('+'.(int) $settings['maximumAdvance'].' days')->format('Y-m-d');
+            $maxDate = null === $maxDate ? $advanceLimit : min($maxDate, $advanceLimit);
+        }
+
+        $valid = !self::configurationErrors($settings);
+        $exceptions = ['closed' => [], 'hours' => []];
+        if ($valid) {
+            foreach ($settings['exceptions'] as $row) {
+                if (isset($exceptions[$row['type']])) {
+                    $exceptions[$row['type']][] = [$row['dateFrom'], $row['dateTo']];
+                }
+            }
+        }
+
+        return [
+            'active' => ($settings['active'] ?? true) && $valid,
+            'minDate' => $minDate,
+            'maxDate' => $maxDate,
+            'openWeekdays' => array_values(array_unique(array_map('intval', array_column($settings['hours'], 'day')))),
+            'closedDates' => $exceptions['closed'],
+            'customHours' => $exceptions['hours'],
+        ];
+    }
+
     /** Measure the time covered by staff booking slots, counting overlapping starts only once. */
     public static function capacity(array $settings, array $busy, \DateTimeImmutable $start, \DateTimeImmutable $end): array
     {

@@ -44,7 +44,7 @@
 <p class="light" id="booking-timezone" title="{{ timezone }}">{{ 'Times shown in {timezone}.'|t('calendar', {timezone: timezone|calendarTimezoneName}) }}</p>
 </div>
 <div class="booking-date-control">
-{{ forms.textField({label: 'Date'|t('app'), name: 'bookingDate', id: 'booking-date', disabled: not canChooseTime, type: 'date', value: booking.startDate ? booking.startDate|date('Y-m-d', timezone) : now|date('Y-m-d', timezone), required: true}) }}
+{{ forms.textField({label: 'Date'|t('app'), name: 'bookingDate', id: 'booking-date', disabled: not canChooseTime, type: 'date', inputAttributes: {data: {'calendar-booking-date': true, 'booking-date-rules': (bookingDateRules ?? null)|json_encode, 'booking-date-resource': '#booking-calendar'}}, value: booking.startDate ? booking.startDate|date('Y-m-d', timezone) : now|date('Y-m-d', timezone), required: true}) }}
 </div>
 </div>
 <div class="field" id="booking-slots-field">
@@ -126,8 +126,6 @@ const bookingTimezoneNames = {{ calendars|map(calendar => calendar.schedulingSet
 const bookingResourceNames = {{ calendars|map(calendar => calendar.name)|json_encode(constant('JSON_HEX_TAG'))|raw }};
 const bookingCalendar = document.getElementById('booking-calendar');
 const bookingDate = document.getElementById('booking-date');
-{% include 'calendar/bookings/_date-picker-js' %}
-mountBookingDatePicker(bookingDate);
 document.querySelectorAll('.booking-editor input.range[type="range"]').forEach(range => {
     const number = document.getElementById(`${range.id}-num`);
     if (number?.value === '') number.value = range.value;
@@ -379,7 +377,6 @@ loadBookingSlots();
 {% include 'calendar/bookings/_booking-decision-css' %}
 {% include 'calendar/bookings/_calendar-picker-css' %}
 {% include 'calendar/bookings/_status-colors-css' %}
-{% include 'calendar/bookings/_date-picker-css' %}
 .booking-editor { max-width:960px; }
 .booking-editor .field { margin:0 0 22px; }
 .booking-editor .heading { margin-bottom:6px; }

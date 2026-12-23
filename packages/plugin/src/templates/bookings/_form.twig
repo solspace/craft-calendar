@@ -1,3 +1,4 @@
+{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\BookingDatePickerBundle') %}
 {% set inputClass = framework == 'bootstrap' ? 'form-control' : (framework == 'tailwind' ? 'demo-input' : '') %}
 {% set selectClass = framework == 'bootstrap' ? 'form-select' : (framework == 'tailwind' ? 'demo-select' : '') %}
 {% set buttonClass = framework == 'bootstrap' ? 'btn btn-primary' : (framework == 'tailwind' ? 'demo-btn demo-btn-primary' : '') %}
@@ -16,7 +17,7 @@
             <section class="booking-form-times-panel" aria-labelledby="{{ formId }}-time-heading">
                 <h3 id="{{ formId }}-time-heading"><span class="booking-step-number" aria-hidden="true">1</span>{{ 'Choose a time'|t('calendar') }}</h3>
                 <label class="booking-form-label" for="{{ formId }}-date">{{ 'Choose a date'|t('calendar') }}</label>
-                <input class="{{ inputClass }}" type="date" id="{{ formId }}-date" name="bookingDate" min="{{ minDate }}" max="{{ maxDate }}" value="{{ date }}" required>
+                <input class="{{ inputClass }}" type="date" data-calendar-booking-date data-booking-date-rules="{{ bookingDateRules|json_encode }}" data-today-label="{{ 'Today'|t('calendar') }}" id="{{ formId }}-date" name="bookingDate" min="{{ minDate }}" max="{{ maxDate }}" value="{{ date }}" required>
                 <fieldset class="booking-times">
                     <legend>{{ 'Available times'|t('calendar') }}</legend>
                     <p class="booking-times-message" role="status">{{ 'Loading available times…'|t('calendar') }}</p>

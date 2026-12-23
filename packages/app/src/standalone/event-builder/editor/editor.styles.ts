@@ -8,7 +8,7 @@ export const EventEditorWrapper = styled.div`
   padding: 0;
   width: 100%;
 
-  background-color: var(--gray-100);
+  background-color: color-mix(in srgb, var(--gray-100) 55%, var(--pane-bg));
   border-radius: var(--radius-lg);
   box-shadow: 0 2px 6px -1px rgba(0,0,0,.05);
 
@@ -28,7 +28,10 @@ export const EventEditorWrapper = styled.div`
     inset: 0;
     pointer-events: none;
     border-radius: var(--radius-lg);
-    box-shadow: inset 0 0 0 1px var(--custom-border-color,var(--gray-200));
+    box-shadow: inset 0 0 0 1px var(
+      --custom-border-color,
+      light-dark(var(--gray-200), var(--input-border-color, var(--gray-200)))
+    );
   }
 `;
 
@@ -42,7 +45,7 @@ export const DatePickersLightSwitchRepeatRulesWrapper = styled.div`
   width: 100%;
   min-width: 0;
 
-  background-color: var(--custom-bg-color,var(--gray-050));
+  background-color: var(--custom-bg-color, color-mix(in srgb, var(--gray-050) 35%, var(--pane-bg)));
 `;
 
 export const DatePickersLightSwitchWrapper = styled.div`

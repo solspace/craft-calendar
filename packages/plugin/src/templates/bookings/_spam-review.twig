@@ -17,7 +17,7 @@
                     type: 'date',
                     fieldClass: 'spam-review-date',
                     value: booking.startDate|date('Y-m-d', calendar.schedulingSettings.timezone),
-                    inputAttributes: {data: {'spam-slot-date': true}},
+                    inputAttributes: {data: {'spam-slot-date': true, 'calendar-booking-date': true, 'booking-date-rules': (bookingDateRules ?? null)|json_encode}},
                 }) }}
                 <div class="light request-review-slot-message" role="status" data-spam-slot-message></div>
                 <div class="request-review-slots" data-spam-slots></div>
@@ -49,7 +49,6 @@
 </div>
 {% css %}
 {% include 'calendar/bookings/_request-review-summary-css' %}
-{% include 'calendar/bookings/_date-picker-css' %}
 .spam-review-date { inline-size:min(100%, max(50%,14rem)); }
 .spam-review-fields dd { margin-inline-start:0; }
 .spam-review-fields dd + dt { margin-block-start:12px; }

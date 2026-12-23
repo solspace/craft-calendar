@@ -129,12 +129,9 @@ class CalendarVariable
         $booking = $options['booking'] ?? new Booking();
         $settings = $model->getSchedulingSettings();
         $today = new \DateTimeImmutable('now', new \DateTimeZone($settings->timezone));
-        $minDate = max($today->format('Y-m-d'), $settings->availableFrom ?? '');
-        $maxDate = $today->modify('+'.$settings->maximumAdvance.' days')->format('Y-m-d');
-        if ($settings->availableUntil) {
-            $maxDate = min($maxDate, $settings->availableUntil);
-        }
-        if ($minDate > $maxDate) {
+        $dateRules = Availability::pickerRules($settings->toArray(), now: $today);
+        ['minDate' => $minDate, 'maxDate' => $maxDate] = $dateRules;
+        if (!$dateRules['active'] || $minDate > $maxDate) {
             return new Markup(\Craft::t('calendar', 'No booking dates are currently available.'), 'UTF-8');
         }
         $date = $options['date'] ?? $booking->startDate?->setTimezone($today->getTimezone())->format('Y-m-d') ?? $minDate;
@@ -152,6 +149,7 @@ class CalendarVariable
             'booking' => $booking,
             'publicFields' => $service->getPublicFormFields($booking),
             'minDate' => $minDate, 'maxDate' => $maxDate, 'date' => $date,
+            'bookingDateRules' => $dateRules,
             'framework' => $framework, 'theme' => $theme,
             'captcha' => $this->bookingCaptcha(),
             'bookingCaptchaErrorMessage' => Calendar::getInstance()->getSettings()->getCustomBookingCaptchaErrorMessage(),

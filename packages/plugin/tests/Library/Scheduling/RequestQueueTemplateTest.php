@@ -211,7 +211,7 @@ class RequestQueueTemplateTest extends TestCase
     {
         $root = __DIR__.'/../../../src/templates/';
         $templates = [];
-        foreach (['requests', '_requests-list', '_requests-js', '_requests-css', '_request-availability-css', '_confirm-booking-decision-js', '_booking-decision-css', '_request-review', '_request-review-summary', '_request-review-summary-css', '_spam-review', '_calendar-picker', '_calendar-picker-js', '_calendar-picker-css', '_status-colors-css', '_date-picker-css', '_date-picker-js', '_decline-button-css', '_nav'] as $name) {
+        foreach (['requests', '_requests-list', '_requests-js', '_requests-css', '_request-availability-css', '_confirm-booking-decision-js', '_booking-decision-css', '_request-review', '_request-review-summary', '_request-review-summary-css', '_spam-review', '_calendar-picker', '_calendar-picker-js', '_calendar-picker-css', '_status-colors-css', '_decline-button-css', '_nav'] as $name) {
             $templates['calendar/bookings/'.$name] = str_replace(['{% js %}', '{% endjs %}', '{% css %}', '{% endcss %}'], ['{% block scripts %}', '{% endblock %}', '{% block styles %}', '{% endblock %}'], file_get_contents($root.'bookings/'.$name.'.twig'));
         }
         foreach (['_index-table-css', '_index-page-range'] as $name) {
@@ -226,6 +226,9 @@ class RequestQueueTemplateTest extends TestCase
             {% macro checkbox(config) %}<input id="{{ config.id }}" type="checkbox"{{ config.checked|default(false) ? ' checked' }}{{ config.disabled|default(false) ? ' disabled' }}{% for name, value in config.inputAttributes.data %} data-{{ name }}="{{ value }}"{% endfor %}><label for="{{ config.id }}">{{ config.label|default('') }}</label>{% endmacro %}
             TWIG;
         $twig = new Environment(new ArrayLoader($templates), ['strict_variables' => true]);
+        $twig->addGlobal('view', new class {
+            public function registerAssetBundle(string $bundle): void {}
+        });
         foreach ((new CalendarGlobalExtension())->getFilters() as $filter) {
             $twig->addFilter($filter);
         }

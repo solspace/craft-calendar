@@ -7,14 +7,13 @@ import { persistStateToInputs } from "./event-builder.persistence";
 import { createEventBuilderStore } from "./store/store";
 import type { BuilderConfig } from "./types";
 
-const mounted = new WeakSet<HTMLElement>();
+const mounted = new Map<HTMLElement, () => void>();
 
 const mountEventBuilder = (container: HTMLElement): void => {
   if (mounted.has(container)) {
     return;
   }
 
-  mounted.add(container);
   container.dataset.eventBuilderMounted = "true";
 
   const configTag = container.querySelector<HTMLScriptElement>("script[data-config]");
@@ -25,8 +24,13 @@ const mountEventBuilder = (container: HTMLElement): void => {
   const store = createEventBuilderStore(config);
   const root = ReactDOM.createRoot(rootTag);
 
-  store.subscribe(() => {
+  const unsubscribe = store.subscribe(() => {
     persistStateToInputs(store, container);
+  });
+  mounted.set(container, () => {
+    unsubscribe();
+    root.unmount();
+    delete container.dataset.eventBuilderMounted;
   });
   persistStateToInputs(store, container);
 
@@ -53,6 +57,13 @@ const startObserver = (): void => {
   scanForBuilders();
 
   const observer = new MutationObserver((mutations) => {
+    for (const [container, unmount] of mounted) {
+      if (!container.isConnected) {
+        mounted.delete(container);
+        unmount();
+      }
+    }
+
     mutations.forEach((mutation) => {
       mutation.addedNodes.forEach((node) => {
         if (!(node instanceof HTMLElement)) {

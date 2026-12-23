@@ -1,314 +1,328 @@
 {
-  "_ai-button-CXq_Ss-z.js": {
-    "file": "assets/ai-button-CXq_Ss-z.js",
+  "_ai-button-DOiUrCX3.js": {
+    "file": "assets/ai-button-DOiUrCX3.js",
     "name": "ai-button",
     "imports": [
-      "_translations-CL8ZheTP.js"
+      "_translations-Cke5ZUlz.js"
     ]
   },
-  "_calendar-preview.operations-D0yLL2dh.js": {
-    "file": "assets/calendar-preview.operations-D0yLL2dh.js",
+  "_calendar-preview.operations-DiHZ2C5B.js": {
+    "file": "assets/calendar-preview.operations-DiHZ2C5B.js",
     "name": "calendar-preview.operations",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_clsx-cTcqfvCk.js",
-      "_date-picker-OzVsRh08.js"
+      "_translations-Cke5ZUlz.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_date-picker-CN-eI1X2.js"
     ]
   },
-  "_calendar.create-session-CQsOYVVR.js": {
-    "file": "assets/calendar.create-session-CQsOYVVR.js",
+  "_calendar.create-session-ClqG7idS.js": {
+    "file": "assets/calendar.create-session-ClqG7idS.js",
     "name": "calendar.create-session",
     "imports": [
-      "_translations-CL8ZheTP.js"
+      "_translations-Cke5ZUlz.js"
     ]
   },
-  "_calendar.day-preview-B00smm9N.js": {
-    "file": "assets/calendar.day-preview-B00smm9N.js",
+  "_calendar.day-preview-d7gXr86n.js": {
+    "file": "assets/calendar.day-preview-d7gXr86n.js",
     "name": "calendar.day-preview",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_http-Nq9xtrrw.js",
-      "_clsx-cTcqfvCk.js",
-      "_mixins-BwkLGLSB.js",
-      "_calendar.events-C5eUsYZh.js"
+      "_translations-Cke5ZUlz.js",
+      "_http-CG5Mu1NH.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_mixins-CJ2hO1zL.js",
+      "_calendar.events-CEKnM6VZ.js"
     ]
   },
-  "_calendar.edited-occurrence-icon-BWhp-KH5.js": {
-    "file": "assets/calendar.edited-occurrence-icon-BWhp-KH5.js",
+  "_calendar.edited-occurrence-icon-DH-Vxww3.js": {
+    "file": "assets/calendar.edited-occurrence-icon-DH-Vxww3.js",
     "name": "calendar.edited-occurrence-icon",
     "imports": [
-      "_translations-CL8ZheTP.js"
+      "_translations-Cke5ZUlz.js"
     ]
   },
-  "_calendar.event-content-BqlM6h1G.js": {
-    "file": "assets/calendar.event-content-BqlM6h1G.js",
+  "_calendar.event-content-vNoXTFXq.js": {
+    "file": "assets/calendar.event-content-vNoXTFXq.js",
     "name": "calendar.event-content",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_clsx-cTcqfvCk.js",
-      "_mixins-BwkLGLSB.js",
-      "_dist-BJ_a415c.js",
-      "_calendar.create-session-CQsOYVVR.js",
-      "_calendar.events-C5eUsYZh.js",
-      "_calendar.edited-occurrence-icon-BWhp-KH5.js"
+      "_translations-Cke5ZUlz.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_mixins-CJ2hO1zL.js",
+      "_dist-vyfbbwW-.js",
+      "_calendar.create-session-ClqG7idS.js",
+      "_calendar.events-CEKnM6VZ.js",
+      "_calendar.edited-occurrence-icon-DH-Vxww3.js"
     ]
   },
-  "_calendar.events-C5eUsYZh.js": {
-    "file": "assets/calendar.events-C5eUsYZh.js",
+  "_calendar.events-CEKnM6VZ.js": {
+    "file": "assets/calendar.events-CEKnM6VZ.js",
     "name": "calendar.events",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_http-Nq9xtrrw.js",
-      "_clsx-cTcqfvCk.js"
+      "_translations-Cke5ZUlz.js",
+      "_http-CG5Mu1NH.js",
+      "_date-picker.theme-DUH7dQAJ.js"
     ]
   },
-  "_calendar.now-indicator-BzpgMqmV.js": {
-    "file": "assets/calendar.now-indicator-BzpgMqmV.js",
+  "_calendar.now-indicator-DnPQni2Q.js": {
+    "file": "assets/calendar.now-indicator-DnPQni2Q.js",
     "name": "calendar.now-indicator",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_clsx-cTcqfvCk.js"
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_translations-Cke5ZUlz.js"
     ]
   },
-  "_clsx-cTcqfvCk.js": {
-    "file": "assets/clsx-cTcqfvCk.js",
-    "name": "clsx",
-    "imports": [
-      "_translations-CL8ZheTP.js"
-    ]
-  },
-  "_components-BWRsZ4NF.js": {
-    "file": "assets/components-BWRsZ4NF.js",
+  "_components-BUl2hRLI.js": {
+    "file": "assets/components-BUl2hRLI.js",
     "name": "components",
     "imports": [
-      "_translations-CL8ZheTP.js"
+      "_translations-Cke5ZUlz.js"
     ]
   },
-  "_create-event-BeJlIyNI.js": {
-    "file": "assets/create-event-BeJlIyNI.js",
+  "_create-event-DSZya0iR.js": {
+    "file": "assets/create-event-DSZya0iR.js",
     "name": "create-event",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_http-Nq9xtrrw.js",
-      "_clsx-cTcqfvCk.js",
-      "_date-picker-OzVsRh08.js",
-      "_dist-BJ_a415c.js",
-      "_calendar.create-session-CQsOYVVR.js",
-      "_calendar.events-C5eUsYZh.js",
-      "_calendar-preview.operations-D0yLL2dh.js",
-      "_components-BWRsZ4NF.js"
+      "_date-picker-CN-eI1X2.js",
+      "_calendar-preview.operations-DiHZ2C5B.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_translations-Cke5ZUlz.js",
+      "_calendar.events-CEKnM6VZ.js",
+      "_calendar.create-session-ClqG7idS.js",
+      "_dist-vyfbbwW-.js",
+      "_http-CG5Mu1NH.js",
+      "_components-BUl2hRLI.js"
     ]
   },
-  "_create-with-ai-DEiAk9LQ.js": {
-    "file": "assets/create-with-ai-DEiAk9LQ.js",
+  "_create-with-ai-Dmv5LlL2.js": {
+    "file": "assets/create-with-ai-Dmv5LlL2.js",
     "name": "create-with-ai",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_http-Nq9xtrrw.js",
-      "_mixins-BwkLGLSB.js",
-      "_calendar.create-session-CQsOYVVR.js",
-      "_components-BWRsZ4NF.js",
-      "_create-with-ai.styles-DLHpN0sf.js"
+      "_translations-Cke5ZUlz.js",
+      "_http-CG5Mu1NH.js",
+      "_mixins-CJ2hO1zL.js",
+      "_calendar.create-session-ClqG7idS.js",
+      "_components-BUl2hRLI.js",
+      "_create-with-ai.styles-COeYg3Km.js"
     ]
   },
-  "_create-with-ai.styles-DLHpN0sf.js": {
-    "file": "assets/create-with-ai.styles-DLHpN0sf.js",
+  "_create-with-ai.styles-COeYg3Km.js": {
+    "file": "assets/create-with-ai.styles-COeYg3Km.js",
     "name": "create-with-ai.styles",
     "imports": [
-      "_translations-CL8ZheTP.js"
+      "_translations-Cke5ZUlz.js"
     ]
   },
   "_date-picker-BMkzam91.css": {
     "file": "assets/date-picker-BMkzam91.css",
     "src": "_date-picker-BMkzam91.css"
   },
-  "_date-picker-OzVsRh08.js": {
-    "file": "assets/date-picker-OzVsRh08.js",
+  "_date-picker-CN-eI1X2.js": {
+    "file": "assets/date-picker-CN-eI1X2.js",
     "name": "date-picker",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_clsx-cTcqfvCk.js",
-      "_defineProperty-BbfpZ9Tg.js"
+      "_translations-Cke5ZUlz.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_defineProperty-SYR3ehuq.js"
     ],
     "css": [
       "assets/date-picker-BMkzam91.css"
     ]
   },
-  "_defineProperty-BbfpZ9Tg.js": {
-    "file": "assets/defineProperty-BbfpZ9Tg.js",
+  "_date-picker.theme-DUH7dQAJ.js": {
+    "file": "assets/date-picker.theme-DUH7dQAJ.js",
+    "name": "date-picker.theme",
+    "imports": [
+      "_translations-Cke5ZUlz.js"
+    ]
+  },
+  "_defineProperty-SYR3ehuq.js": {
+    "file": "assets/defineProperty-SYR3ehuq.js",
     "name": "defineProperty"
   },
-  "_dist-BJ_a415c.js": {
-    "file": "assets/dist-BJ_a415c.js",
+  "_dist-vyfbbwW-.js": {
+    "file": "assets/dist-vyfbbwW-.js",
     "name": "dist",
     "imports": [
-      "_translations-CL8ZheTP.js"
+      "_translations-Cke5ZUlz.js"
     ]
   },
-  "_http-Nq9xtrrw.js": {
-    "file": "assets/http-Nq9xtrrw.js",
+  "_http-CG5Mu1NH.js": {
+    "file": "assets/http-CG5Mu1NH.js",
     "name": "http",
     "imports": [
-      "_translations-CL8ZheTP.js"
+      "_translations-Cke5ZUlz.js"
     ]
   },
-  "_loader-CCuPljGL.js": {
-    "file": "assets/loader-CCuPljGL.js",
+  "_loader-DXjQpocR.js": {
+    "file": "assets/loader-DXjQpocR.js",
     "name": "loader",
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_clsx-cTcqfvCk.js",
-      "_calendar.events-C5eUsYZh.js"
+      "_translations-Cke5ZUlz.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_calendar.events-CEKnM6VZ.js"
     ]
   },
-  "_mixins-BwkLGLSB.js": {
-    "file": "assets/mixins-BwkLGLSB.js",
+  "_mixins-CJ2hO1zL.js": {
+    "file": "assets/mixins-CJ2hO1zL.js",
     "name": "mixins",
     "imports": [
-      "_translations-CL8ZheTP.js"
+      "_translations-Cke5ZUlz.js"
     ]
   },
   "_open-event-create-with-ai-AyWFumb6.js": {
     "file": "assets/open-event-create-with-ai-AyWFumb6.js",
     "name": "open-event-create-with-ai"
   },
-  "_translations-CL8ZheTP.js": {
-    "file": "assets/translations-CL8ZheTP.js",
+  "_translations-Cke5ZUlz.js": {
+    "file": "assets/translations-Cke5ZUlz.js",
     "name": "translations"
   },
   "src/index.tsx": {
-    "file": "assets/overview-gyk2pEml.js",
+    "file": "assets/overview-xi_qAgt_.js",
     "name": "overview",
     "src": "src/index.tsx",
     "isEntry": true,
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_create-event-BeJlIyNI.js",
-      "_http-Nq9xtrrw.js",
-      "_clsx-cTcqfvCk.js",
-      "_mixins-BwkLGLSB.js",
-      "_create-with-ai-DEiAk9LQ.js",
-      "_calendar.event-content-BqlM6h1G.js",
-      "_date-picker-OzVsRh08.js",
-      "_dist-BJ_a415c.js",
-      "_calendar.create-session-CQsOYVVR.js",
-      "_calendar.events-C5eUsYZh.js",
-      "_calendar.edited-occurrence-icon-BWhp-KH5.js",
-      "_calendar.now-indicator-BzpgMqmV.js",
-      "_calendar.day-preview-B00smm9N.js",
-      "_calendar-preview.operations-D0yLL2dh.js",
-      "_components-BWRsZ4NF.js",
-      "_ai-button-CXq_Ss-z.js"
+      "_translations-Cke5ZUlz.js",
+      "_create-event-DSZya0iR.js",
+      "_http-CG5Mu1NH.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_mixins-CJ2hO1zL.js",
+      "_create-with-ai-Dmv5LlL2.js",
+      "_calendar.event-content-vNoXTFXq.js",
+      "_date-picker-CN-eI1X2.js",
+      "_calendar.create-session-ClqG7idS.js",
+      "_dist-vyfbbwW-.js",
+      "_calendar.events-CEKnM6VZ.js",
+      "_calendar.now-indicator-DnPQni2Q.js",
+      "_calendar.day-preview-d7gXr86n.js",
+      "_components-BUl2hRLI.js",
+      "_calendar.edited-occurrence-icon-DH-Vxww3.js",
+      "_calendar-preview.operations-DiHZ2C5B.js",
+      "_ai-button-DOiUrCX3.js"
+    ]
+  },
+  "src/standalone/booking-date-picker/index.tsx": {
+    "file": "assets/booking-date-picker-Cr_wGwb1.js",
+    "name": "booking-date-picker",
+    "src": "src/standalone/booking-date-picker/index.tsx",
+    "isEntry": true,
+    "imports": [
+      "_date-picker-CN-eI1X2.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_translations-Cke5ZUlz.js"
+    ],
+    "css": [
+      "assets/booking-date-picker-xY5Zok0R.css"
     ]
   },
   "src/standalone/calendars-ai/index.tsx": {
-    "file": "assets/calendars-ai-B0b7Gfce.js",
+    "file": "assets/calendars-ai-DA7Sq1P0.js",
     "name": "calendars-ai",
     "src": "src/standalone/calendars-ai/index.tsx",
     "isEntry": true,
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_http-Nq9xtrrw.js",
-      "_components-BWRsZ4NF.js",
-      "_ai-button-CXq_Ss-z.js",
-      "_create-with-ai.styles-DLHpN0sf.js"
+      "_ai-button-DOiUrCX3.js",
+      "_http-CG5Mu1NH.js",
+      "_create-with-ai.styles-COeYg3Km.js",
+      "_components-BUl2hRLI.js",
+      "_translations-Cke5ZUlz.js"
     ]
   },
   "src/standalone/event-builder/index.tsx": {
-    "file": "assets/event-builder-BHUkstzL.js",
+    "file": "assets/event-builder--dGHixEs.js",
     "name": "event-builder",
     "src": "src/standalone/event-builder/index.tsx",
     "isEntry": true,
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_http-Nq9xtrrw.js",
-      "_clsx-cTcqfvCk.js",
-      "_mixins-BwkLGLSB.js",
-      "_create-with-ai-DEiAk9LQ.js",
-      "_date-picker-OzVsRh08.js",
-      "_calendar.events-C5eUsYZh.js",
-      "_calendar.edited-occurrence-icon-BWhp-KH5.js",
-      "_calendar-preview.operations-D0yLL2dh.js",
-      "_components-BWRsZ4NF.js",
-      "_ai-button-CXq_Ss-z.js",
-      "_open-event-create-with-ai-AyWFumb6.js"
+      "_translations-Cke5ZUlz.js",
+      "_http-CG5Mu1NH.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_calendar-preview.operations-DiHZ2C5B.js",
+      "_ai-button-DOiUrCX3.js",
+      "_create-with-ai-Dmv5LlL2.js",
+      "_open-event-create-with-ai-AyWFumb6.js",
+      "_date-picker-CN-eI1X2.js",
+      "_calendar.edited-occurrence-icon-DH-Vxww3.js",
+      "_calendar.events-CEKnM6VZ.js",
+      "_mixins-CJ2hO1zL.js",
+      "_components-BUl2hRLI.js"
     ]
   },
   "src/standalone/events-ai/index.tsx": {
-    "file": "assets/events-ai-B8jI7sFw.js",
+    "file": "assets/events-ai-FEv79bLW.js",
     "name": "events-ai",
     "src": "src/standalone/events-ai/index.tsx",
     "isEntry": true,
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_ai-button-CXq_Ss-z.js",
-      "_open-event-create-with-ai-AyWFumb6.js"
+      "_ai-button-DOiUrCX3.js",
+      "_open-event-create-with-ai-AyWFumb6.js",
+      "_translations-Cke5ZUlz.js"
     ]
   },
   "src/standalone/occurrence-picker/index.tsx": {
-    "file": "assets/occurrence-editor-CJl8UveB.js",
+    "file": "assets/occurrence-editor-DNMrhYTP.js",
     "name": "occurrence-editor",
     "src": "src/standalone/occurrence-picker/index.tsx",
     "isEntry": true,
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_clsx-cTcqfvCk.js",
-      "_date-picker-OzVsRh08.js"
+      "_translations-Cke5ZUlz.js",
+      "_date-picker-CN-eI1X2.js",
+      "_date-picker.theme-DUH7dQAJ.js"
     ]
   },
   "src/standalone/solspaceai/index.js": {
-    "file": "assets/solspaceai-CdSVSNky.js",
+    "file": "assets/solspaceai-DKaNqtkl.js",
     "name": "solspaceai",
     "src": "src/standalone/solspaceai/index.js",
     "isEntry": true,
     "imports": [
-      "_defineProperty-BbfpZ9Tg.js"
+      "_defineProperty-SYR3ehuq.js"
     ]
   },
   "src/standalone/widgets/agenda/index.tsx": {
-    "file": "assets/widget-agenda-RvO9itfU.js",
+    "file": "assets/widget-agenda-BLQIA1u7.js",
     "name": "widget-agenda",
     "src": "src/standalone/widgets/agenda/index.tsx",
     "isEntry": true,
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_http-Nq9xtrrw.js",
-      "_clsx-cTcqfvCk.js",
-      "_mixins-BwkLGLSB.js",
-      "_calendar.event-content-BqlM6h1G.js",
-      "_calendar.events-C5eUsYZh.js",
-      "_calendar.now-indicator-BzpgMqmV.js",
-      "_calendar.day-preview-B00smm9N.js",
-      "_loader-CCuPljGL.js"
+      "_http-CG5Mu1NH.js",
+      "_calendar.event-content-vNoXTFXq.js",
+      "_calendar.day-preview-d7gXr86n.js",
+      "_calendar.events-CEKnM6VZ.js",
+      "_calendar.now-indicator-DnPQni2Q.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_translations-Cke5ZUlz.js",
+      "_mixins-CJ2hO1zL.js",
+      "_loader-DXjQpocR.js"
     ]
   },
   "src/standalone/widgets/event/index.tsx": {
-    "file": "assets/widget-event-D0bVC7cz.js",
+    "file": "assets/widget-event-CR0QcuyS.js",
     "name": "widget-event",
     "src": "src/standalone/widgets/event/index.tsx",
     "isEntry": true,
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_create-event-BeJlIyNI.js",
-      "_http-Nq9xtrrw.js",
-      "_calendar.now-indicator-BzpgMqmV.js",
-      "_loader-CCuPljGL.js"
+      "_loader-DXjQpocR.js",
+      "_http-CG5Mu1NH.js",
+      "_calendar.now-indicator-DnPQni2Q.js",
+      "_create-event-DSZya0iR.js",
+      "_translations-Cke5ZUlz.js"
     ]
   },
   "src/standalone/widgets/mini/index.tsx": {
-    "file": "assets/widget-mini-RtTaFee5.js",
+    "file": "assets/widget-mini-DDJ_bP27.js",
     "name": "widget-mini",
     "src": "src/standalone/widgets/mini/index.tsx",
     "isEntry": true,
     "imports": [
-      "_translations-CL8ZheTP.js",
-      "_http-Nq9xtrrw.js",
-      "_clsx-cTcqfvCk.js",
-      "_mixins-BwkLGLSB.js",
-      "_calendar.events-C5eUsYZh.js",
-      "_calendar.now-indicator-BzpgMqmV.js",
-      "_calendar.day-preview-B00smm9N.js",
-      "_loader-CCuPljGL.js"
+      "_loader-DXjQpocR.js",
+      "_http-CG5Mu1NH.js",
+      "_calendar.day-preview-d7gXr86n.js",
+      "_calendar.events-CEKnM6VZ.js",
+      "_calendar.now-indicator-DnPQni2Q.js",
+      "_date-picker.theme-DUH7dQAJ.js",
+      "_translations-Cke5ZUlz.js",
+      "_mixins-CJ2hO1zL.js"
     ]
   }
 }

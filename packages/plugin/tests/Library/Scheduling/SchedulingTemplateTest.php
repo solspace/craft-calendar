@@ -108,8 +108,6 @@ class SchedulingTemplateTest extends TestCase
             'calendar/bookings/_request-warning-css' => file_get_contents($root.'bookings/_request-warning-css.twig'),
             'calendar/bookings/_combined-day' => file_get_contents($root.'bookings/_combined-day.twig'),
             'calendar/bookings/_schedule-options-js' => file_get_contents($root.'bookings/_schedule-options-js.twig'),
-            'calendar/bookings/_date-picker-js' => file_get_contents($root.'bookings/_date-picker-js.twig'),
-            'calendar/bookings/_date-picker-css' => file_get_contents($root.'bookings/_date-picker-css.twig'),
             'calendar/bookings/_schedule-js' => file_get_contents($root.'bookings/_schedule-js.twig'),
             'calendar/bookings/_schedule-tooltip-js' => file_get_contents($root.'bookings/_schedule-tooltip-js.twig'),
             'calendar/bookings/_schedule-drag-js' => file_get_contents($root.'bookings/_schedule-drag-js.twig'),
@@ -133,6 +131,8 @@ class SchedulingTemplateTest extends TestCase
         $twig->addFunction(new TwigFunction('cpUrl', static fn ($path, $params = []) => $path.'?'.http_build_query($params)));
         $twig->addFunction(new TwigFunction('iconSvg', static fn ($icon) => '<svg data-icon="'.$icon.'"></svg>', ['is_safe' => ['html']]));
         $view = new class {
+            public function registerAssetBundle(string $bundle): void {}
+
             public function getIsDeltaRegistrationActive(): bool
             {
                 return true;

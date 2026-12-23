@@ -56,7 +56,6 @@
         document.getElementById('booking-spam-filters').requestSubmit();
     }
     {% include 'calendar/bookings/_calendar-picker-js' with {calendarPickerPrefix: 'spam-filter', calendarPickerChange: 'applySpamFilters'} %}
-    {% include 'calendar/bookings/_date-picker-js' %}
 
     (() => {
         const results = document.getElementById('spam-results');
@@ -139,7 +138,6 @@
 
         function setupSlotPicker(slideout, picker, start, restoreButton, spamId) {
             const date = picker.querySelector('[data-spam-slot-date]');
-            mountBookingDatePicker(date);
             const slots = picker.querySelector('[data-spam-slots]');
             const message = picker.querySelector('[data-spam-slot-message]');
             let pending;
@@ -187,9 +185,6 @@
             slideout.on('beforeClose', () => {
                 pending?.abort();
                 start.value = '';
-                if (date.classList.contains('hasDatepicker')) {
-                    $(date).datepicker('hide').datepicker('destroy');
-                }
             });
             loadSlots();
         }

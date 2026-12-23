@@ -40,7 +40,7 @@ export const CalendarPreviewWrapper = styled.div`
   }
 
   .fc {
-    --fc-border-color: var(--gray-200);
+    --fc-border-color: color-mix(in srgb, var(--gray-200) 65%, var(--pane-bg));
 
     width: 100%;
     min-width: 0;
@@ -76,7 +76,7 @@ export const CalendarPreviewWrapper = styled.div`
     }
 
     .fc-col-header-cell {
-      background-color: var(--gray-100);
+      background-color: color-mix(in srgb, var(--gray-100) 70%, var(--pane-bg));
       color: var(--gray-600);
       text-align: center;
     }
@@ -122,7 +122,7 @@ export const CalendarPreviewWrapper = styled.div`
         border: 0 !important;
         color: var(--gray-700);
         border-radius: var(--radius-lg);
-        background-color: var(--gray-200);
+        background-color: color-mix(in srgb, var(--gray-200) 65%, var(--pane-bg));
 
         &:hover {
           background-color: var(--gray-150);
@@ -166,7 +166,7 @@ export const CalendarPreviewWrapper = styled.div`
           padding-inline-start: 0;
           padding-inline-end: 0;
           cursor: pointer;
-          background-color: var(--gray-050);
+          background-color: color-mix(in srgb, var(--gray-050) 55%, var(--pane-bg));
 
           box-sizing: border-box;
           height: 32px;

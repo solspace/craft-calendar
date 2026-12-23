@@ -1,0 +1,68 @@
+.calendar-booking-datepicker {
+  position: fixed;
+  z-index: 2000;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+}
+
+.calendar-booking-datepicker[data-placement="top"] {
+  transform: translateY(-100%);
+}
+
+.calendar-booking-datepicker .react-datepicker__day[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.calendar-booking-datepicker::before {
+  position: absolute;
+  top: -5px;
+  left: var(--booking-picker-arrow);
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+  content: "";
+  background: var(--gray-050, #f8fafc);
+  border: 1px solid var(--border-hairline-medium, #d8e0ea);
+  border-width: 1px 0 0 1px;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.calendar-booking-datepicker[data-placement="top"]::before {
+  top: auto;
+  bottom: -5px;
+  background: var(--pane-bg, white);
+  border-width: 0 1px 1px 0;
+}
+
+.calendar-booking-date-control {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+}
+
+.calendar-booking-date-control > input:is([type="date"], .text) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding-inline-start: 32px !important;
+}
+
+.calendar-booking-date-control > input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.calendar-booking-date-control > [data-icon="date"] {
+  display: none;
+}
+
+.calendar-booking-date-icon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 10px;
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--text-color, currentColor);
+  pointer-events: none;
+  fill: currentColor;
+  transform: translateY(-50%);
+}

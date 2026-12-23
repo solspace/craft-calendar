@@ -339,8 +339,7 @@ class BookingsService extends Component
         $calendar = $booking->getCalendar();
         $settings = $calendar->getSchedulingSettings();
         $now = new \DateTimeImmutable('now', new \DateTimeZone($settings->timezone));
-        $first = max($now->format('Y-m-d'), $settings->availableFrom ?? '');
-        $last = min($now->modify('+'.$settings->maximumAdvance.' days')->format('Y-m-d'), $settings->availableUntil ?? '9999-12-31');
+        $dateRules = Availability::pickerRules($settings->toArray(), now: $now);
         $actions = BookingManagement::actions($booking, $settings);
 
         return $view->renderTemplate('calendar/bookings/_manage-form', [
@@ -349,8 +348,9 @@ class BookingsService extends Component
             'timezone' => $settings->timezone,
             'actions' => $actions,
             'rescheduleRequiresApproval' => $settings->requireApproval || Booking::REQUESTED === $booking->bookingStatus,
-            'firstDate' => $first,
-            'lastDate' => $last,
+            'firstDate' => $dateRules['minDate'],
+            'lastDate' => $dateRules['maxDate'],
+            'bookingDateRules' => $dateRules,
             'snapshot' => BookingManagement::snapshot($booking),
             'token' => $token,
             'notice' => \Craft::$app->getSession()->getFlash('calendar-booking-management-'.$booking->id),

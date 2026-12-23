@@ -9,6 +9,36 @@ use Solspace\Calendar\Models\SchedulingSettings;
 /** @coversNothing */
 class AvailabilityTest extends TestCase
 {
+    public function testPickerRulesUseResourceDatesAndPreserveStaffAdvanceAccess(): void
+    {
+        $settings = (new SchedulingSettings([
+            'timezone' => 'America/Los_Angeles',
+            'availableFrom' => '2026-10-11',
+            'availableUntil' => '2026-10-31',
+            'maximumAdvance' => 7,
+            'minimumNotice' => 24,
+            'hours' => [['day' => 1, 'start' => '08:00', 'end' => '17:00']],
+            'exceptions' => [
+                ['dateFrom' => '2026-10-12', 'dateTo' => '2026-10-13', 'type' => 'closed', 'label' => 'Private reason'],
+                ['dateFrom' => '2026-10-17', 'dateTo' => '2026-10-17', 'type' => 'hours', 'start' => '08:00', 'end' => '12:00'],
+            ],
+        ]))->toArray();
+        $now = new \DateTimeImmutable('2026-10-12T02:00:00Z');
+
+        self::assertSame([
+            'active' => true,
+            'minDate' => '2026-10-12',
+            'maxDate' => '2026-10-18',
+            'openWeekdays' => [1],
+            'closedDates' => [['2026-10-12', '2026-10-13']],
+            'customHours' => [['2026-10-17', '2026-10-17']],
+        ], Availability::pickerRules($settings, now: $now));
+        $staff = Availability::pickerRules($settings, public: false, now: $now);
+        self::assertSame('2026-10-11', $staff['minDate']);
+        self::assertSame('2026-10-31', $staff['maxDate']);
+        self::assertFalse(Availability::pickerRules(array_replace($settings, ['active' => false]), now: $now)['active']);
+    }
+
     public function testActiveStateAndInclusiveSeasonApplyToStaffAndPublicSlots(): void
     {
         $settings = (new SchedulingSettings(['timezone' => 'America/Winnipeg', 'availableFrom' => '2026-10-12', 'availableUntil' => '2026-10-13']))->toArray();

@@ -75,7 +75,6 @@ export const Dropdown: FC<Props> = ({
       text.textContent = entry.label;
       const check = document.createElement("span");
       check.className = "calendar-event-dropdown-check";
-      check.dataset.icon = "check";
       check.setAttribute("aria-hidden", "true");
       option.append(text, check);
       item.append(option);

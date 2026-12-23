@@ -1,4 +1,5 @@
 {% extends 'calendar/layouts/_layoutWithoutSettings' %}
+{% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\BookingDatePickerBundle') %}
 {% set selectedSubnavItem = 'bookings' %}
 {% set bookingView = bookingView ?? 'list' %}
 

@@ -3,8 +3,6 @@ bookingGridScroll.scrollTop = 7 * 48;
 const bookingHistoryButtons = document.querySelectorAll('[data-booking-history]');
 const bookingToolbar = document.querySelector('.booking-toolbar');
 const bookingSpinner = bookingToolbar.querySelector('.spinner');
-{% include 'calendar/bookings/_date-picker-js' %}
-mountBookingDatePicker(bookingToolbar.querySelector('#booking-schedule-date'));
 {% include 'calendar/bookings/_calendar-picker-js' with {calendarPickerPrefix: 'booking-schedule', calendarPickerChange: 'filterBookingSchedule'} %}
 let bookingFilterValues = new FormData(bookingToolbar);
 let bookingScheduleLoading = false;

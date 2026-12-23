@@ -68,6 +68,10 @@ export default defineConfig(({ command, mode }) => {
         input: {
           overview: path.resolve(__dirname, "./src/index.tsx"),
           "event-builder": path.resolve(__dirname, "./src/standalone/event-builder/index.tsx"),
+          "booking-date-picker": path.resolve(
+            __dirname,
+            "./src/standalone/booking-date-picker/index.tsx",
+          ),
           "occurrence-editor": path.resolve(
             __dirname,
             "./src/standalone/occurrence-picker/index.tsx",

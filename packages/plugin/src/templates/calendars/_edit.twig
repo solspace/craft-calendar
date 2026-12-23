@@ -319,6 +319,7 @@
     </div>
 
     <div data-calendar-type="booking" {{ not calendar.isScheduling ? 'hidden' }}>
+        {% do view.registerAssetBundle('Solspace\\Calendar\\Resources\\Bundles\\BookingDatePickerBundle') %}
         {% include 'calendar/calendars/_scheduling' %}
     </div>
 

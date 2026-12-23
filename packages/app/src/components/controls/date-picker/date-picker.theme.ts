@@ -1,6 +1,10 @@
 import { css } from "styled-components";
 
+export const datePickerPopoverShadow =
+  "0 25px 100px light-dark(rgb(31 41 51 / 50%), rgb(1 4 9 / 70%))";
+
 const pickerChevron = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 3 5 5-5 5'/%3E%3C/svg%3E")`;
+const selectChevron = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 5 4 5-4'/%3E%3C/svg%3E")`;
 
 export const datePickerTheme = css`
   .react-datepicker {
@@ -15,7 +19,7 @@ export const datePickerTheme = css`
     border-radius: 8px;
     background: var(--pane-bg, white);
     color: var(--gray-700, #33404d);
-    box-shadow: var(--modal-shadow);
+    box-shadow: ${datePickerPopoverShadow};
     font-family: inherit;
     font-size: 12px;
     line-height: 1.5;
@@ -248,26 +252,28 @@ export const datePickerTheme = css`
     height: 28px;
     box-sizing: border-box;
     margin: 0;
-    padding: 0 7px;
-    border: 1px solid var(--border-hairline, #e5e9ef);
+    padding: 0 8px;
+    border: 0;
     border-radius: 4px;
-    background: var(--button-bg--hover, #edf0f5);
+    background: color-mix(in srgb, var(--button-bg--hover, #edf0f5) 18%, transparent);
     color: var(--gray-700, #33404d);
     font: inherit;
     font-size: 12px;
+    font-weight: 700;
     line-height: 20px;
     text-align: start;
     cursor: pointer;
     > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    &:hover, &[aria-expanded="true"] { border-color: var(--gray-250, #c3cddc); background: var(--button-bg--active, #e5e9ef); }
+    &:hover, &[aria-expanded="true"] {
+      background: color-mix(in srgb, var(--button-bg--hover, #edf0f5) 35%, transparent);
+    }
   }
   .calendar-picker-select-chevron {
     flex: 0 0 12px;
     width: 12px;
     height: 12px;
     background: var(--gray-500, #6b7b8e);
-    mask: ${pickerChevron} center / contain no-repeat;
-    transform: rotate(90deg);
+    mask: ${selectChevron} center / contain no-repeat;
   }
   .calendar-picker-menu {
     position: absolute;
@@ -280,7 +286,7 @@ export const datePickerTheme = css`
     border: 1px solid var(--border-hairline-medium, #d8e0ea);
     border-radius: 6px;
     background: var(--pane-bg, white);
-    box-shadow: var(--modal-shadow);
+    box-shadow: ${datePickerPopoverShadow};
     text-align: start;
     &[data-placement="top"] { top: auto; bottom: calc(100% + 6px); }
     input[type="search"] {

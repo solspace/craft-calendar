@@ -86,9 +86,10 @@ export const DropdownMenuStyles = createGlobalStyle`
   }
 
   .calendar-event-dropdown-menu .calendar-event-dropdown-check {
-    display: inline-flex;
-    align-items: center;
-    margin-inline-start: 8px;
+    flex: 0 0 14px;
+    height: 14px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='m1.5 7 3.5 3.5L12.5 3' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
     visibility: hidden;
   }
 

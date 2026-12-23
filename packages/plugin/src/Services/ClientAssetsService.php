@@ -23,6 +23,7 @@ class ClientAssetsService extends Component
 
     private const ENTRY_SOURCES = [
         'overview' => 'src/index.tsx',
+        'booking-date-picker' => 'src/standalone/booking-date-picker/index.tsx',
         'event-builder' => 'src/standalone/event-builder/index.tsx',
         'widget-agenda' => 'src/standalone/widgets/agenda/index.tsx',
         'widget-event' => 'src/standalone/widgets/event/index.tsx',

@@ -1,3 +1,4 @@
+import { datePickerPopoverShadow } from "@cal/components/controls/date-picker/date-picker.theme";
 import { editedOccurrenceAccent } from "@cal/styles/mixins";
 import styled from "styled-components";
 import { datepickerIcon } from "./calendar.style.icons";
@@ -495,7 +496,7 @@ export const CalendarBase = styled.div`
     width: max-content;
     max-width: calc(100vw - 32px);
     transform: translateX(-100%);
-    box-shadow: var(--modal-shadow);
+    box-shadow: ${datePickerPopoverShadow};
     border-radius: var(--radius-lg, 8px);
 
     .react-datepicker {

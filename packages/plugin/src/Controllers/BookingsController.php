@@ -225,6 +225,7 @@ class BookingsController extends BaseController
             ->contentTemplate('calendar/bookings/_spam-review', [
                 'booking' => $row,
                 'calendar' => $calendar,
+                'bookingDateRules' => Availability::pickerRules($calendar->getSchedulingSettings()->toArray(), public: false),
                 'unavailable' => isset($bookings->unavailableRequestTimes([$row], $calendars)[$row['id']]),
                 'canRestore' => $bookings->can($calendar, 'create'),
                 'bookingTimeFormat' => 'icu:'.DateFormatHelper::get(DateFormatHelper::TYPE_TIME, length: 'short'),
@@ -288,9 +289,11 @@ class BookingsController extends BaseController
                 throw new BadRequestHttpException();
             }
         }
-        $variables = $this->variables() + [
+        $variables = $this->variables();
+        $variables += [
             'booking' => $booking,
             'proposedStart' => $proposedStart,
+            'bookingDateRules' => $this->staffPickerRules($variables['calendars']),
             'unavailable' => isset(Calendar::getInstance()->bookings->unavailableRequestIds([$booking], $calendars)[$id]),
             'requesterDeclineEmailEnabled' => BookingNotificationSettings::fromProjectConfig()->shouldSend('requester', [Booking::DECLINED]),
             'declineReasonOptions' => Calendar::getInstance()->getSettings()->getBookingDeclineReasonOptions(),
@@ -1162,8 +1165,11 @@ class BookingsController extends BaseController
         $service = Calendar::getInstance()->bookings;
         $canEdit = $service->can($booking->getCalendar(), $booking->id ? 'edit' : 'create');
 
-        return $this->renderTemplate('calendar/bookings/edit', $this->variables() + $this->statusReasonPreferences() + [
+        $variables = $this->variables();
+
+        return $this->renderTemplate('calendar/bookings/edit', $variables + $this->statusReasonPreferences() + [
             'booking' => $booking,
+            'bookingDateRules' => $this->staffPickerRules($variables['calendars']),
             'activity' => $booking->id ? BookingActivity::forBooking($booking->id) : [],
             'originalStatus' => $originalStatus ?? $booking->bookingStatus,
             'statusReason' => $statusReason,
@@ -1187,6 +1193,16 @@ class BookingsController extends BaseController
             'requesterDeclineEmailEnabled' => $notifications->shouldSend('requester', [Booking::DECLINED]),
             'requesterCancellationEmailEnabled' => $notifications->shouldSend('requester', [Booking::CANCELLED]),
         ];
+    }
+
+    private function staffPickerRules(array $calendars): array
+    {
+        $now = new \DateTimeImmutable();
+
+        return array_map(
+            static fn (CalendarModel $calendar) => Availability::pickerRules($calendar->getSchedulingSettings()->toArray(), public: false, now: $now),
+            $calendars,
+        );
     }
 
     private function variables(): array

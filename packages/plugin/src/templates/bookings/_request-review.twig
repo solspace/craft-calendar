@@ -46,7 +46,7 @@
                         </ul>
                     </div>
                 </div>
-                {{ forms.textField({id: containerId ~ '-date', label: 'Date'|t('calendar'), type: 'date', value: (proposedStart ?? booking.startDate)|date('Y-m-d', timezone), inputAttributes: {data: {'request-date': true}}}) }}
+                {{ forms.textField({id: containerId ~ '-date', label: 'Date'|t('calendar'), type: 'date', value: (proposedStart ?? booking.startDate)|date('Y-m-d', timezone), inputAttributes: {data: {'request-date': true, 'calendar-booking-date': true, 'booking-date-rules': (bookingDateRules ?? null)|json_encode, 'booking-date-resource': '[data-request-calendar]'}}}) }}
                 {% if not unavailable %}<button type="button" class="btn small" data-request-original>{{ 'Keep requested time'|t('calendar') }}</button>{% endif %}
             </div>
             <div class="light request-review-slot-message" role="status" aria-live="polite" data-request-slot-message></div>
@@ -112,7 +112,6 @@
 .request-review-slot-state { font-size:11px; font-weight:600; line-height:1.4; }
 .request-review-slot-state > [data-icon] { width:1em; height:1em; flex:0 0 1em; margin:0; font-size:inherit; }
 {% include 'calendar/bookings/_decline-button-css' %}
-{% include 'calendar/bookings/_date-picker-css' %}
 .request-review-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s,8px); }
 {% endcss %}
 {% js %}
@@ -148,8 +147,6 @@
     const picker = form.querySelector('[data-request-time-picker]');
     const alternative = form.querySelector('[data-request-alternative]');
     const date = form.querySelector('[data-request-date]');
-    {% include 'calendar/bookings/_date-picker-js' %}
-    mountBookingDatePicker(date);
     const calendarPicker = form.querySelector('[data-request-calendar]');
     const calendarTarget = form.querySelector('[data-request-calendar-target]');
     const calendarLabel = form.querySelector('[data-request-calendar-label]');
