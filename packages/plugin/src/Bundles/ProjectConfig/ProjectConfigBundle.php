@@ -30,6 +30,43 @@ class ProjectConfigBundle implements BundleInterface
         $event->config['solspace']['calendar'] = $this->buildProjectConfig();
     }
 
+    public static function buildCalendarSitesConfig(int $calendarId): array
+    {
+        $table = CalendarSiteSettingsRecord::tableName();
+
+        $siteSettings = (new Query())
+            ->select(
+                [
+                    "{$table}.[[id]]",
+                    "{$table}.[[uid]]",
+                    "{$table}.[[calendarId]]",
+                    "{$table}.[[siteId]]",
+                    "{$table}.[[enabledByDefault]]",
+                    "{$table}.[[hasUrls]]",
+                    "{$table}.[[uriFormat]]",
+                    "{$table}.[[template]]",
+                ]
+            )
+            ->from($table)
+            ->where(['calendarId' => $calendarId])
+            ->orderBy(['id' => \SORT_ASC])
+            ->all()
+        ;
+
+        $config = [];
+        foreach ($siteSettings as $setting) {
+            $config[$setting['uid']] = [
+                'siteId' => Db::uidById(Table::SITES, $setting['siteId']),
+                'enabledByDefault' => (bool) $setting['enabledByDefault'],
+                'hasUrls' => (bool) $setting['hasUrls'],
+                'uriFormat' => $setting['uriFormat'],
+                'template' => $setting['template'],
+            ];
+        }
+
+        return $config;
+    }
+
     private function buildProjectConfig(): array
     {
         return [
@@ -90,7 +127,7 @@ class ProjectConfigBundle implements BundleInterface
                 'icsHash' => $calendar['icsHash'],
                 'icsTimezone' => $calendar['icsTimezone'],
                 'allowRepeatingEvents' => (bool) $calendar['allowRepeatingEvents'],
-                'siteSettings' => $this->buildCalendarSitesConfig((int) $calendar['id']),
+                'siteSettings' => self::buildCalendarSitesConfig((int) $calendar['id']),
             ];
         }
 
@@ -110,43 +147,6 @@ class ProjectConfigBundle implements BundleInterface
 
         $config = $fieldLayout->getConfig();
         $config['uid'] = $fieldLayout->uid;
-
-        return $config;
-    }
-
-    private function buildCalendarSitesConfig(int $calendarId): array
-    {
-        $table = CalendarSiteSettingsRecord::tableName();
-
-        $siteSettings = (new Query())
-            ->select(
-                [
-                    "{$table}.[[id]]",
-                    "{$table}.[[uid]]",
-                    "{$table}.[[calendarId]]",
-                    "{$table}.[[siteId]]",
-                    "{$table}.[[enabledByDefault]]",
-                    "{$table}.[[hasUrls]]",
-                    "{$table}.[[uriFormat]]",
-                    "{$table}.[[template]]",
-                ]
-            )
-            ->from($table)
-            ->where(['calendarId' => $calendarId])
-            ->orderBy(['id' => \SORT_ASC])
-            ->all()
-        ;
-
-        $config = [];
-        foreach ($siteSettings as $setting) {
-            $config[$setting['uid']] = [
-                'siteId' => Db::uidById(Table::SITES, $setting['siteId']),
-                'enabledByDefault' => (bool) $setting['enabledByDefault'],
-                'hasUrls' => (bool) $setting['hasUrls'],
-                'uriFormat' => $setting['uriFormat'],
-                'template' => $setting['template'],
-            ];
-        }
 
         return $config;
     }

@@ -9,6 +9,7 @@ use craft\helpers\StringHelper;
 use craft\models\FieldLayout;
 use craft\models\FieldLayoutTab;
 use Solspace\Calendar\Bundles\FieldLayouts\Elements\EventFieldElement\EventFieldElement;
+use Solspace\Calendar\Bundles\ProjectConfig\ProjectConfigBundle;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Elements\Event;
 use Solspace\Calendar\Records\CalendarRecord;
@@ -36,8 +37,13 @@ class m261201_020000_UpgradeV5Layouts extends Migration
             $this->db->createCommand()->update(CalendarRecord::TABLE, ['fieldLayoutId' => $layout->id], ['id' => $calendar['id']])->execute();
 
             $path = Calendar::CONFIG_CALENDAR_PATH.'.'.$calendar['uid'];
-            if (null !== $projectConfig->get($path)) {
-                $projectConfig->set($path.'.fieldLayout', ['uid' => $layout->uid] + $layout->getConfig());
+            $config = $projectConfig->get($path);
+            if (null !== $config) {
+                // Calendar 5 added new site rows without updating the calendar's project config.
+                // Include them before the config change reconciles the layout and site assignments.
+                $config['siteSettings'] = ProjectConfigBundle::buildCalendarSitesConfig((int) $calendar['id']);
+                $config['fieldLayout'] = ['uid' => $layout->uid] + $layout->getConfig();
+                $projectConfig->set($path, $config);
             }
         }
 
