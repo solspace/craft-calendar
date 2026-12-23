@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ currentSite.language }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Demo Templates for Calendar">
+    <meta name="description" content="{{ 'Demo Templates for Calendar'|t('calendar') }}">
     <meta name="author" content="Solspace">
-    <title>Calendar Demo | {{ pageTitle ? pageTitle : "Home" }}</title>
+    <title>{{ 'Calendar Demo'|t('calendar') }} | {{ pageTitle ? pageTitle : 'Home'|t('calendar') }}</title>
     <meta name="theme-color" content="#ffffff" data-dark-color="#27272a">
     <script src="{{ siteUrl }}assets/demo/js/theme.js?v=4"></script>
     <script src="{{ siteUrl }}assets/demo/js/framework.js?v=2"></script>
@@ -29,38 +29,38 @@
 {% set segment7 = craft.app.request.segment(7) %}
 
 <body id="top" class="flex min-h-screen flex-col bg-neutral-50 dark:bg-zinc-800">
-<a class="demo-skip-link absolute bg-white dark:bg-zinc-900 text-neutral-900 dark:text-zinc-100 p-2" href="#main-content">Skip to main content</a>
+<a class="demo-skip-link absolute bg-white dark:bg-zinc-900 text-neutral-900 dark:text-zinc-100 p-2" href="#main-content">{{ 'Skip to main content'|t('calendar') }}</a>
 
 {% if page is not defined %}
     {% set page = "month" %}
 {% endif %}
 
-<nav class="demo-navbar shadow-sm" aria-label="Main navigation">
+<nav class="demo-navbar shadow-sm" aria-label="{{ 'Main navigation'|t('calendar') }}">
     <div class="w-full px-4 lg:px-6">
         <a class="demo-brand inline-flex items-center gap-2" href="{{ siteUrl }}demo/">
             <img src="{{ siteUrl }}assets/demo/images/icon.svg?v=6" alt="" width="30" height="30">
-            <span>Calendar Demo</span>
+            <span>{{ 'Calendar Demo'|t('calendar') }}</span>
         </a>
-        <button class="demo-nav-toggle" type="button" data-nav-toggle aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+        <button class="demo-nav-toggle" type="button" data-nav-toggle aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="{{ 'Toggle navigation'|t('calendar') }}">
             <span class="demo-nav-toggle-icon"></span>
         </button>
         <div class="demo-nav-panel" id="navbarSupportedContent">
             <ul class="demo-nav-items me-auto xl:gap-1">
                 <li>
-                    <a class="demo-nav-link px-2 rounded-md{{ page == 'month' ? ' active' }}" href="{{ siteUrl }}demo/month"{% if page == 'month' %} aria-current="page"{% endif %}>Month</a>
+                    <a class="demo-nav-link px-2 rounded-md{{ page == 'month' ? ' active' }}" href="{{ siteUrl }}demo/month"{% if page == 'month' %} aria-current="page"{% endif %}>{{ 'Month'|t('calendar') }}</a>
                 </li>
                 <li>
-                    <a class="demo-nav-link px-2 rounded-md{{ page == 'week' ? ' active' }}" href="{{ siteUrl }}demo/week"{% if page == 'week' %} aria-current="page"{% endif %}>Week</a>
+                    <a class="demo-nav-link px-2 rounded-md{{ page == 'week' ? ' active' }}" href="{{ siteUrl }}demo/week"{% if page == 'week' %} aria-current="page"{% endif %}>{{ 'Week'|t('calendar') }}</a>
                 </li>
                 <li>
-                    <a class="demo-nav-link px-2 rounded-md{{ page == 'day' ? ' active' }}" href="{{ siteUrl }}demo/day"{% if page == 'day' %} aria-current="page"{% endif %}>Day</a>
+                    <a class="demo-nav-link px-2 rounded-md{{ page == 'day' ? ' active' }}" href="{{ siteUrl }}demo/day"{% if page == 'day' %} aria-current="page"{% endif %}>{{ 'Day'|t('calendar') }}</a>
                 </li>
                 <li class="hidden xl:flex items-center px-2" aria-hidden="true"><span class="h-5 border-l border-neutral-600"></span></li>
                 <li>
-                    <a class="demo-nav-link px-2 rounded-md{{ page == 'events' ? ' active' }}" href="{{ siteUrl }}demo/events"{% if page == 'events' %} aria-current="page"{% endif %}>Upcoming</a>
+                    <a class="demo-nav-link px-2 rounded-md{{ page == 'events' ? ' active' }}" href="{{ siteUrl }}demo/events"{% if page == 'events' %} aria-current="page"{% endif %}>{{ 'Upcoming'|t('calendar') }}</a>
                 </li>
                 <li>
-                    <a class="demo-nav-link px-2 rounded-md{{ page == 'calendars' ? ' active' }}" href="{{ siteUrl }}demo/calendars"{% if page == 'calendars' %} aria-current="page"{% endif %}>Calendars</a>
+                    <a class="demo-nav-link px-2 rounded-md{{ page == 'calendars' ? ' active' }}" href="{{ siteUrl }}demo/calendars"{% if page == 'calendars' %} aria-current="page"{% endif %}>{{ 'Calendars'|t('calendar') }}</a>
                 </li>
                 <li class="hidden xl:flex items-center px-2" aria-hidden="true"><span class="h-5 border-l border-neutral-600"></span></li>
                 <li>
@@ -68,7 +68,7 @@
                 </li>
                 <li class="mt-2 xl:mt-0 xl:ms-2 flex flex-wrap items-center gap-2">
                     <a class="demo-btn demo-btn-primary demo-btn-sm" href="{{ siteUrl }}demo/edit/event/new"{% if page == 'edit' and segment4 == 'new' %} aria-current="page"{% endif %}>
-                        <span class="far fa-calendar-plus me-1" aria-hidden="true"></span> Create Event
+                        <span class="far fa-calendar-plus me-1" aria-hidden="true"></span> {{ 'Create Event'|t('calendar') }}
                     </a>
                     <a class="demo-btn demo-btn-booking demo-btn-sm" href="{{ siteUrl }}demo/bookings"{% if page == 'bookings' %} aria-current="page"{% endif %}>
                         <span class="far fa-calendar-check me-1" aria-hidden="true"></span> {{ 'Book a Time'|t('calendar') }}
@@ -86,11 +86,11 @@
 
 <footer class="demo-footer border-t border-neutral-200 bg-neutral-50 py-6 text-sm text-neutral-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 mt-12">
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between lg:px-6">
-        <p class="m-0">Calendar for Craft CMS. &copy; 2010-{{ "now"|date("Y") }} <a href="https://solspace.com">Solspace, Inc.</a></p>
-        <nav class="flex flex-wrap gap-x-4 gap-y-2" aria-label="Resources">
-            <a href="https://plugins.craftcms.com/calendar">Plugin Store</a>
-            <a href="https://docs.solspace.com/craft/calendar/v6/">Documentation</a>
-            <a href="https://docs.solspace.com/support/">Support</a>
+        <p class="m-0">{{ 'Calendar for Craft CMS.'|t('calendar') }} &copy; 2010-{{ "now"|date("Y") }} <a href="https://solspace.com">Solspace, Inc.</a></p>
+        <nav class="flex flex-wrap gap-x-4 gap-y-2" aria-label="{{ 'Resources'|t('calendar') }}">
+            <a href="https://plugins.craftcms.com/calendar">{{ 'Plugin Store'|t('calendar') }}</a>
+            <a href="https://docs.solspace.com/craft/calendar/v6/">{{ 'Documentation'|t('calendar') }}</a>
+            <a href="https://docs.solspace.com/support/">{{ 'Support'|t('calendar') }}</a>
         </nav>
     </div>
 </footer>
