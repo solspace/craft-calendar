@@ -53,7 +53,7 @@ class OccurrencesController extends BaseController
 
         $occurrence = $service->describeOccurrence($event, $recurrenceId, $override);
 
-        return $this->asCpScreen()
+        return $this->asCalendarSlideout()
             ->title(Calendar::t('{event} on {date}', [
                 'event' => $override?->isFieldOverridden(OccurrenceOverride::TITLE) ? $override->title : $event->title,
                 'date' => DateHelper::formatFloating($occurrence['startDate'], $occurrence['allDay']),

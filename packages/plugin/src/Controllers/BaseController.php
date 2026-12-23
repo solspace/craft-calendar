@@ -3,8 +3,10 @@
 namespace Solspace\Calendar\Controllers;
 
 use craft\web\Controller;
+use craft\web\Response;
 use Solspace\Calendar\Calendar;
 use Solspace\Calendar\Models\CalendarModel;
+use Solspace\Calendar\Resources\Bundles\ActionConfirmationBundle;
 use Solspace\Calendar\Services\CalendarSitesService;
 use Solspace\Calendar\Services\CalendarsService;
 use Solspace\Calendar\Services\EventsService;
@@ -15,6 +17,30 @@ use yii\web\ForbiddenHttpException;
 
 class BaseController extends Controller
 {
+    protected function asCalendarSlideout(?callable $prepare = null, ?string $description = null, ?string $dirtySelector = null): Response
+    {
+        return $this->asCpScreen()->prepareScreen(static function (Response $response, string $containerId) use ($prepare, $description, $dirtySelector): void {
+            if ($prepare) {
+                $prepare($response, $containerId);
+            }
+            if (!\Craft::$app->getRequest()->getAcceptsJson()) {
+                return;
+            }
+
+            $view = \Craft::$app->getView();
+            $view->registerAssetBundle(ActionConfirmationBundle::class);
+            $view->registerJsWithVars(
+                static fn (string $id, string $options) => "Craft.Calendar.confirmSlideoutDiscard($(document.getElementById({$id})).data('cpScreen'), {$options});",
+                [$containerId, [
+                    'title' => \Craft::t('app', 'Discard changes'),
+                    'description' => $description ?? Calendar::t('Unsaved changes will be lost.'),
+                    'confirmLabel' => Calendar::t('Discard'),
+                    'dirtySelector' => $dirtySelector,
+                ]],
+            );
+        });
+    }
+
     protected function getCalendarService(): CalendarsService
     {
         return Calendar::getInstance()->calendars;

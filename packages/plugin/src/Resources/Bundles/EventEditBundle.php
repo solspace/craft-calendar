@@ -4,9 +4,9 @@ namespace Solspace\Calendar\Resources\Bundles;
 
 class EventEditBundle extends CalendarAssetBundle
 {
-    public function getScripts(): array
+    protected function getDependencies(): array
     {
-        return ['js/action-confirmation.js'];
+        return [ActionConfirmationBundle::class];
     }
 
     protected function getClientEntry(): ?string

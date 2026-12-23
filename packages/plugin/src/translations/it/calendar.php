@@ -701,6 +701,8 @@ return [
     'Occurrences with their own changes. Changes made here go live with the event.' => 'Occorrenze con modifiche proprie. Le modifiche fatte qui vanno online con l’evento.',
     'Off schedule' => 'Fuori programma',
     'Discard' => 'Scarta',
+    'Changes to this booking review will be lost.' => 'Le modifiche apportate a questa richiesta di prenotazione andranno perse.',
+    'Unsaved changes will be lost.' => 'Le modifiche non salvate andranno perse.',
     'Edited occurrences that don’t fall on the schedule are kept, but hidden, until you discard them.' => 'Le occorrenze modificate che non rientrano nella programmazione vengono conservate, ma nascoste, finché non le scarti.',
     'Which occurrences do you want to move?' => 'Quali occorrenze vuoi spostare?',
     'Which occurrences do you want to change?' => 'Quali occorrenze vuoi modificare?',

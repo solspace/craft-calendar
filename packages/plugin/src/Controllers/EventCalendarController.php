@@ -74,7 +74,7 @@ class EventCalendarController extends BaseController
         $view->registerAssetBundle(EventEditBundle::class);
         $view->registerTranslations('calendar', ['Each source field can only be mapped once.']);
 
-        return $this->asCpScreen()
+        return $this->asCalendarSlideout()
             ->title(Calendar::t('Change calendar'))
             ->action($blockers ? null : 'calendar/event-calendar/save')
             ->submitButtonLabel(Calendar::t('Change calendar'))

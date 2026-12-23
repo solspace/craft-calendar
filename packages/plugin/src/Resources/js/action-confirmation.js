@@ -56,6 +56,31 @@
       });
     });
 
+  Craft.Calendar.confirmSlideoutDiscard = (screen, { dirtySelector, ...confirmation }) => {
+    if (!screen) return;
+
+    let pending = false;
+    screen.closeMeMaybe = async () => {
+      if (!screen.isOpen || pending) return;
+
+      const container = screen.$container[0];
+      if (!screen.isDirty() && !(dirtySelector && container.querySelector(dirtySelector))) {
+        screen.close();
+        return;
+      }
+
+      const focused = document.activeElement;
+      const trigger = container.contains(focused) ? focused : screen.$cancelBtn[0];
+      pending = true;
+      try {
+        const discard = await Craft.Calendar.confirmAction(trigger, confirmation);
+        if (discard && screen.isOpen) screen.close();
+      } finally {
+        pending = false;
+      }
+    };
+  };
+
   Craft.Calendar.confirmOccurrenceReset = (triggerElement, detail) =>
     Craft.Calendar.confirmAction(triggerElement, {
       title: Craft.t("calendar", "Discard occurrence changes?"),

@@ -11,7 +11,12 @@ class OccurrenceEditorBundle extends CalendarAssetBundle
 
     public function getScripts(): array
     {
-        return ['js/action-confirmation.js', 'js/occurrence-editor.js'];
+        return ['js/occurrence-editor.js'];
+    }
+
+    protected function getDependencies(): array
+    {
+        return [ActionConfirmationBundle::class];
     }
 
     protected function getClientEntry(): ?string

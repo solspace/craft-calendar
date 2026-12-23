@@ -11,6 +11,11 @@ class CalendarIcsBundle extends CalendarAssetBundle
 
     public function getScripts(): array
     {
-        return ['js/action-confirmation.js', 'js/scripts/calendars/ics-feed.js'];
+        return ['js/scripts/calendars/ics-feed.js'];
+    }
+
+    protected function getDependencies(): array
+    {
+        return [ActionConfirmationBundle::class];
     }
 }

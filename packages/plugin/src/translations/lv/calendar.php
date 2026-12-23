@@ -701,6 +701,8 @@ return [
     'Occurrences with their own changes. Changes made here go live with the event.' => 'Norises ar savām izmaiņām. Šeit veiktās izmaiņas tiek publicētas kopā ar pasākumu.',
     'Off schedule' => 'Ārpus grafika',
     'Discard' => 'Atmest',
+    'Changes to this booking review will be lost.' => 'Šīs rezervācijas pārskatīšanas izmaiņas tiks zaudētas.',
+    'Unsaved changes will be lost.' => 'Nesaglabātās izmaiņas tiks zaudētas.',
     'Edited occurrences that don’t fall on the schedule are kept, but hidden, until you discard them.' => 'Rediģētās norises, kas neietilpst grafikā, tiek saglabātas, bet paslēptas, līdz tās atmetat.',
     'Which occurrences do you want to move?' => 'Kuras norises vēlaties pārvietot?',
     'Which occurrences do you want to change?' => 'Kuras norises vēlaties mainīt?',

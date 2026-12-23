@@ -10,7 +10,7 @@ abstract class CpAssetBundle extends AssetBundle
     final public function init(): void
     {
         $this->sourcePath = $this->getSourcePath();
-        $this->depends = [CpAsset::class];
+        $this->depends = $this->getDependencies();
 
         $this->js = $this->getScripts();
         $this->css = $this->getStylesheets();
@@ -26,6 +26,11 @@ abstract class CpAssetBundle extends AssetBundle
     public function getStylesheets(): array
     {
         return [];
+    }
+
+    protected function getDependencies(): array
+    {
+        return [CpAsset::class];
     }
 
     abstract protected function getSourcePath(): string;

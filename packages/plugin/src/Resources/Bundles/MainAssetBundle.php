@@ -8,4 +8,9 @@ class MainAssetBundle extends CalendarAssetBundle
     {
         return ['css/main.css'];
     }
+
+    protected function getDependencies(): array
+    {
+        return [ActionConfirmationBundle::class];
+    }
 }

@@ -218,7 +218,10 @@ class BookingsController extends BaseController
         $calendar = $calendars[$row['calendarId']];
         $bookings = Calendar::getInstance()->bookings;
 
-        return $this->asCpScreen()->title(Calendar::t('Review Request'))
+        return $this->asCalendarSlideout(
+            description: Calendar::t('Changes to this booking review will be lost.'),
+            dirtySelector: '[data-spam-slots] [aria-pressed="true"]',
+        )->title(Calendar::t('Review Request'))
             ->contentTemplate('calendar/bookings/_spam-review', [
                 'booking' => $row,
                 'calendar' => $calendar,
@@ -293,11 +296,13 @@ class BookingsController extends BaseController
             'declineReasonOptions' => Calendar::getInstance()->getSettings()->getBookingDeclineReasonOptions(),
         ];
 
-        return $this->asCpScreen()->title(Calendar::t('Review Request'))
-            ->action('calendar/bookings/moderate-request')->submitButtonLabel(Calendar::t('Confirm Booking'))
-            ->prepareScreen(static function (Response $response, string $containerId) use ($variables): void {
+        return $this->asCalendarSlideout(
+            prepare: static function (Response $response, string $containerId) use ($variables): void {
                 $response->contentTemplate('calendar/bookings/_request-review', $variables + ['containerId' => $containerId]);
-            })
+            },
+            description: Calendar::t('Changes to this booking review will be lost.'),
+        )->title(Calendar::t('Review Request'))
+            ->action('calendar/bookings/moderate-request')->submitButtonLabel(Calendar::t('Confirm Booking'))
         ;
     }
 
