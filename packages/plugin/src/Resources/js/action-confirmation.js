@@ -81,6 +81,55 @@
     };
   };
 
+  Craft.Calendar.confirmEventDraftDiscard = (container, confirmation) => {
+    if (!container) return;
+
+    let pending = false;
+    // Craft adds this button when an editor becomes a provisional draft.
+    container.addEventListener("click", async (event) => {
+      const trigger = event.target.closest(".discard-changes-btn");
+      const editor = $(container).data("elementEditor");
+      if (!trigger || !editor?.isFullPage || !editor.settings.isProvisionalDraft || !editor.queue) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (pending) return;
+
+      const { draftId } = editor.settings;
+      pending = true;
+      try {
+        if (!(await Craft.Calendar.confirmAction(trigger, confirmation))) return;
+
+        await editor.queue.unshift(() => {
+          const settings = editor.settings;
+          if (!container.isConnected || !settings.isProvisionalDraft || settings.draftId !== draftId) {
+            return Promise.resolve();
+          }
+
+          // As in Craft's editor, keep later autosaves queued until the form redirects.
+          return new Promise(() => {
+            Craft.submitForm(editor.$container, {
+              action: "elements/delete-draft",
+              redirect: settings.hashedCpEditUrl,
+              params: {
+                draftId,
+                fieldId: settings.fieldId,
+                ownerId: settings.ownerId,
+                provisional: 1,
+              },
+            });
+          });
+        });
+      } catch {
+        Craft.cp.displayError();
+      } finally {
+        pending = false;
+      }
+    }, true);
+  };
+
   Craft.Calendar.confirmOccurrenceReset = (triggerElement, detail) =>
     Craft.Calendar.confirmAction(triggerElement, {
       title: Craft.t("calendar", "Discard occurrence changes?"),

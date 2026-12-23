@@ -47,6 +47,7 @@ use Solspace\Calendar\Library\RRule\EventRecurrenceValidator;
 use Solspace\Calendar\Library\RRule\RRuleParser;
 use Solspace\Calendar\Library\RRule\RRuleStringNormalizer;
 use Solspace\Calendar\Models\CalendarModel;
+use Solspace\Calendar\Resources\Bundles\ActionConfirmationBundle;
 use Solspace\Calendar\Resources\Bundles\EventEditBundle;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
 use yii\base\Event as BaseEvent;
@@ -1279,6 +1280,19 @@ class Event extends Element implements ExpirableElementInterface, \JsonSerializa
             ],
             ...$existingCrumbs,
         ]);
+
+        if (!\Craft::$app->getRequest()->getHeaders()->has('X-Craft-Container-Id')) {
+            $view = \Craft::$app->getView();
+            $view->registerAssetBundle(ActionConfirmationBundle::class);
+            $view->registerJsWithVars(
+                static fn (string $id, string $options) => "Craft.Calendar.confirmEventDraftDiscard(document.getElementById({$id}), {$options});",
+                [$containerId, [
+                    'title' => \Craft::t('app', 'Discard changes'),
+                    'description' => Calendar::t('Unsaved changes will be lost.'),
+                    'confirmLabel' => Calendar::t('Discard'),
+                ]],
+            );
+        }
 
         $plugin = Calendar::getInstance();
         if (!$plugin->isPro() || !$plugin->solspaceAi->isConnected()) {
